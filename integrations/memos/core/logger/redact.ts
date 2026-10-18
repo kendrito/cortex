@@ -172,3 +172,33 @@ function safeRegex(src: string): RegExp | null {
     return null;
   }
 }
+
+/**
+ * Credential patterns masked out of free text before it reaches a memory
+ * prompt or the store. Shares the token shapes the log redactor uses and adds
+ * common provider keys, private-key blocks and `password=...` assignments.
+ * Emails and phone numbers are left alone here: they are not credentials and
+ * can be a legitimate fact to remember.
+ */
+const SECRET_TEXT_PATTERNS: RegExp[] = [
+  BUILTIN_VALUE_PATTERNS[0]!, // Bearer tokens
+  BUILTIN_VALUE_PATTERNS[1]!, // sk-… keys (OpenAI, OpenRouter sk-or-…, Anthropic sk-ant-…)
+  BUILTIN_VALUE_PATTERNS[2]!, // JWTs
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+  /\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bAIza[0-9A-Za-z_-]{30,}\b/g,
+  /\b(?:api[_-]?key|apikey|secret|token|password|passwd|pwd|client[_-]?secret|access[_-]?key)\b(\s*[:=]\s*|\s+is\s+)["']?[^\s"',;]{6,}/gi,
+];
+
+/** Mask credentials in free text. Idempotent; `changed` reports whether anything was masked. */
+export function maskSecretText(text: string): { text: string; changed: boolean } {
+  let out = text;
+  for (const pattern of SECRET_TEXT_PATTERNS) {
+    pattern.lastIndex = 0;
+    out = out.replace(pattern, "[redacted]");
+  }
+  return { text: out, changed: out !== text };
+}

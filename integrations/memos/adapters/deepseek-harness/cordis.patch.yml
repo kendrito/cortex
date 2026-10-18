@@ -7,6 +7,12 @@
         home: ''
         recallEnabled: true
         captureEnabled: true
+        # selective: keep only durable, important memories (all = store every turn).
+        capture:
+          mode: selective
+          minImportance: 3
+          batchTurns: 4
+          maxWaitMinutes: 15
         toolsEnabled: true
         hostLlmEnabled: true
         viewerEnabled: true

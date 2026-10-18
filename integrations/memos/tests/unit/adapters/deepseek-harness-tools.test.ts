@@ -56,7 +56,7 @@ function deferred<T>() {
 }
 
 describe("DeepSeek Harness memory tools", () => {
-  it("registers the six read-oriented MemOS tools", () => {
+  it("registers only memos_search and memos_remember", () => {
     const { host, definitions } = makeHost();
     const core = {} as MemoryCore;
 
@@ -64,17 +64,12 @@ describe("DeepSeek Harness memory tools", () => {
       core,
       profileId: "web",
       maxBodyChars: 1_200,
-      currentEpisode: () => undefined,
       runWithLlmRoute: passThroughRoute,
     });
 
     expect(definitions.map((definition) => definition.name)).toEqual([
       "memos_search",
-      "memos_get",
-      "memos_timeline",
-      "memos_environment",
-      "memos_skill_list",
-      "memos_skill_get",
+      "memos_remember",
     ]);
   });
 
@@ -100,7 +95,6 @@ describe("DeepSeek Harness memory tools", () => {
       maxBodyChars: 1_200,
       searchTimeoutMs: 3_000,
       now: () => 10_000,
-      currentEpisode: () => "episode-1",
       runWithLlmRoute: (route, operation) => {
         seenRoutes.push(route);
         return operation();
@@ -150,7 +144,6 @@ describe("DeepSeek Harness memory tools", () => {
       profileId: "web",
       maxBodyChars: 1_200,
       searchTimeoutMs: 5,
-      currentEpisode: () => undefined,
       runWithLlmRoute: passThroughRoute,
     });
 
@@ -172,43 +165,35 @@ describe("DeepSeek Harness memory tools", () => {
     });
   });
 
-  it("records skill use against the active routed episode", async () => {
+  it("saves an explicit memory in the caller's project namespace", async () => {
     const { host, definitions } = makeHost();
-    const getSkill = vi.fn(async () => ({
-      id: "skill-1",
-      name: "repo-review",
-      status: "active",
-      description: "Review a repository systematically.",
-      invocationGuide: "Inspect rules, status, code, and tests in that order.",
-      eta: 0.5,
-      support: 3,
-      gain: 0.4,
+    const rememberMemory = vi.fn(async (input: { text: string }) => ({
+      id: "tr_mem1",
+      action: "insert" as const,
+      text: input.text,
+      kind: "preference" as const,
+      importance: 4,
     }));
-    const core = { getSkill } as unknown as MemoryCore;
     registerDeepSeekHarnessTools(host as never, {
-      core,
+      core: { rememberMemory } as unknown as MemoryCore,
       profileId: "web",
       maxBodyChars: 1_200,
-      currentEpisode: () => "episode-1",
       runWithLlmRoute: passThroughRoute,
     });
 
-    const tool = definitions.find((definition) => definition.name === "memos_skill_get");
-    const result = await tool!.execute({ id: "skill-1" }, makeExec());
-
-    expect(getSkill).toHaveBeenCalledWith("skill-1", expect.objectContaining({
-      recordUse: true,
-      recordTrial: true,
-      sessionId: "dsh-session-a",
-      episodeId: "episode-1",
-      toolCallId: "tool-call-1",
+    const tool = definitions.find((definition) => definition.name === "memos_remember");
+    const result = await tool!.execute({ text: "User prefers pnpm.", kind: "preference", importance: 4 }, makeExec());
+    expect(rememberMemory).toHaveBeenCalledWith({
+      agent: "cortex",
       namespace: cortexMemoryNamespace(makeExec().agent.session, "web"),
-    }));
-    expect(result).toMatchObject({
-      found: true,
-      id: "skill-1",
-      text: expect.stringContaining("Inspect rules, status, code, and tests"),
+      text: "User prefers pnpm.",
+      kind: "preference",
+      importance: 4,
     });
+    expect(result).toMatchObject({ saved: true, id: "tr_mem1", text: "Saved memory tr_mem1: User prefers pnpm." });
+
+    rememberMemory.mockResolvedValueOnce(null as never);
+    expect(await tool!.execute({ text: "token=abcdef123456" }, makeExec())).toMatchObject({ saved: false });
   });
 
   it("does not start memory work after the DSH tool signal is aborted", async () => {
@@ -218,7 +203,6 @@ describe("DeepSeek Harness memory tools", () => {
       core: { searchMemory } as unknown as MemoryCore,
       profileId: "web",
       maxBodyChars: 1_200,
-      currentEpisode: () => undefined,
       runWithLlmRoute: passThroughRoute,
     });
     const controller = new AbortController();
@@ -237,7 +221,7 @@ describe("DeepSeek Harness memory tools", () => {
       tools: {
         register(definition: { name: string }) {
           attempts += 1;
-          if (attempts === 4) throw new Error("duplicate tool");
+          if (attempts === 2) throw new Error("duplicate tool");
           return () => disposed.push(definition.name);
         },
       },
@@ -247,9 +231,8 @@ describe("DeepSeek Harness memory tools", () => {
       core: {} as MemoryCore,
       profileId: "web",
       maxBodyChars: 1_200,
-      currentEpisode: () => undefined,
       runWithLlmRoute: passThroughRoute,
     })).toThrow("duplicate tool");
-    expect(disposed).toEqual(["memos_timeline", "memos_get", "memos_search"]);
+    expect(disposed).toEqual(["memos_search"]);
   });
 });

@@ -563,6 +563,14 @@ const AlgorithmSchema = Type.Object({
      */
     skillSummaryChars: NumberInRange(200, 40, 800),
     /**
+     * Memory tools the injected packet may suggest for follow-up
+     * (`memos_search`, `memos_get`, `memos_timeline`, `memos_skill_get`).
+     * Hints for tools the host does not register are omitted.
+     */
+    followUpTools: Type.Array(Type.String(), {
+      default: ["memos_search", "memos_get", "memos_timeline", "memos_skill_get"],
+    }),
+    /**
      * LLM-based relevance filter (`core/retrieval/llm-filter.ts`).
      * Default on because cosine retrieval over-matches and a single
      * small LLM call dramatically cuts down irrelevant injections.

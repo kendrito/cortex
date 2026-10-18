@@ -31,7 +31,7 @@ Web and desktop profiles also enable Playwright browser automation and local ful
 
 Four features ship built in and are not listed on the Plugins page, so they cannot be switched off or uninstalled there:
 
-- **Local memory** ([MemOS](integrations/memos/README.md)) recalls and learns from conversations on this machine.
+- **Local memory** ([MemOS](integrations/memos/README.md)) recalls past context and, after each few turns, keeps only what is important and likely to stay true (preferences, standing rules, decisions, stable project facts) on this machine.
 - **Brain** ([memos-brain](integrations/memos-brain/README.md)) explores what memory has learned. Its tab is also where memory is paused, or reset to forget everything learned.
 - **Progress board** ([progress-board](integrations/progress-board/README.md)) sits above the composer with an estimated bar, the agent's task list and a live row per subagent.
 - **Skills Manager** ([skills-manager](integrations/skills-manager/CORTEX-PORT.md)) manages local skills in Settings → Skills. It is a port of an Apache-2.0 project and keeps that license.

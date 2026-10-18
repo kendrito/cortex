@@ -580,6 +580,7 @@ async function runAll(
       // this to "full" via `algorithm.retrieval.skillInjectionMode`.
       skillInjectionMode: deps.config.skillInjectionMode,
       skillSummaryChars: deps.config.skillSummaryChars,
+      followUpTools: deps.config.followUpTools,
       decisionGuidance,
     });
     // Surface the dropped-by-LLM candidates so the Logs page can show

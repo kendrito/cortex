@@ -284,6 +284,8 @@ export interface RetrievalConfig {
   skillInjectionMode?: "summary" | "full";
   /** Per-skill summary char cap when `skillInjectionMode === "summary"`. */
   skillSummaryChars?: number;
+  /** Memory tools the packet may point at; omitted means all of them. */
+  followUpTools?: readonly string[];
 
   /**
    * Minimum cosine between the current query and the best trace in a

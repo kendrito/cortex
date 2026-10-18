@@ -23,6 +23,7 @@
  *     minimal `{ agent, home?, config? }` input. Used by adapters.
  */
 
+import { createMemoryCurator } from "../curation/curator.js";
 import { randomUUID } from "node:crypto";
 import { createBrainReader } from "../brain/read.js";
 
@@ -589,6 +590,13 @@ export function createMemoryCore(
 ): MemoryCore {
   const bootAt = Date.now();
   const brain = createBrainReader(handle.db);
+  const curator = createMemoryCurator({
+    db: handle.db,
+    repos: handle.repos,
+    embedder: handle.embedder,
+    llm: handle.llm,
+    log: rootLogger.child({ channel: "core.curation" }),
+  });
   const log = rootLogger.child({ channel: "core.pipeline.memory-core" });
   const autoRecoveryEnabled = options.autoRecovery ?? true;
   const startupRecoveryShutdownGraceMs = Math.max(
@@ -5227,6 +5235,10 @@ export function createMemoryCore(
     recordToolOutcome,
     recordSubagentOutcome,
     searchMemory,
+    async curateMemories(input) { ensureLive(); return curator.curate(input); },
+    async rememberMemory(input) { ensureLive(); return curator.remember(input); },
+    async tidyMemories(input) { ensureLive(); return curator.tidy(input); },
+    async restoreArchivedMemories(batchId) { ensureLive(); return curator.restore(batchId); },
     async readBrainSummary(query) { ensureLive(); return brain.summary(query); },
     async readBrainPage(query) { ensureLive(); return brain.page(query); },
     async readBrainEdges(query) { ensureLive(); return brain.edges(query); },

@@ -17,10 +17,48 @@ import type { MemoryCore } from "../../agent-contract/memory-core.js";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import type { DeepSeekHarnessLlmRoute } from "./host-llm.js";
+import { hasStandingCue, type ExchangeTurn } from "../../core/curation/salience.js";
 import { waitForDeepSeekHarnessDeadline } from "./deadline.js";
 
 export const DEEPSEEK_HARNESS_AGENT = "cortex";
 export const DEEPSEEK_HARNESS_PLUGIN = "memos-local-memory";
+
+/**
+ * What enters long-term memory:
+ * - `selective` (default): finished turns are batched and a salience pass keeps
+ *   only durable, important items (usually none);
+ * - `all`: the original MemOS pipeline stores every turn as traces and runs
+ *   reflection, policies, world models and skills;
+ * - `off`: nothing is captured; recall of existing memory still works.
+ */
+export type CaptureMode = "selective" | "all" | "off";
+
+export interface SelectiveCaptureOptions {
+  minImportance: number;
+  /** Curate once this many turns are waiting. */
+  batchTurns: number;
+  /** Curate a waiting batch once its oldest turn is this old (timer, even without another idle). */
+  maxWaitMs: number;
+}
+
+export const DEFAULT_SELECTIVE_CAPTURE: SelectiveCaptureOptions = {
+  minImportance: 3,
+  batchTurns: 4,
+  maxWaitMs: 15 * 60_000,
+};
+
+const SELECTIVE_BATCH_CHARS = 8_000;
+
+interface PendingWindow {
+  namespace: RuntimeNamespace;
+  route?: DeepSeekHarnessLlmRoute;
+  turns: ExchangeTurn[];
+  firstAt: number;
+  chars: number;
+  cue: boolean;
+  /** Fires once the window is `maxWaitMs` old, so an open but quiet session still gets curated. */
+  timer?: ReturnType<typeof setTimeout>;
+}
 
 export interface DshContentBlockLike {
   readonly type: string;
@@ -96,6 +134,9 @@ export interface DeepSeekHarnessBridgeOptions<TMessage extends DshUserMessageLik
   profileId: string;
   recallEnabled: boolean;
   captureEnabled: boolean;
+  /** Defaults to `all` for direct bridge users; the Cortex plugin passes `selective`. */
+  captureMode?: CaptureMode;
+  selectiveCapture?: Partial<SelectiveCaptureOptions>;
   recallTimeoutMs: number;
   contextMaxChars: number;
   createRecallMessage: (text: string) => TMessage;
@@ -156,6 +197,10 @@ export class DeepSeekHarnessBridge<TMessage extends DshUserMessageLike = DshUser
   private readonly profileId: string;
   private readonly recallEnabled: boolean;
   private readonly captureEnabled: boolean;
+  private readonly captureMode: CaptureMode;
+  private readonly selective: SelectiveCaptureOptions;
+  private readonly pendingWindows = new Map<DshSessionLike, PendingWindow>();
+  private latestRoute: DeepSeekHarnessLlmRoute | undefined;
   private readonly recallTimeoutMs: number;
   private readonly contextMaxChars: number;
   private readonly createRecallMessage: (text: string) => TMessage;
@@ -182,7 +227,9 @@ export class DeepSeekHarnessBridge<TMessage extends DshUserMessageLike = DshUser
     this.core = options.core;
     this.profileId = options.profileId;
     this.recallEnabled = options.recallEnabled;
-    this.captureEnabled = options.captureEnabled;
+    this.captureMode = options.captureEnabled === false ? "off" : options.captureMode ?? "all";
+    this.captureEnabled = this.captureMode !== "off";
+    this.selective = { ...DEFAULT_SELECTIVE_CAPTURE, ...(options.selectiveCapture ?? {}) };
     this.recallTimeoutMs = options.recallTimeoutMs;
     this.contextMaxChars = options.contextMaxChars;
     this.createRecallMessage = options.createRecallMessage;
@@ -374,6 +421,13 @@ export class DeepSeekHarnessBridge<TMessage extends DshUserMessageLike = DshUser
           this.deleteTurn(session, turn);
           return;
         }
+        if (this.captureMode === "selective") {
+          // Selective memory never writes raw turns. The finished exchange
+          // waits in a small window; the salience pass decides at idle.
+          this.bufferExchange(session, state);
+          this.deleteTurn(session, turn);
+          return;
+        }
         this.enqueue(session.id, async () => this.captureTurn(state));
         return;
       }
@@ -415,7 +469,102 @@ export class DeepSeekHarnessBridge<TMessage extends DshUserMessageLike = DshUser
   async checkpointSession(session: DshSessionLike): Promise<void> {
     await this.flush(session.id);
     if (this.activeTurnBySession.has(session)) return;
+    await this.curatePending(session, false);
     await this.closeSession(session);
+  }
+
+  /** Curate whatever the session still has waiting, then release it. */
+  async finishSession(session: DshSessionLike): Promise<void> {
+    await this.flush(session.id);
+    await this.curatePending(session, true);
+    await this.closeSession(session);
+  }
+
+  /** Most recent provider/model route seen on any session (for maintenance such as tidy). */
+  latestLlmRoute(): DeepSeekHarnessLlmRoute | undefined {
+    return this.latestRoute;
+  }
+
+  /** Run a background memory operation inside a captured model route. */
+  runInRoute<T>(route: DeepSeekHarnessLlmRoute | undefined, operation: () => T): T {
+    if (!route || !this.runWithLlmRoute) return operation();
+    return this.runWithLlmRoute(route, operation);
+  }
+
+  /** Turns waiting for the next salience pass (diagnostics and tests). */
+  pendingTurnCount(session: DshSessionLike): number {
+    return this.pendingWindows.get(session)?.turns.length ?? 0;
+  }
+
+  private bufferExchange(session: DshSessionLike, state: TurnState): void {
+    const agentText = state.assistantText.join("\n\n").trim();
+    const ts = state.endedAt ?? this.now();
+    const turn: ExchangeTurn = {
+      userText: state.userText,
+      agentText,
+      toolNames: state.toolCalls.map((tool) => tool.name),
+      ts,
+    };
+    const window = this.pendingWindows.get(session) ?? {
+      namespace: state.namespace,
+      turns: [],
+      firstAt: this.now(),
+      chars: 0,
+      cue: false,
+    };
+    window.namespace = state.namespace;
+    window.route = state.llmRoute ?? this.lastLlmRouteBySession.get(session) ?? window.route;
+    window.turns.push(turn);
+    window.chars += turn.userText.length + agentText.length;
+    window.cue ||= hasStandingCue(turn.userText);
+    if (!window.timer && this.selective.maxWaitMs > 0 && !this.disposePromise) {
+      window.timer = setTimeout(() => {
+        window.timer = undefined;
+        void this.curatePending(session, true).catch((error) => {
+          this.warn(`MemOS timed curation failed for ${session.id}`, error);
+        });
+      }, this.selective.maxWaitMs);
+      window.timer.unref?.();
+    }
+    this.pendingWindows.set(session, window);
+  }
+
+  private windowReady(window: PendingWindow): boolean {
+    return window.cue ||
+      window.turns.length >= this.selective.batchTurns ||
+      window.chars >= SELECTIVE_BATCH_CHARS ||
+      this.now() - window.firstAt >= this.selective.maxWaitMs;
+  }
+
+  /**
+   * Run the salience gate for a session's waiting turns. Batched: idle
+   * checkpoints curate only once a window is ready (an explicit "remember…",
+   * enough turns, or enough time); session end and disposal curate the rest.
+   */
+  private async curatePending(session: DshSessionLike, force: boolean): Promise<void> {
+    const window = this.pendingWindows.get(session);
+    if (!window || window.turns.length === 0) return;
+    if (!force && !this.windowReady(window)) return;
+    this.pendingWindows.delete(session);
+    if (window.timer) clearTimeout(window.timer);
+    const curate = this.core.curateMemories;
+    if (!curate) {
+      this.warn(`MemOS selective capture unavailable for ${session.id}`, new Error("core lacks curateMemories"));
+      return;
+    }
+    this.enqueue(session.id, async () => {
+      const result = await this.runInRoute(window.route, () => curate.call(this.core, {
+        agent: DEEPSEEK_HARNESS_AGENT,
+        namespace: window.namespace,
+        exchange: window.turns,
+        minImportance: this.selective.minImportance,
+      }));
+      this.onInfo(
+        `curate session=${session.id} turns=${window.turns.length} decision=${result.decision} ` +
+        `kept=${result.kept.length} dropped=${result.dropped.length} written=${result.written.length}`,
+      );
+    });
+    await this.flush(session.id);
   }
 
   async closeSession(session: DshSessionLike): Promise<void> {
@@ -448,6 +597,13 @@ export class DeepSeekHarnessBridge<TMessage extends DshUserMessageLike = DshUser
     if (this.disposePromise) return this.disposePromise;
     this.disposePromise = (async () => {
       await this.flush();
+      for (const session of [...this.pendingWindows.keys()]) {
+        try {
+          await this.curatePending(session, true);
+        } catch (error) {
+          this.warn(`MemOS final curation failed for ${session.id}`, error);
+        }
+      }
       await Promise.all([...this.knownDshSessions].map((session) => this.closeSession(session)));
       await this.flush();
 
@@ -688,6 +844,7 @@ export class DeepSeekHarnessBridge<TMessage extends DshUserMessageLike = DshUser
   ): void {
     state.llmRoute = route;
     this.lastLlmRouteBySession.set(state.dshSession, route);
+    this.latestRoute = route;
   }
 
   private withSessionLlmRoute<T>(

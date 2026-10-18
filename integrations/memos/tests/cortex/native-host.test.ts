@@ -65,6 +65,19 @@ class SelectedModelAdapter extends LlmAdapter {
   override async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     this.requests.push(options);
     if (options.sessionId === undefined) {
+      // Selective capture's salience pass: keep the convention, drop chatter.
+      const last = options.messages.at(-1);
+      const payload = last?.content.flatMap((block) => block.type === "text" ? [block.text] : []).join("") ?? "";
+      if (payload.startsWith('{"existing_memories"')) {
+        // The host may append a JSON-shape hint after the payload; look only at the exchange.
+        const exchange = payload.slice(payload.indexOf('"exchange":'));
+        yield* textChunks(JSON.stringify({
+          memories: exchange.includes("migration-violet-73")
+            ? [{ text: fact, kind: "instruction", importance: 5, stable: true }]
+            : [],
+        }));
+        return;
+      }
       yield* textChunks(JSON.stringify({
         summary: fact, reflection: fact, reflection_text: fact, alpha: 0.95, usable: true,
         kind: "task", relation: "new_task", confidence: 0.99, reason: "Recorded project convention",
@@ -98,7 +111,11 @@ class SelectedModelAdapter extends LlmAdapter {
   }
 }
 
-async function bootMemory(home: string, adapter: SelectedModelAdapter): Promise<Context & { agentLoop: ProductionLoop; workingDirectory?: ProductionWorkingDirectory }> {
+async function bootMemory(
+  home: string,
+  adapter: SelectedModelAdapter,
+  captureMode: "selective" | "all" = "all",
+): Promise<Context & { agentLoop: ProductionLoop; workingDirectory?: ProductionWorkingDirectory }> {
   const ctx = new Context();
   try {
     await ctx.plugin(LlmRuntime);
@@ -120,6 +137,7 @@ async function bootMemory(home: string, adapter: SelectedModelAdapter): Promise<
     await ctx.plugin(memoryPlugin, {
       enabled: true, profileId: "native-test", home,
       recallEnabled: true, captureEnabled: true, toolsEnabled: true, hostLlmEnabled: true,
+      capture: { mode: captureMode, minImportance: 3, batchTurns: 4, maxWaitMinutes: 15 },
       viewerEnabled: false, viewerPort: 18801, recallTimeoutMs: 3000,
       contextMaxChars: 6000, toolResultMaxChars: 2400, failOnStartupError: true,
     });
@@ -148,7 +166,7 @@ async function runTurn(ctx: Context, agent: Agent, text: string): Promise<void> 
 }
 
 describe.skipIf(!modelDirectory)("MemOS through the production Cortex host", () => {
-  it("automatically captures, survives restart, recalls into durable context, and runs native memory tools", async () => {
+  it("automatically captures (capture.mode: all), survives restart, recalls into durable context, and runs native memory tools", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
       throw new Error("Native memory test attempted network access");
     });
@@ -238,6 +256,74 @@ describe.skipIf(!modelDirectory)("MemOS through the production Cortex host", () 
       await runTurn(ctx, outsider, "What is our SQLite migration backup convention?");
       expect(outsider.session.snapshotEvents().some((event) => event.type === "user/message"
         && event.data.source.kind === "memos-local-memory")).toBe(false);
+      await ctx.fiber.dispose();
+      ctx = undefined;
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      await ctx?.fiber.dispose();
+      if (previousHome === undefined) delete process.env["MEMOS_HOME"];
+      else process.env["MEMOS_HOME"] = previousHome;
+      fetchSpy.mockRestore();
+      __resetHostLlmBridgeForTests();
+      if (!resolve(fixture).startsWith(fixtureBase + sep)) throw new Error("Native fixture escaped temporary base");
+      await rm(fixture, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("selective capture keeps only the durable convention, recalls it after restart, and learns nothing from chatter", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      throw new Error("Native memory test attempted network access");
+    });
+    const fixtureBase = resolve(tmpdir());
+    const fixture = await mkdtemp(join(fixtureBase, "cortex-memos-selective-"));
+    const previousHome = process.env["MEMOS_HOME"];
+    delete process.env["MEMOS_HOME"];
+    const home = join(fixture, "memory");
+    const workspace = join(fixture, "project");
+    let ctx: Awaited<ReturnType<typeof bootMemory>> | undefined;
+    try {
+      await Promise.all([mkdir(home), mkdir(workspace)]);
+      await writeFile(join(home, "config.yaml"), stringify({
+        embedding: { model: modelDirectory, dimensions: 384 },
+        algorithm: { retrieval: { llmFilterMinCandidates: 1 } },
+      }));
+      const firstAdapter = new SelectedModelAdapter();
+      ctx = await bootMemory(home, firstAdapter, "selective");
+      const source = await ctx.agentLoop.create(SessionId("native-memory-source"), {
+        provider: "selected-primary", model: "first-selected-model",
+      }, { cwd: workspace });
+      await runTurn(ctx, source, "List the files in this folder please.");
+      await runTurn(ctx, source, `Remember this project convention: ${fact}`);
+      await runTurn(ctx, source, "Thanks, now count the TypeScript files.");
+      await ctx.fiber.dispose();
+      ctx = undefined;
+      expect(firstAdapter.requests.every((request) => request.provider === "selected-primary"
+        && request.model === "first-selected-model")).toBe(true);
+
+      const db = new Database(join(home, "data/memos.db"), { readonly: true });
+      try {
+        const traces = db.prepare("SELECT summary, tags_json, length(vec_summary) AS vector_bytes FROM traces").all() as Array<{ summary: string; tags_json: string; vector_bytes: number }>;
+        expect(traces).toHaveLength(1);
+        expect(traces[0]).toMatchObject({ summary: fact, vector_bytes: 384 * 4 });
+        expect(JSON.parse(traces[0]!.tags_json)).toEqual(expect.arrayContaining(["memory", "memory:instruction"]));
+        expect(db.prepare("SELECT count(*) AS count FROM policies").get()).toMatchObject({ count: 0 });
+        expect(db.prepare("SELECT count(*) AS count FROM skills").get()).toMatchObject({ count: 0 });
+      } finally {
+        db.close();
+      }
+
+      const secondAdapter = new SelectedModelAdapter();
+      ctx = await bootMemory(home, secondAdapter, "selective");
+      const reader = await ctx.agentLoop.create(SessionId("native-memory-reader"), {
+        provider: "selected-secondary", model: "second-selected-model",
+      }, { cwd: workspace });
+      await runTurn(ctx, reader, "What is the SQLite database migration backup convention for this Cortex project?");
+      const events = reader.session.snapshotEvents();
+      expect(events.some((event) => event.type === "user/message"
+        && event.data.source.kind === "memos-local-memory"
+        && event.data.content.some((block) => block.type === "text"
+          && block.text.includes("Memory · instruction") && block.text.includes("migration-violet-73")
+          && !block.text.includes("memos_get")))).toBe(true);
       await ctx.fiber.dispose();
       ctx = undefined;
       expect(fetchSpy).not.toHaveBeenCalled();

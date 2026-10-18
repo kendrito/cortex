@@ -308,6 +308,9 @@ export const DEFAULT_CONFIG: ResolvedConfig = {
       multiChannelBypass: true,
       skillInjectionMode: "summary",
       skillSummaryChars: 200,
+      // Expansion tools the injected packet may point at. Hosts that expose
+      // fewer tools (Cortex: memos_search only) narrow this list.
+      followUpTools: ["memos_search", "memos_get", "memos_timeline", "memos_skill_get"],
       llmFilterEnabled: true,
       // Tighter than the legacy default (5) so the LLM filter has a
       // small budget; combined with the richer prompt (v3) this keeps

@@ -1,4 +1,9 @@
-/** Read-oriented MemOS tools exposed through DeepSeek Harness. */
+/**
+ * The memory tools Cortex exposes: `memos_search` to broaden an automatic
+ * recall and `memos_remember` to save one lasting fact on request. Recall is
+ * already injected each turn, so no expansion, timeline, world-model or
+ * learned-skill tools are registered.
+ */
 
 import type { Context } from "@cortex/cordis";
 import { defineTool } from "@cortex/tools";
@@ -9,10 +14,9 @@ import type {
   RetrievalResultDTO,
   RuntimeNamespace,
   SessionId,
-  SkillId,
-  TraceId,
 } from "../../agent-contract/dto.js";
 import type { MemoryCore } from "../../agent-contract/memory-core.js";
+import { MEMORY_KINDS, type MemoryKind } from "../../core/curation/salience.js";
 
 import {
   DEEPSEEK_HARNESS_AGENT,
@@ -34,7 +38,6 @@ export interface DeepSeekHarnessToolsOptions {
   /** Shared foreground retrieval budget used by memos_search. */
   searchTimeoutMs?: number;
   now?: () => number;
-  currentEpisode: (session: DshSessionLike) => string | undefined;
   runWithLlmRoute: <T>(
     route: DeepSeekHarnessLlmRoute,
     operation: () => Promise<T>,
@@ -152,261 +155,64 @@ export function registerDeepSeekHarnessTools(
   })));
 
   disposers.push(ctx.tools.register(defineTool({
-    name: "memos_get",
+    name: "memos_remember",
     description:
-      "Fetch bounded details for one MemOS trace, learned policy, or world model by its id.",
+      "Save one lasting fact to long-term memory: a preference, standing instruction, decision with its reason, " +
+      "or stable fact about the user's projects, environment or people. Only when the user asks you to remember " +
+      "something or states something that should hold in future sessions. Never task progress, code, logs or secrets. " +
+      "A similar existing memory is updated instead of duplicated.",
     parameters: {
-      id: { type: "string", required: true, description: "Memory item id." },
+      text: {
+        type: "string",
+        required: true,
+        description: "One short standalone statement, e.g. \"User prefers pnpm over npm in all repos.\"",
+      },
       kind: {
         type: "string",
-        enum: ["trace", "policy", "world_model"],
-        description: "Memory kind; defaults to trace.",
+        enum: [...MEMORY_KINDS],
+        description: "What kind of memory this is.",
+      },
+      importance: {
+        type: "integer",
+        description: "1-5; 5 = core standing rule. Default 4.",
       },
     },
     output: JSON_OUTPUT,
-    isConcurrencySafe: () => true,
     async execute(args, exec) {
-      const id = requireText(args.id, "id");
-      const kind = args.kind ?? "trace";
+      const text = requireText(args.text, "text");
+      if (!options.core.rememberMemory) throw new Error("this memory build cannot store explicit memories");
       const agent = exec.agent;
-      const namespace = namespaceFor(agent?.session, options.profileId);
-      if (kind === "trace") {
-        const trace = await runWithToolLlmRoute(options, agent, () => observeAbort(
-          exec.signal,
-          () => options.core.getTrace(id as TraceId, namespace),
-        ));
-        if (!trace) return notFound(kind, id);
-        const body = clip(trace.agentText || trace.summary || trace.userText, bodyCap);
-        return jsonResult({
-          text: body || `Found trace ${trace.id}.`,
-          found: true,
-          kind,
-          id: trace.id,
-          body,
-          meta: {
-            episodeId: trace.episodeId,
-            ts: trace.ts,
-            value: trace.value,
-            userText: clip(trace.userText, bodyCap),
-            reflection: clip(trace.reflection, bodyCap),
-            toolCalls: trace.toolCalls.map((tool) => ({
-              name: tool.name,
-              errorCode: tool.errorCode ?? null,
-            })),
-          },
-        });
-      }
-      if (kind === "policy") {
-        const policy = await runWithToolLlmRoute(options, agent, () => observeAbort(
-          exec.signal,
-          () => options.core.getPolicy(id, namespace),
-        ));
-        if (!policy) return notFound(kind, id);
-        const body = clip(`${policy.title}\n\n${policy.procedure}`, bodyCap);
-        return jsonResult({
-          text: body,
-          found: true,
-          kind,
-          id: policy.id,
-          body,
-          meta: {
-            trigger: clip(policy.trigger, bodyCap),
-            verification: clip(policy.verification, bodyCap),
-            boundary: clip(policy.boundary, bodyCap),
-            gain: policy.gain,
-            support: policy.support,
-            status: policy.status,
-          },
-        });
-      }
-      const worldModel = await runWithToolLlmRoute(options, agent, () => observeAbort(
+      const kind = typeof args.kind === "string" && (MEMORY_KINDS as readonly string[]).includes(args.kind)
+        ? args.kind as MemoryKind
+        : undefined;
+      const importance = typeof args.importance === "number" ? args.importance : undefined;
+      const written = await runWithToolLlmRoute(options, agent, () => observeAbort(
         exec.signal,
-        () => options.core.getWorldModel(id, namespace),
+        () => options.core.rememberMemory!({
+          agent: DEEPSEEK_HARNESS_AGENT,
+          namespace: namespaceFor(agent?.session, options.profileId),
+          text,
+          ...(kind ? { kind } : {}),
+          ...(importance !== undefined ? { importance } : {}),
+        }),
       ));
-      if (!worldModel) return notFound(kind, id);
-      const body = clip(worldModel.body, bodyCap);
+      if (!written) {
+        return jsonResult({
+          text: "Not saved: the statement was empty, too short, or looked like it contained a credential.",
+          saved: false,
+        });
+      }
       return jsonResult({
-        text: `${worldModel.title}\n\n${body}`.trim(),
-        found: true,
-        kind,
-        id: worldModel.id,
-        body,
-        meta: {
-          title: worldModel.title,
-          policyIds: worldModel.policyIds,
-          status: worldModel.status,
-          version: worldModel.version,
-        },
+        text: written.action === "update"
+          ? `Updated memory ${written.id}: ${written.text}`
+          : `Saved memory ${written.id}: ${written.text}`,
+        saved: true,
+        id: written.id,
+        action: written.action,
+        kind: written.kind,
+        importance: written.importance,
+        ...(written.replaced ? { replaced: written.replaced } : {}),
       });
-    },
-  })));
-
-  disposers.push(ctx.tools.register(defineTool({
-    name: "memos_timeline",
-    description:
-      "Return the ordered MemOS traces for one episode to reconstruct an earlier task.",
-    parameters: {
-      episodeId: { type: "string", required: true },
-      limit: { type: "integer", description: "Maximum traces (1-100)." },
-    },
-    output: JSON_OUTPUT,
-    isConcurrencySafe: () => true,
-    async execute(args, exec) {
-      const episodeId = requireText(args.episodeId, "episodeId");
-      const limit = boundedInteger(args.limit, 20, 1, 100);
-      const agent = exec.agent;
-      const namespace = namespaceFor(agent?.session, options.profileId);
-      const traces = (await runWithToolLlmRoute(options, agent, () => observeAbort(
-        exec.signal,
-        () => options.core.timeline({
-          episodeId,
-          namespace,
-        }),
-      ))).slice(0, limit);
-      const items = traces.map((trace) => ({
-        id: trace.id,
-        ts: trace.ts,
-        userText: clip(trace.userText, bodyCap),
-        agentText: clip(trace.agentText, bodyCap),
-        value: trace.value,
-        toolCalls: trace.toolCalls.map((tool) => ({
-          name: tool.name,
-          errorCode: tool.errorCode ?? null,
-        })),
-      }));
-      return {
-        text: items.length === 0
-          ? `No traces found for episode "${episodeId}".`
-          : `Episode ${episodeId} timeline:\n\n${items.map((item, i) =>
-            `${i + 1}. ${item.userText || item.agentText || item.id}`).join("\n")}`,
-        episodeId,
-        traces: items,
-      };
-    },
-  })));
-
-  disposers.push(ctx.tools.register(defineTool({
-    name: "memos_environment",
-    description:
-      "Inspect learned world/environment knowledge, including repository structure, constraints, and recurring patterns.",
-    parameters: {
-      query: { type: "string", description: "Optional keyword filter." },
-      limit: { type: "integer", description: "Maximum world models (1-30)." },
-    },
-    output: JSON_OUTPUT,
-    isConcurrencySafe: () => true,
-    async execute(args, exec) {
-      const query = typeof args.query === "string" ? args.query.trim() : "";
-      const limit = boundedInteger(args.limit, 5, 1, 30);
-      const agent = exec.agent;
-      const namespace = namespaceFor(agent?.session, options.profileId);
-      const models = await runWithToolLlmRoute(options, agent, () => observeAbort(
-        exec.signal,
-        () => options.core.listWorldModels({
-          limit,
-          q: query || undefined,
-          namespace,
-        }),
-      ));
-      const environments = models.map((model) => ({
-        id: model.id,
-        title: model.title,
-        body: clip(model.body, bodyCap),
-        status: model.status,
-        version: model.version,
-        policyIds: model.policyIds,
-      }));
-      return {
-        text: environments.length === 0
-          ? "No learned environments found."
-          : environments.map((model, i) =>
-            `${i + 1}. [${model.id}] ${model.title}\n${model.body}`).join("\n\n"),
-        environments,
-      };
-    },
-  })));
-
-  disposers.push(ctx.tools.register(defineTool({
-    name: "memos_skill_list",
-    description:
-      "List reusable skills crystallized from successful prior work.",
-    parameters: {
-      status: {
-        type: "string",
-        enum: ["candidate", "active", "archived"],
-      },
-      limit: { type: "integer", description: "Maximum skills (1-50)." },
-    },
-    output: JSON_OUTPUT,
-    isConcurrencySafe: () => true,
-    async execute(args, exec) {
-      const limit = boundedInteger(args.limit, 10, 1, 50);
-      const agent = exec.agent;
-      const namespace = namespaceFor(agent?.session, options.profileId);
-      const skills = await runWithToolLlmRoute(options, agent, () => observeAbort(
-        exec.signal,
-        () => options.core.listSkills({
-          status: args.status,
-          limit,
-          namespace,
-        }),
-      ));
-      const items = skills.map((skill) => ({
-        id: skill.id,
-        name: skill.name,
-        status: skill.status,
-        eta: skill.eta,
-        support: skill.support,
-        gain: skill.gain,
-        invocationGuide: clip(skill.invocationGuide, bodyCap),
-      }));
-      return {
-        text: items.length === 0
-          ? "No skills found."
-          : items.map((skill, i) =>
-            `${i + 1}. [${skill.id}] ${skill.name} (${skill.status})\n${skill.invocationGuide}`).join("\n\n"),
-        skills: items,
-      };
-    },
-  })));
-
-  disposers.push(ctx.tools.register(defineTool({
-    name: "memos_skill_get",
-    description:
-      "Load one crystallized MemOS skill and record that it was selected for the current task.",
-    parameters: {
-      id: { type: "string", required: true, description: "Skill id." },
-    },
-    output: JSON_OUTPUT,
-    async execute(args, exec) {
-      const id = requireText(args.id, "id");
-      const agent = exec.agent;
-      const sessionId = agent?.id;
-      const namespace = namespaceFor(agent?.session, options.profileId);
-      const skill = await runWithToolLlmRoute(options, agent, () => observeAbort(
-        exec.signal,
-        () => options.core.getSkill(id as SkillId, {
-          recordUse: true,
-          recordTrial: true,
-          sessionId: sessionId as SessionId | undefined,
-          episodeId: agent?.session ? options.currentEpisode(agent.session) : undefined,
-          toolCallId: String(exec.callId),
-          namespace,
-        }),
-      ));
-      if (!skill) return notFound("skill", id);
-      const guide = clip(skill.invocationGuide, bodyCap);
-      return {
-        text: `${skill.name}\n\n${guide}`.trim(),
-        found: true,
-        id: skill.id,
-        name: skill.name,
-        status: skill.status,
-        invocationGuide: guide,
-        eta: skill.eta,
-        support: skill.support,
-        gain: skill.gain,
-      };
     },
   })));
   } catch (error) {
@@ -509,14 +315,6 @@ function formatHits(
   ).join("\n")}`;
 }
 
-function notFound(kind: string, id: string) {
-  return jsonResult({
-    text: `No ${kind} memory found for id "${id}".`,
-    found: false,
-    kind,
-    id,
-  });
-}
 
 function jsonResult(
   value: Record<string, unknown> & { text: string },

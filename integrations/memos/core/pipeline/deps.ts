@@ -162,6 +162,7 @@ export function extractAlgorithmConfig(
       multiChannelBypass: alg.retrieval.multiChannelBypass,
       skillInjectionMode: alg.retrieval.skillInjectionMode,
       skillSummaryChars: alg.retrieval.skillSummaryChars,
+      followUpTools: alg.retrieval.followUpTools,
       decayHalfLifeDays: alg.reward.decayHalfLifeDays,
       llmFilterEnabled: alg.lightweightMemory.enabled ? true : alg.retrieval.llmFilterEnabled,
       llmFilterMaxKeep: alg.retrieval.llmFilterMaxKeep,
