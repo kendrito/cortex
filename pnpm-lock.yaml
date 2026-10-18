@@ -2315,6 +2315,9 @@ importers:
       '@cortex/agent-tool-presentation':
         specifier: workspace:*
         version: link:../../core/agent-tool-presentation
+      '@cortex/aidlc':
+        specifier: link:../../../integrations/aidlc
+        version: link:../../../integrations/aidlc
       '@cortex/api-job-controller':
         specifier: workspace:*
         version: link:../../api/job-controller

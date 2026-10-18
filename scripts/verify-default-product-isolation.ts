@@ -75,6 +75,8 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
   for (const path of globSync([
     'apps/*/package.json', 'packages/*/*/package.json', 'vendor/*/package.json',
     'native/system/packages/*/package.json', 'python/sdk-runtime/package.json',
+    // Built-in integrations: standalone npm projects the web bundle links in.
+    'integrations/*/package.json',
   ], { cwd: root }).sort()) {
     const manifest = JSON.parse(readFileSync(resolve(root, path), 'utf8')) as Manifest
     if (typeof manifest.name !== 'string' || manifest.name === '') throw new Error(`${path}: missing package name`)
