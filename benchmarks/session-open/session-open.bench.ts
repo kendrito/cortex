@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Context } from '@cortex/cordis'
 import { Session, SessionId, SESSION_FORMAT_VERSION } from '@cortex/session'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import {
   runBuiltBenchmarkWorker,
   type BuiltBenchmarkWorkerRun,

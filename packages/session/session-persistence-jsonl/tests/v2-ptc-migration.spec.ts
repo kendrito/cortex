@@ -3,7 +3,7 @@
 import { Context } from '@cortex/cordis'
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '@cortex/session'
 import type { SessionFormatEvent } from '@cortex/session-format'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

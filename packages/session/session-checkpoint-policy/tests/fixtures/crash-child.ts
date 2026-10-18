@@ -4,7 +4,7 @@ import AgentLoop from '@cortex/agent-loop'
 import { mountAgentLoopTestDependencies } from '@cortex/agent-loop-testkit'
 import { createUserMessage, ToolCallId, type GenerateOptions, LlmAdapter, type StreamChunk  } from '@cortex/llm'
 import { SessionId } from '@cortex/session'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import * as checkpointPolicy from '../../src/index.ts'
 
 function waitForCrash(): Promise<never> {

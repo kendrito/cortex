@@ -13,7 +13,7 @@ import SessionStore, {
 } from '@cortex/session'
 import SessionProjectionRegistry from '@cortex/session-projection'
 import { turnBoundaryProjectionDefinition } from '@cortex/agent-loop'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import SqliteSessionQueryEngine from '@cortex/session-query-sqlite'
 import SystemPrompt from '@cortex/system-prompt'
 import ToolRuntime from '@cortex/tools'

@@ -13,7 +13,7 @@ import SessionStore, {
   SessionPreparation,
 } from '@cortex/session'
 import type { AgentHandle } from '@cortex/agent'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import SessionProjectionRegistry from '@cortex/session-projection'
 import SessionQueryEngine from '@cortex/session-query'
 import type {

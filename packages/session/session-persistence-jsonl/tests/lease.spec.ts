@@ -25,7 +25,7 @@ import {
   SessionPersistenceNotFoundError,
 } from '@cortex/session-persistence'
 import type { SessionPersistence } from '@cortex/session-persistence'
-import JsonlSessionPersistence from '../src/index.ts'
+import * as JsonlSessionPersistence from '../src/index.ts'
 import { LEASE_FILENAME, SessionWriteLease } from '../src/lease.ts'
 import type { JsonlSessionHandle } from '../src/storage.ts'
 import { sessionDir } from '../src/format.ts'

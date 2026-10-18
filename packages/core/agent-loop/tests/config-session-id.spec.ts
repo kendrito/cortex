@@ -13,7 +13,7 @@ import ToolRuntime from '@cortex/tools'
 import AgentRegistry, { type Agent } from '@cortex/agent'
 import type { SessionHandle } from '@cortex/session-persistence'
 
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import AgentLoop, { CONFIGURED_AGENT_IDENTITIES_KEY } from '@cortex/agent-loop'
 import SessionProjectionRegistry from '@cortex/session-projection'
 import { MockAdapter, textResponse } from './mock-adapter.ts'

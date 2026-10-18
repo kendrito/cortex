@@ -2,7 +2,7 @@
 import { Context } from '@cortex/cordis'
 import { SessionId } from '@cortex/session'
 import { SessionFormatUnsupportedError, SessionPersistenceCorruptionError } from '@cortex/session-persistence'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'

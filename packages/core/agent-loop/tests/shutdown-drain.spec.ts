@@ -12,7 +12,7 @@ import SessionProjectionRegistry from '@cortex/session-projection'
 import SystemPrompt from '@cortex/system-prompt'
 import ToolRuntime from '@cortex/tools'
 import AgentRegistry, { type Agent } from '@cortex/agent'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import AgentLoop from '@cortex/agent-loop'
 import { MockAdapter, textResponse } from './mock-adapter.ts'
 

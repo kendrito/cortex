@@ -18,7 +18,7 @@ describe.skipIf(!built)('built migration verifier (plain node)', () => {
       import { Worker } from 'node:worker_threads'
       import { Context } from '@cortex/cordis'
       import { SESSION_FORMAT_VERSION } from '@cortex/session'
-      import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+      import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 
       const root = await mkdtemp(join(tmpdir(), 'cortex-built-migration-'))
       const id = 'built-migration-worker'

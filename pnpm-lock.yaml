@@ -8787,6 +8787,9 @@ importers:
       '@cortex/session-projection':
         specifier: workspace:*
         version: link:../../session/session-projection
+      '@cortex/subagent':
+        specifier: workspace:*
+        version: link:../../subagent/subagent
       '@cortex/system-prompt':
         specifier: workspace:*
         version: link:../../core/system-prompt

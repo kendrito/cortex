@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@cortex/cordis'
 import { SessionId, SessionSeq } from '@cortex/session'
 import { SessionAlreadyOwnedError } from '@cortex/session-persistence'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 
 const SESSION = 'two-process-lease'
 
