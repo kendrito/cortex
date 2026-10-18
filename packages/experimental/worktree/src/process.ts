@@ -56,7 +56,8 @@ export async function runCommand(
   const child = ctx.subprocess.spawn({
     argv: wrapped,
     cwd,
-    env: { ...GIT_ENV, GIT_TERMINAL_PROMPT: '0', GIT_LFS_SKIP_SMUDGE: '1', ...env },
+    // Applied after caller overrides so no caller can re-enable promisor fetches; --no-lazy-fetch still rejects older Git.
+    env: { ...GIT_ENV, GIT_TERMINAL_PROMPT: '0', GIT_LFS_SKIP_SMUDGE: '1', ...env, GIT_NO_LAZY_FETCH: '1' },
     signal: timeout.signal,
     graceMs: config.graceMs,
     stdio: {
