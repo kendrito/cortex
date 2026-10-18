@@ -5,6 +5,71 @@ Var cortexNewDirectory
 Var cortexOldDirectory
 Var cortexOldMoved
 Var cortexNewMoved
+Var cortexDirectoryError
+Var cortexDirectorySource
+Var cortexDirectoryDestination
+Var cortexRestoreError
+Var cortexDirectoryLogDirectory
+Var cortexRecoveryStopped
+
+; MoveFileEx preserves the destination and exposes the Windows error before rollback changes it.
+; Open files inside a directory can make its rename return access denied (5).
+!macro cortexDirectoryOperation SOURCE DESTINATION RESULT PHASE
+  Push $0
+  Push $1
+  Push $2
+  StrCpy $0 0
+  ${Do}
+    ${If} "${DESTINATION}" == ""
+      System::Call 'kernel32::RemoveDirectoryW(w "${SOURCE}") i.r1 ?e'
+    ${Else}
+      System::Call 'kernel32::MoveFileExW(w "${SOURCE}", w "${DESTINATION}", i 0) i.r1 ?e'
+    ${EndIf}
+    Pop ${RESULT}
+    ${If} "${DESTINATION}" == ""
+      ${If} ${RESULT} == 2
+      ${OrIf} ${RESULT} == 3
+        StrCpy $1 1
+      ${EndIf}
+    ${EndIf}
+    ${If} $1 != 0
+      StrCpy ${RESULT} 0
+      ${ExitDo}
+    ${EndIf}
+    ClearErrors
+    FileOpen $2 "$PLUGINSDIR\directory-operations.log" a
+    ${IfNot} ${Errors}
+      FileSeek $2 0 END
+      FileWrite $2 "${PHASE}: Windows error: ${RESULT}$\r$\n"
+      FileClose $2
+    ${EndIf}
+    ${If} ${RESULT} != 5
+    ${AndIf} ${RESULT} != 32
+    ${AndIf} ${RESULT} != 33
+      ${ExitDo}
+    ${EndIf}
+    IntOp $0 $0 + 1
+    ${If} $0 >= 10
+      ${ExitDo}
+    ${EndIf}
+    IntOp $1 $0 * 250
+    Sleep $1
+  ${Loop}
+  Pop $2
+  Pop $1
+  Pop $0
+!macroend
+
+!macro cortexReportDirectoryFailure
+  ${If} $cortexRestoreError != 0
+    StrCpy $cortexRecoveryStopped "1"
+  ${EndIf}
+  !ifmacrodef customInstallerDirectoryFailed
+    !insertmacro customInstallerDirectoryFailed
+  !else
+    DetailPrint "Directory operation failed ($cortexDirectoryError): $cortexDirectorySource -> $cortexDirectoryDestination; restore error: $cortexRestoreError"
+  !endif
+!macroend
 
 !macro cortexExtractPayload FILE
   !ifmacrodef customInstallerExtract
@@ -28,6 +93,10 @@ Var cortexNewMoved
 !macroend
 
 !macro cortexStageApplication
+  !ifdef CORTEX_INSTALLER_LOG_DIR
+    ; electron-builder defines the cache name after including our function bodies, before this section expands.
+    StrCpy $cortexDirectoryLogDirectory "${CORTEX_INSTALLER_LOG_DIR}"
+  !endif
   StrCpy $cortexFinalDirectory $INSTDIR
   System::Call 'ole32::CoCreateGuid(g .r0) i .r1'
   ${If} $1 != 0
@@ -38,6 +107,9 @@ Var cortexNewMoved
   StrCpy $cortexOldDirectory "$INSTDIR.old-$0"
   StrCpy $cortexOldMoved ""
   StrCpy $cortexNewMoved ""
+  StrCpy $cortexDirectoryError 0
+  StrCpy $cortexRestoreError 0
+  StrCpy $cortexRecoveryStopped ""
   ClearErrors
   CreateDirectory $cortexNewDirectory
   ${If} ${Errors}
@@ -64,6 +136,9 @@ Function .onGUIEnd
 FunctionEnd
 
 Function cortexCleanupDirectories
+  ${If} $cortexRecoveryStopped == "1"
+    Return
+  ${EndIf}
   ${If} $cortexFinalDirectory != ""
     Call cortexRollbackDirectories
   ${EndIf}
@@ -77,11 +152,11 @@ Function cortexRollbackDirectories
     StrCpy $cortexNewMoved ""
   ${EndIf}
   ${If} $cortexOldMoved == "1"
-    ClearErrors
-    Rename $cortexOldDirectory $cortexFinalDirectory
-    ${If} ${Errors}
+    !insertmacro cortexDirectoryOperation "$cortexOldDirectory" "$cortexFinalDirectory" $cortexRestoreError "restore"
+    ${If} $cortexRestoreError != 0
       ; Leave the complete backup in place if another process prevents restoration.
       DetailPrint $cortexOldDirectory
+      RMDir /r "\\?\$cortexNewDirectory"
       Return
     ${EndIf}
     StrCpy $cortexOldMoved ""
@@ -100,21 +175,35 @@ Function cortexPromoteDirectories
   SetOutPath $PLUGINSDIR
   ClearErrors
   ${If} ${FileExists} "$cortexFinalDirectory\*.*"
-    Rename $cortexFinalDirectory $cortexOldDirectory
-    ${If} ${Errors}
+    StrCpy $cortexDirectorySource $cortexFinalDirectory
+    StrCpy $cortexDirectoryDestination $cortexOldDirectory
+    !insertmacro cortexDirectoryOperation "$cortexDirectorySource" "$cortexDirectoryDestination" $cortexDirectoryError "backup"
+    ${If} $cortexDirectoryError != 0
       Call cortexRollbackDirectories
+      !insertmacro cortexReportDirectoryFailure
       SetErrors
       Return
     ${EndIf}
     StrCpy $cortexOldMoved "1"
   ${Else}
     ; NSIS can create the destination before the install section starts.
-    RMDir $cortexFinalDirectory
+    StrCpy $cortexDirectorySource $cortexFinalDirectory
+    StrCpy $cortexDirectoryDestination ""
+    !insertmacro cortexDirectoryOperation "$cortexDirectorySource" "" $cortexDirectoryError "remove-empty"
+    ${If} $cortexDirectoryError != 0
+      Call cortexRollbackDirectories
+      !insertmacro cortexReportDirectoryFailure
+      SetErrors
+      Return
+    ${EndIf}
   ${EndIf}
   ClearErrors
-  Rename $cortexNewDirectory $cortexFinalDirectory
-  ${If} ${Errors}
+  StrCpy $cortexDirectorySource $cortexNewDirectory
+  StrCpy $cortexDirectoryDestination $cortexFinalDirectory
+  !insertmacro cortexDirectoryOperation "$cortexDirectorySource" "$cortexDirectoryDestination" $cortexDirectoryError "promote"
+  ${If} $cortexDirectoryError != 0
     Call cortexRollbackDirectories
+    !insertmacro cortexReportDirectoryFailure
     SetErrors
     Return
   ${EndIf}

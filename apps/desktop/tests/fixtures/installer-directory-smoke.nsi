@@ -21,11 +21,32 @@ LangString decompressionFailed ${LANG_ENGLISH} "Payload extraction failed"
 
 Section
   InitPluginsDir
+  FileOpen $0 "${TARGET_DIR}.plugin-dir.tmp" w
+  FileWriteUTF16LE /BOM $0 "$PLUGINSDIR"
+  FileClose $0
+  Rename "${TARGET_DIR}.plugin-dir.tmp" "${TARGET_DIR}.plugin-dir"
   !ifdef SOURCE_DLL
     File "/oname=$PLUGINSDIR\window-frame.dll" "${SOURCE_DLL}"
   !endif
   StrCpy $INSTDIR "${TARGET_DIR}"
   !insertmacro cortexStageApplication
+  !ifdef RESTORE_CONFLICT
+    Rename $cortexFinalDirectory $cortexOldDirectory
+    StrCpy $cortexOldMoved "1"
+    CreateDirectory $cortexFinalDirectory
+    FileOpen $0 "$cortexFinalDirectory\unrelated.txt" w
+    FileWrite $0 "unrelated file"
+    FileClose $0
+    StrCpy $cortexDirectorySource $cortexNewDirectory
+    StrCpy $cortexDirectoryDestination $cortexFinalDirectory
+    !insertmacro cortexDirectoryOperation "$cortexDirectorySource" "$cortexDirectoryDestination" $cortexDirectoryError "promote"
+    Call cortexRollbackDirectories
+    !insertmacro cortexReportDirectoryFailure
+    Rename $cortexFinalDirectory "${TARGET_DIR}.conflict"
+    Call cortexCleanupDirectories
+    SetErrorLevel 2
+    Quit
+  !endif
   !ifdef CANCELLED
     SetErrorLevel 2
     Call cortexCleanupDirectories
@@ -35,12 +56,19 @@ Section
     ; A missing source makes the second rename fail after the old directory moved.
     RMDir /r "\\?\$cortexNewDirectory"
   !endif
+  !ifdef LOCKED_STAGE
+    System::Call 'kernel32::CreateFileW(w "$cortexNewDirectory\asset.txt", i 0x80000000, i 1, p 0, i 3, i 0, p 0) p.r9'
+  !endif
   Call cortexPromoteDirectories
   IfErrors failed
   !insertmacro cortexFinishDirectories
   SetErrorLevel 0
   Quit
   failed:
+  !ifdef LOCKED_STAGE
+    System::Call 'kernel32::CloseHandle(p r9)'
+    Call cortexCleanupDirectories
+  !endif
   SetErrorLevel 2
   Quit
 SectionEnd
