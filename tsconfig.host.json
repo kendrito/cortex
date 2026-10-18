@@ -11,6 +11,7 @@
     "apps/web/tests/full-text-search.e2e.ts",
     "apps/web/tests/testy.e2e.ts",
     "apps/web/product-isolation.ts",
+    "apps/web/katex-fonts.ts",
     "apps/web/tests/connection-recovery.e2e.ts",
     "apps/web/tests/server-restart.e2e.ts",
     "apps/web/tests/shortcuts.e2e.ts",
