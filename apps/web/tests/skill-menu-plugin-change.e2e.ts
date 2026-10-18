@@ -62,7 +62,7 @@ describe('web e2e: the slash menu follows plugin switches', () => {
    * @returns whether the menu lists `cortex-badge` beside the global skill.
    */
   async function badgeListed(): Promise<boolean> {
-    await writeComposerDraft(page, page.locator('[data-composer-input]').first(), '/dsh-')
+    await writeComposerDraft(page, page.locator('[data-composer-input]').first(), '/cortex-')
     const menu = page.getByRole('listbox', { name: 'Trigger suggestions' })
     // The skill source answers with one list, so the global entry marks a settled skill group.
     await menu.getByRole('option', { name: new RegExp(`^${GLOBAL_SKILL} `) }).waitFor({ timeout: 10_000 })

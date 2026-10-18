@@ -103,7 +103,8 @@ export function terminalFailed(model: TerminalCardModel): boolean {
  * @returns the capsule label, or null for running, background, or successful calls.
  */
 export function terminalExitLabel(model: TerminalCardModel | null | undefined, t: TranslateNS<'conversation'>): string | null {
-  if (model == null || model.card.background || !terminalFailed(model)) return null
+  // Background calls derive no terminal card here, so a present model is a foreground command.
+  if (model == null || !terminalFailed(model)) return null
   const { exitCode, signal } = model.card
   if (signal !== undefined) return t('terminal.signal', { signal })
   if (exitCode == null) return t('terminal.noExitCode')
