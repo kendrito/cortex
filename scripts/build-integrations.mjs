@@ -13,7 +13,7 @@
  * Usage: node scripts/build-integrations.mjs [--skip-install] [name...]
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -107,7 +107,15 @@ for (const integration of INTEGRATIONS) {
     if (integration.install === 'ci') {
       run(directory, 'npm', ['ci', '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund'])
     } else {
-      run(directory, 'npm', ['install', '--no-save', '--no-package-lock', '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', ...pinnedThirdParty(manifest)])
+      // npm would also resolve the manifest's unpublished `@cortex/*` entries, so the
+      // pinned packages are installed from an empty staging project and moved in.
+      const staging = join(directory, '.install-staging')
+      rmSync(staging, { recursive: true, force: true })
+      mkdirSync(staging)
+      writeFileSync(join(staging, 'package.json'), '{ "private": true }\n')
+      run(staging, 'npm', ['install', '--no-save', '--no-package-lock', '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', ...pinnedThirdParty(manifest)])
+      renameSync(join(staging, 'node_modules'), join(directory, 'node_modules'))
+      rmSync(staging, { recursive: true, force: true })
     }
     if (integration.rebuild) run(directory, 'npm', ['rebuild', ...integration.rebuild])
   }
