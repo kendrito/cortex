@@ -76,6 +76,8 @@ const protectedModules = new Set([
   // Built-in features the web bundle ships; memory is paused from its Brain tab instead.
   '@cortex/memos-local-memory/dist/adapters/deepseek-harness/index.js', '@cortex/memos-brain',
   '@cortex/progress-board', '@michengai/dsh-skills-manager',
+  // AIDLC always loads; its own Plugins card owns the on/off switch (off by default).
+  '@cortex/aidlc',
 ])
 
 /** The profile files an installation writes and a failed or cancelled one restores. */

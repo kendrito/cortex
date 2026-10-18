@@ -36,6 +36,8 @@ Four features ship built in and are not listed on the Plugins page, so they cann
 - **Progress board** ([progress-board](integrations/progress-board/README.md)) sits above the composer with an estimated bar, the agent's task list and a live row per subagent.
 - **Skills Manager** ([skills-manager](integrations/skills-manager/CORTEX-PORT.md)) manages local skills in Settings → Skills. It is a port of an Apache-2.0 project and keeps that license.
 
+One more built-in, **AIDLC** ([aidlc](integrations/aidlc/README.md)), ships switched off. Its card on the Plugins page turns it on and points it at an AIDLC kit you install separately; a new session can then be run under the AIDLC lifecycle from a toggle in the composer.
+
 On Windows x64, [Testy](packages/extensions/testy/README.md) is included as an optional built-in plugin. Describe a workflow to discover the application, create and run an AI test, and review screenshots and assertions inside Cortex. Testy uses the selected Cortex model and is also available as MCP tools in chats.
 
 ## Configuration

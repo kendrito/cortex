@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build the integrations the web bundle ships built in (MemOS, Brain, the progress
- * board and Skills Manager). Each is a standalone npm project under integrations/
+ * board, AIDLC and Skills Manager). Each is a standalone npm project under integrations/
  * with its own lockfile and toolchain, so the workspace build never reaches it.
  *
  * For each one, in dependency order: install its third-party packages when
@@ -24,6 +24,7 @@ const INTEGRATIONS = [
   { name: 'memos', install: 'ci', rebuild: ['better-sqlite3', 'onnxruntime-node'], build: 'build:package' },
   { name: 'memos-brain', install: 'ci', build: 'build' },
   { name: 'progress-board', install: 'ci', build: 'build' },
+  { name: 'aidlc', install: 'ci', build: 'build' },
   // Its upstream lockfile is pnpm's and names unpublished `@cortex/*` packages, so
   // only its pinned third-party packages are installed; Cortex ones are linked.
   { name: 'skills-manager', install: 'pinned', build: 'build' },

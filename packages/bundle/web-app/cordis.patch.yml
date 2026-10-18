@@ -76,6 +76,11 @@
     # Skills Manager in Settings: local skills, repositories, backups and Trash.
     - id: skills-manager
       name: '@michengai/dsh-skills-manager'
+    # AIDLC lifecycle for chosen sessions. It always loads (protected) but stays
+    # idle until the person switches it on from its Plugins card; its settings
+    # (kit path, profile, mode) live in this row's volatile config namespace.
+    - id: aidlc
+      name: '@cortex/aidlc'
 
     # One switch owns the testing pane, MCP tools, child engine, and model bridge.
     - id: testy
