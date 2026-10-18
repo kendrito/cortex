@@ -42,7 +42,7 @@
     # Built into Cortex: these always load, never appear on the Plugins page, and
     # the plugin manager refuses to switch them off (its protectedModules list).
     # Memory's own on/off switch and reset live in the Brain tab instead.
-    # Local memory (MemOS): recall, capture and the memos_* tools. The standalone
+    # Local memory (MemOS): recall, selective capture, memos_search and memos_remember. The standalone
     # viewer stays off because the Brain tab replaces it, and a failed start (for
     # example a fresh install with no embedding model yet) never stops Cortex.
     - id: memos-local-memory
@@ -53,6 +53,12 @@
         home: ''
         recallEnabled: true
         captureEnabled: true
+        # selective: keep only durable, important memories (all = store every turn).
+        capture:
+          mode: selective
+          minImportance: 3
+          batchTurns: 4
+          maxWaitMinutes: 15
         toolsEnabled: true
         hostLlmEnabled: true
         viewerEnabled: false

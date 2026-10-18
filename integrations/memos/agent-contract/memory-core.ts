@@ -33,6 +33,14 @@ import type {
   ShareScope,
 } from "./dto.js";
 import type { CoreEvent } from "./events.js";
+import type {
+  CurateInput,
+  CurateResult,
+  CuratedWrite,
+  RememberInput,
+  TidyInput,
+  TidyResult,
+} from "../core/curation/curator.js";
 import type { LogRecord } from "./log-record.js";
 
 // ─── Public lifecycle / status ────────────────────────────────────────────────
@@ -248,6 +256,20 @@ export interface MemoryCore {
     query: RetrievalQueryDTO,
     execution?: MemorySearchExecutionOptions,
   ): Promise<RetrievalResultDTO>;
+
+  // ── selective long-term memory ──
+  /**
+   * Run the salience gate over a batch of finished turns and store only the
+   * durable items (usually none). Uses the active host model route; falls
+   * back to the explicit-cue heuristic when the model is unavailable.
+   */
+  curateMemories?(input: CurateInput): Promise<CurateResult>;
+  /** Store one explicit memory (dedupes and replaces similar memories). */
+  rememberMemory?(input: RememberInput): Promise<CuratedWrite | null>;
+  /** Score stored memory with the salience rubric; archive (never delete) low-value rows. */
+  tidyMemories?(input: TidyInput): Promise<TidyResult>;
+  /** Undo one tidy batch. */
+  restoreArchivedMemories?(batchId: string): Promise<{ restored: number }>;
   getTrace(id: string, namespace?: RuntimeNamespace): Promise<TraceDTO | null>;
   /**
    * Mutate a single trace's user-facing fields (role / summary /

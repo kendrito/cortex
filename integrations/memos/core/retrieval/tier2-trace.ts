@@ -424,7 +424,9 @@ function resolveTagFilter(
 ): readonly string[] | undefined {
   if (config.tagFilter === "off") return undefined;
   if (tags.length === 0) return undefined;
-  return tags;
+  // Curated long-term memories (preferences, standing rules) must survive a
+  // domain-tag prefilter: "prefers concise replies" applies to a git query too.
+  return tags.includes("memory") ? tags : [...tags, "memory"];
 }
 
 function filterVectorHits<T extends { score: number }>(

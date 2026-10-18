@@ -74,6 +74,11 @@ export interface InjectorInput {
   /** Per-skill summary char cap when `skillInjectionMode === "summary"`. */
   skillSummaryChars?: number;
   /**
+   * Memory tools the host registers. Follow-up hints for any other tool are
+   * left out of the packet. Omitted means every MemOS tool is available.
+   */
+  followUpTools?: readonly string[];
+  /**
    * V7 §2.4.6 — preference / anti-pattern collected from policies that
    * share evidence with the retrieved traces / skills. Rendered as a
    * dedicated "Decision guidance" section so the agent reads it BEFORE
@@ -93,11 +98,16 @@ export function toPacket(input: InjectorInput): InjectorResult {
   const skillMode: SkillInjectionMode = input.skillInjectionMode ?? "summary";
   const skillSummaryChars =
     input.skillSummaryChars ?? DEFAULT_SKILL_SUMMARY_CHARS;
+  const tools = input.followUpTools ? new Set(input.followUpTools) : null;
+  // Summary mode needs memos_skill_get; without it skills are inlined.
+  const effectiveSkillMode: SkillInjectionMode =
+    skillMode === "summary" && tools && !tools.has("memos_skill_get") ? "full" : skillMode;
   const mapping: RankedSnippet[] = [];
   for (const r of suppressExperiencesCoveredBySkills(input.ranked)) {
     const snippet = renderSnippet(r.candidate, {
-      skillMode,
+      skillMode: effectiveSkillMode,
       skillSummaryChars,
+      tools,
     });
     if (!snippet) continue;
     snippet.score = round(r.score, 4);
@@ -122,8 +132,9 @@ export function toPacket(input: InjectorInput): InjectorResult {
   }
   const snippets = mapping.map((m) => m.snippet);
   const rendered = renderWholePacket(snippets, input.reason, {
-    skillMode,
+    skillMode: effectiveSkillMode,
     decisionGuidance: input.decisionGuidance,
+    tools,
   });
 
   const packet: InjectionPacket = {
@@ -153,6 +164,7 @@ export function renderSnippetForDebug(c: TierCandidate): InjectionSnippet | null
   return renderSnippet(c, {
     skillMode: "summary",
     skillSummaryChars: DEFAULT_SKILL_SUMMARY_CHARS,
+    tools: null,
   });
 }
 
@@ -191,6 +203,13 @@ function suppressExperiencesCoveredBySkills(
 interface RenderOpts {
   skillMode: SkillInjectionMode;
   skillSummaryChars: number;
+  /** Registered memory tools; `null` = all. */
+  tools: ReadonlySet<string> | null;
+}
+
+/** The follow-up hint, or "" when the host does not register that tool. */
+function hintFor(opts: Pick<RenderOpts, "tools">, tool: string, hint: string): string {
+  return !opts.tools || opts.tools.has(tool) ? hint : "";
 }
 
 function renderSnippet(c: TierCandidate, opts: RenderOpts): InjectionSnippet | null {
@@ -198,13 +217,13 @@ function renderSnippet(c: TierCandidate, opts: RenderOpts): InjectionSnippet | n
     case "tier1":
       return renderSkill(c as SkillCandidate, opts);
     case "tier2":
-      if (c.refKind === "trace") return renderTrace(c as TraceCandidate);
+      if (c.refKind === "trace") return renderTrace(c as TraceCandidate, opts);
       if (c.refKind === "experience") {
-        return renderExperience(c as ExperienceCandidate);
+        return renderExperience(c as ExperienceCandidate, opts);
       }
-      return renderEpisode(c as EpisodeCandidate);
+      return renderEpisode(c as EpisodeCandidate, opts);
     case "tier3":
-      return renderWorldModel(c as WorldModelCandidate);
+      return renderWorldModel(c as WorldModelCandidate, opts);
     default:
       return null;
   }
@@ -271,7 +290,17 @@ function firstLineSummary(guide: string, maxChars: number): string {
   return cleaned.slice(0, maxChars - 1) + "…";
 }
 
-function renderTrace(c: TraceCandidate): InjectionSnippet {
+function renderTrace(c: TraceCandidate, opts: RenderOpts): InjectionSnippet {
+  // Curated long-term memory: one standalone statement, nothing to expand.
+  if (c.tags?.includes("memory")) {
+    const kind = c.tags.find((t) => t.startsWith("memory:"))?.slice("memory:".length) ?? "fact";
+    return {
+      refKind: "trace",
+      refId: c.refId,
+      title: `Memory · ${kind} · ${formatMemoryTimestamp(c.ts)}`,
+      body: truncate((c.summary ?? c.userText).trim()),
+    };
+  }
   // LLM-focused shape. When we have an LLM-generated summary, lead
   // with it — the summary was deliberately compressed to "the fact
   // worth remembering", so it's the most prompt-budget-efficient
@@ -285,7 +314,7 @@ function renderTrace(c: TraceCandidate): InjectionSnippet {
   if (c.reflection) parts.push(`[note] ${c.reflection}`);
   const body = withToolFollowUp(
     truncate(parts.join("\n")),
-    `→ call \`memos_get(id="${c.refId}", kind="trace")\` for the full turn`,
+    hintFor(opts, "memos_get", `→ call \`memos_get(id="${c.refId}", kind="trace")\` for the full turn`),
   );
   const when = formatMemoryTimestamp(c.ts);
   return {
@@ -296,13 +325,13 @@ function renderTrace(c: TraceCandidate): InjectionSnippet {
   };
 }
 
-function renderEpisode(c: EpisodeCandidate): InjectionSnippet {
+function renderEpisode(c: EpisodeCandidate, opts: RenderOpts): InjectionSnippet {
   // Episode summary already comes with step-by-step action sequence
   // (see tier2-trace.ts::renderEpisodeSummary). Keep prompt-facing text
   // free of retrieval metrics; they are useful for logs, not for answers.
   const body = withToolFollowUp(
     truncate(stripEpisodePromptMetrics(c.summary)),
-    `→ call \`memos_timeline(episodeId="${c.refId}")\` for the full step-by-step traces`,
+    hintFor(opts, "memos_timeline", `→ call \`memos_timeline(episodeId="${c.refId}")\` for the full step-by-step traces`),
   );
   const when = formatMemoryTimestamp(c.ts);
   return {
@@ -324,7 +353,7 @@ function stripEpisodePromptMetrics(summary: string): string {
     .trim();
 }
 
-function renderExperience(c: ExperienceCandidate): InjectionSnippet {
+function renderExperience(c: ExperienceCandidate, opts: RenderOpts): InjectionSnippet {
   const parts = [
     c.trigger ? `Trigger: ${c.trigger}` : null,
     c.procedure ? `Do: ${c.procedure}` : null,
@@ -340,15 +369,15 @@ function renderExperience(c: ExperienceCandidate): InjectionSnippet {
     title: c.title,
     body: withToolFollowUp(
       truncate(parts.join("\n")),
-      `→ call \`memos_get(id="${c.refId}", kind="policy")\` for the full experience`,
+      hintFor(opts, "memos_get", `→ call \`memos_get(id="${c.refId}", kind="policy")\` for the full experience`),
     ),
   };
 }
 
-function renderWorldModel(c: WorldModelCandidate): InjectionSnippet {
+function renderWorldModel(c: WorldModelCandidate, opts: RenderOpts): InjectionSnippet {
   const body = withToolFollowUp(
     truncate(`World model: ${c.title}\n${c.body}`),
-    `→ call \`memos_get(id="${c.refId}", kind="world_model")\` for the full environment knowledge`,
+    hintFor(opts, "memos_get", `→ call \`memos_get(id="${c.refId}", kind="world_model")\` for the full environment knowledge`),
   );
   return {
     refKind: "world-model",
@@ -403,7 +432,7 @@ function renderWorldModel(c: WorldModelCandidate): InjectionSnippet {
 function renderWholePacket(
   snippets: readonly InjectionSnippet[],
   reason: RetrievalReason,
-  opts: { skillMode: SkillInjectionMode; decisionGuidance?: CollectedGuidance },
+  opts: { skillMode: SkillInjectionMode; decisionGuidance?: CollectedGuidance; tools?: ReadonlySet<string> | null },
 ): string {
   const guidanceBlock = renderDecisionGuidance(opts.decisionGuidance);
   if (snippets.length === 0 && !guidanceBlock) return "";
@@ -455,7 +484,8 @@ function renderWholePacket(
   // "preferred / avoided" lines distilled from past failures + fixes.
   if (guidanceBlock) parts.push(guidanceBlock);
 
-  parts.push(footerFor(opts.skillMode, snippets));
+  const footer = footerFor(opts.skillMode, snippets, opts.tools ?? null);
+  if (footer) parts.push(footer);
   return wrapMemoryContext(parts.join("\n\n"));
 }
 
@@ -621,26 +651,30 @@ const FOOTER_LINES_WORLD_MODEL: readonly string[] = [
 function footerFor(
   skillMode: SkillInjectionMode,
   snippets: readonly InjectionSnippet[],
+  tools: ReadonlySet<string> | null = null,
 ): string {
   const kinds = new Set(snippets.map((s) => s.refKind));
-  const lines: string[] = ["Available follow-up tools:"];
-  if (skillMode === "summary" && kinds.has("skill")) {
+  const has = (tool: string): boolean => !tools || tools.has(tool);
+  const lines: string[] = [];
+  if (skillMode === "summary" && kinds.has("skill") && has("memos_skill_get")) {
     lines.push(...FOOTER_LINES_SKILL_SUMMARY);
   }
-  if (kinds.has("episode")) {
+  if (kinds.has("episode") && has("memos_timeline")) {
     lines.push(...FOOTER_LINES_TIMELINE);
   }
-  if (kinds.has("trace")) {
+  // Curated memories are complete statements; only raw traces expand.
+  const rawTraces = snippets.some((s) => s.refKind === "trace" && !(s.title ?? "").startsWith("Memory · "));
+  if (rawTraces && has("memos_get")) {
     lines.push(...FOOTER_LINES_TRACE_GET);
   }
-  if (kinds.has("experience")) {
+  if (kinds.has("experience") && has("memos_get")) {
     lines.push(...FOOTER_LINES_POLICY_GET);
   }
-  if (kinds.has("world-model")) {
+  if (kinds.has("world-model") && has("memos_get")) {
     lines.push(...FOOTER_LINES_WORLD_MODEL);
   }
-  lines.push(...FOOTER_LINES_SEARCH);
-  return lines.join("\n");
+  if (has("memos_search")) lines.push(...FOOTER_LINES_SEARCH);
+  return lines.length > 0 ? ["Available follow-up tools:", ...lines].join("\n") : "";
 }
 
 function withToolFollowUp(body: string, hint: string): string {

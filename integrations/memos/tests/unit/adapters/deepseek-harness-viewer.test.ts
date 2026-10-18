@@ -127,6 +127,7 @@ async function loadAdapter(options: {
     flush: vi.fn(async () => undefined),
     checkpointSession: vi.fn(async () => undefined),
     closeSession: vi.fn(async () => undefined),
+    finishSession: vi.fn(async () => undefined),
     currentEpisode: vi.fn(),
     dispose: vi.fn(async () => {
       lifecycle.push("bridge.dispose");
@@ -334,7 +335,7 @@ describe("DeepSeek Harness Viewer lifecycle", () => {
     const runtime = await loadAdapter();
     const host = makeContext();
     const close = deferred<void>();
-    runtime.bridge.closeSession.mockImplementation(async () => close.promise);
+    runtime.bridge.finishSession.mockImplementation(async () => close.promise);
 
     const dispose = await runtime.apply(
       host.context as never,
@@ -349,14 +350,14 @@ describe("DeepSeek Harness Viewer lifecycle", () => {
 
     expect(handler).toBeTypeOf("function");
     expect(handler?.({ id: "detached-session" })).toBeUndefined();
-    expect(runtime.bridge.closeSession).toHaveBeenCalledWith({
+    expect(runtime.bridge.finishSession).toHaveBeenCalledWith({
       id: "detached-session",
     });
 
     close.resolve();
     await close.promise;
 
-    runtime.bridge.closeSession.mockRejectedValueOnce(new Error("cleanup failed"));
+    runtime.bridge.finishSession.mockRejectedValueOnce(new Error("cleanup failed"));
     expect(handler?.({ id: "failed-session" })).toBeUndefined();
     await vi.waitFor(() => {
       expect(host.logger.warn).toHaveBeenCalledWith(
