@@ -316,3 +316,14 @@ describe('ReasoningRow', () => {
     ).not.toBeNull()
   })
 })
+
+describe('AssistantMarkdown reasoning blocks', () => {
+  it.each([false, true])('omits blank blocks without trimming body text when streaming=%s', (streaming) => {
+    const text = '\n  **Visible reasoning**\n\nOriginal body  \n'
+    const blocks = Object.freeze(['', ' \t\r\n', text, ''].map(text => Object.freeze({ kind: 'reasoning' as const, text })))
+    const view = render(<AssistantMarkdown blocks={blocks} streaming={streaming} useDisclosure={useDisclosure}
+      usePresentation={useDetailedPresentation} renderMessageImages={renderMessageImages} t={t} />)
+    expect(view.getAllByRole('button')).toHaveLength(1)
+    expect(view.container.querySelectorAll('[data-variant="think"]')).toHaveLength(1)
+  })
+})
