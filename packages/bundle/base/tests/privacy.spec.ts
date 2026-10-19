@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 const bundleRoot = join(repoRoot, 'packages/bundle')
-const forbidden = new RegExp('^@cortex/(?:.*(?:telemetry|analytics)|otel|deepseek-account(?:-.*)?|llm-deepseek(?:-.*)?'
+const forbidden = new RegExp('^@cortex/(?:.*(?:telemetry|analytics).*|(?:.*-)?otel(?:-.*)?|deepseek-account(?:-.*)?|llm-deepseek(?:-.*)?'
   + '|deepseek-llm-api-extensions|plugin-package-inventory-deepseek|session-log-deepseek'
   + '|[^/]*deepseek[^/]*|web|web-(?:search|fetch)(?:-.*)?|tool-web(?:-.*)?|account-controller|ui-settings-(?:account|session-log|web-search))$')
 
