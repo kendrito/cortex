@@ -68,8 +68,10 @@ export function AidlcChip(props: SessionSlotProps & ChipFace): ReactNode {
   const [error, setError] = useState<string | null>(null)
   const [consent, setConsent] = useState<{ loading: boolean; body?: PlanBody; error?: string } | null>(null)
   const chipRef = useRef<HTMLButtonElement>(null)
+  /** Bumped by Cancel and a session switch, so a plan check that answers late is ignored. */
+  const planRequest = useRef(0)
 
-  useEffect(() => { setConsent(null); setError(null) }, [sessionId])
+  useEffect(() => { planRequest.current++; setConsent(null); setError(null) }, [sessionId])
   const enabled = settings?.enabled === true
   if (!enabled || blank !== true || state.started) return null
 
@@ -85,10 +87,14 @@ export function AidlcChip(props: SessionSlotProps & ChipFace): ReactNode {
     if (state.active) { void run('/aidlc off'); return }
     // First activation: ask what an install would write, and only then turn it on.
     setConsent({ loading: true }); setError(null)
+    const ticket = ++planRequest.current
     api<PlanBody>(`/plan?session=${encodeURIComponent(sessionId)}`).then((body) => {
+      if (ticket !== planRequest.current) return
       if (body.installed) { setConsent(null); void run('/aidlc on'); return }
       setConsent({ loading: false, body })
-    }, (reason: unknown) => setConsent({ loading: false, error: reason instanceof Error ? reason.message : String(reason) }))
+    }, (reason: unknown) => {
+      if (ticket === planRequest.current) setConsent({ loading: false, error: reason instanceof Error ? reason.message : String(reason) })
+    })
   }
 
   const apply = async (): Promise<void> => {
@@ -110,7 +116,7 @@ export function AidlcChip(props: SessionSlotProps & ChipFace): ReactNode {
     error !== null && h('span', { className: `${CLASS}__error`, role: 'status', title: error }, error),
     consent !== null && h(ConsentPopover, {
       anchor: chipRef.current, consent, busy,
-      onCancel: () => setConsent(null),
+      onCancel: () => { planRequest.current++; setConsent(null) },
       onApply: () => { void apply() },
     }),
   )

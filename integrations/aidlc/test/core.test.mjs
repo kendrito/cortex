@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  DEFAULT_SETTINGS, INITIAL, assertAllowed, briefContext, fold, guardsFor, initArgs, kitArgv, locateKit, mapToolCall,
+  DEFAULT_SETTINGS, INITIAL, assertAllowed, briefContext, fold, guardsFor, initArgs, kitArgv, locateKit, mapToolCall, projectRoot,
   parseDryRun, readSettings, readState, readView, stopBlockOf, verdictOf, view,
 } from '../lib/core.js';
 
@@ -68,6 +68,26 @@ test('Cortex tools map onto the tool names the kit guards recognize', () => {
   assert.equal(mapToolCall('read', { file_path: 'a.md' }), undefined);
   assert.equal(mapToolCall('bash', {}), undefined);
   assert.equal(mapToolCall('bash', null), undefined);
+});
+
+test('relative file paths are made absolute against the caller directory, as the tools resolve them', () => {
+  const cwd = join(tmpdir(), 'repo', 'aidlc');
+  assert.deepEqual(mapToolCall('write', { file_path: 'reviews/T1.md', content: '' }, cwd), { tool_name: 'Write', tool_input: { file_path: join(cwd, 'reviews', 'T1.md') } });
+  assert.deepEqual(mapToolCall('edit', { file_path: '../x.md' }, cwd), { tool_name: 'Edit', tool_input: { file_path: join(tmpdir(), 'repo', 'x.md') } });
+  const absolute = join(tmpdir(), 'elsewhere', 'a.md');
+  assert.deepEqual(mapToolCall('write', { file_path: absolute }, cwd), { tool_name: 'Write', tool_input: { file_path: absolute } });
+});
+
+test('the project root is the nearest folder holding an AIDLC install', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'aidlc-root-'));
+  try {
+    const sub = join(dir, 'aidlc', 'tasks');
+    mkdirSync(sub, { recursive: true });
+    assert.equal(projectRoot(sub), sub, 'no install anywhere: the folder itself');
+    writeFileSync(join(dir, 'aidlc', 'aidlc.config.toml'), '');
+    assert.equal(projectRoot(sub), dir);
+    assert.equal(projectRoot(dir), dir);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('the push guard joins the approval guard only for a push or merge', () => {

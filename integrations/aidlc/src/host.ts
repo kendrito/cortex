@@ -21,7 +21,7 @@ import z from '@cortex/schemastery'
 import type { AidlcState, GuardPayload, RunOutcome, Settings } from './core.js'
 import {
   GUIDANCE, INITIAL, INIT_EXTRAS, MODES, PROFILES, assertAllowed, briefContext, fold, guardsFor, initArgs, isInstalled,
-  kitArgv, kitEnv, locateKit, mapToolCall, parseDryRun, readSettings, readState, stopBlockOf, textOf, verdictOf, view,
+  kitArgv, kitEnv, locateKit, mapToolCall, parseDryRun, projectRoot, readSettings, readState, stopBlockOf, textOf, verdictOf, view,
 } from './core.js'
 
 export const name = 'aidlc'
@@ -91,6 +91,8 @@ export function apply(ctx: Any, config: Config): void {
   }
   const isActive = (session: Session | undefined): boolean => session !== undefined && settings().enabled && stateOf(session).active
   const workspaceOf = (session: Session): string => ctx.workingDirectory.get(session)
+  /** The AIDLC project a running session works in, even from a subfolder of it. */
+  const rootOf = (session: Session): string => projectRoot(workspaceOf(session))
   const agentOf = (id: string): Agent | undefined => ctx.get('agents')?.get(id)
   /** The session whose lifecycle governs this one: itself, or the AIDLC session that delegated it. */
   const governing = (session: Session): Session | undefined => {
@@ -170,14 +172,14 @@ export function apply(ctx: Any, config: Config): void {
 
   async function refreshBrief(session: Session, turn?: number): Promise<void> {
     const entry = liveOf(session)
-    const outcome = await runKit(['resume', '--brief'], { workspace: workspaceOf(session), timeoutMs: READ_TIMEOUT_MS })
+    const outcome = await runKit(['resume', '--brief'], { workspace: rootOf(session), timeoutMs: READ_TIMEOUT_MS })
     if (outcome.code === 0) { entry.brief = outcome.stdout; if (turn !== undefined) entry.briefTurn = turn }
   }
 
   /** Runs prompt-log writes one at a time per session, so a reply pairs with its own prompt. */
   function enqueueLog(session: Session, action: 'prompt' | 'response', payload: Record<string, unknown>): void {
     const entry = liveOf(session)
-    const workspace = workspaceOf(session)
+    const workspace = rootOf(session)
     entry.queue = entry.queue.then(async () => {
       const outcome = await runKit(['log', action], { workspace, stdin: JSON.stringify(payload), timeoutMs: LOG_TIMEOUT_MS })
       if (outcome.code !== 0) ctx.logger?.warn?.(`aidlc: log ${action} failed: ${outcome.error ?? outcome.stderr.trim()}`)
@@ -221,7 +223,7 @@ export function apply(ctx: Any, config: Config): void {
   function registerTools(agent: Agent): () => void {
     const read = (args: string[], timeoutMs: number) => async (_input: unknown, exec: { signal?: AbortSignal }): Promise<string> => {
       if (!isActive(agent.session)) throw new Error('AIDLC is not active in this session.')
-      const outcome = await runKit(args, { workspace: workspaceOf(agent.session), timeoutMs, ...exec?.signal ? { signal: exec.signal } : {} })
+      const outcome = await runKit(args, { workspace: rootOf(agent.session), timeoutMs, ...exec?.signal ? { signal: exec.signal } : {} })
       if (outcome.code === null) throw new Error(`The AIDLC kit did not run: ${outcome.error ?? 'unknown error'}`)
       const body = outcome.stdout.trim()
       if (outcome.code !== 0 && body === '') throw new Error(`aidlc ${args[0]} failed (exit ${outcome.code}): ${outcome.stderr.trim().slice(-800)}`)
@@ -374,7 +376,7 @@ export function apply(ctx: Any, config: Config): void {
     if (!isActive(agent.session)) return
     const entry = liveOf(agent.session)
     const payload = { session_id: agent.session.id, hook_event_name: 'Stop', stop_hook_active: entry.stopBlocked === turn }
-    const outcome = await runKit(['review', 'stop-guard'], { workspace: workspaceOf(agent.session), stdin: JSON.stringify(payload), timeoutMs: GUARD_TIMEOUT_MS, signal })
+    const outcome = await runKit(['review', 'stop-guard'], { workspace: rootOf(agent.session), stdin: JSON.stringify(payload), timeoutMs: GUARD_TIMEOUT_MS, signal })
     if (outcome.code !== 0) {
       // The stop guard answers on stdout with exit 0; any other exit means it could not judge.
       const verdict = verdictOf(outcome.code === 2 ? { ...outcome, code: 1 } : outcome, 'stop guard')
@@ -396,10 +398,14 @@ export function apply(ctx: Any, config: Config): void {
     const agent = exec.agent
     const session = agent === undefined ? undefined : governing(agent.session)
     if (agent === undefined || session === undefined) return next()
-    const payload: GuardPayload | undefined = mapToolCall(exec.name, exec.arguments)
+    // Paths resolve where the tool resolves them (the caller's own directory), and the kit
+    // judges the AIDLC project that directory belongs to, falling back to the governing session's.
+    const cwd = workspaceOf(agent.session)
+    const payload: GuardPayload | undefined = mapToolCall(exec.name, exec.arguments, cwd)
     if (payload === undefined) return next()
-    const workspace = workspaceOf(session)
-    const stdin = JSON.stringify({ session_id: session.id, cwd: workspace, hook_event_name: 'PreToolUse', ...payload })
+    const callerRoot = projectRoot(cwd)
+    const workspace = isInstalled(callerRoot) ? callerRoot : rootOf(session)
+    const stdin = JSON.stringify({ session_id: session.id, cwd, hook_event_name: 'PreToolUse', ...payload })
     for (const which of guardsFor(payload)) {
       const outcome = await runKit(['review', which], { workspace, stdin, timeoutMs: GUARD_TIMEOUT_MS, ...exec.signal ? { signal: exec.signal } : {} })
       const verdict = verdictOf(outcome, which === 'guard' ? 'approval guard' : 'push guard')

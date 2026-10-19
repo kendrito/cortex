@@ -60,6 +60,8 @@ export function makeHost({ workspace }) {
   const events = new Map();
   const agents = new Map();
   const effects = [];
+  // Per-session current directories, as the `working_directory` tool changes them.
+  const cwds = new Map();
 
   const ctx = {
     logger: { warn: m => warnings.push(m), info() {} },
@@ -85,7 +87,7 @@ export function makeHost({ workspace }) {
     },
     systemPrompt: { section: s => sections.push(s), context: c => contexts.push(c) },
     subprocess: subprocess(spawned),
-    workingDirectory: { get: () => workspace },
+    workingDirectory: { get: session => cwds.get(session.id) ?? workspace },
     connection: { fetch: { register: route => { routes.set(route.path, route); return () => {}; } } },
   };
 
@@ -137,7 +139,10 @@ export function makeHost({ workspace }) {
     for (const fn of listeners.get(name) ?? []) await fn(payload);
   }
 
-  return { ctx, makeAgent, append, command, preExecute, route, emit, sections, contexts, routes, commands, spawned, warnings, listeners, join };
+  /** Moves one session's current directory, as the `working_directory` tool does. */
+  function cd(agent, dir) { cwds.set(agent.id, dir); }
+
+  return { ctx, makeAgent, cd, append, command, preExecute, route, emit, sections, contexts, routes, commands, spawned, warnings, listeners, join };
 }
 
 /** Waits until `check` returns truthy, polling briefly. */

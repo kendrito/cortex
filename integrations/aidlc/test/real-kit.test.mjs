@@ -50,6 +50,15 @@ test('the real kit: dry run, consented install, status, guard and brief', { skip
     assert.match(denied.decision.reason, /AIDLC policy denied/);
     const record = await host.preExecute(agent, 'write', { file_path: 'aidlc/reviews/T1.md', content: '' });
     assert.equal(record.decision.kind, 'deny');
+    // A relative path is judged where the tool resolves it: the calling agent's current directory.
+    host.cd(agent, join(workspace, 'aidlc'));
+    const fromSubdir = await host.preExecute(agent, 'write', { file_path: 'reviews/T1.md', content: '' });
+    assert.equal(fromSubdir.decision.kind, 'deny', 'a review record written from a subfolder is still denied');
+    host.cd(agent, workspace);
+    const child = host.makeAgent('real-child', { parentSession: 'real' });
+    host.cd(child, join(workspace, 'aidlc', 'reviews'));
+    const fromChild = await host.preExecute(child, 'edit', { file_path: 'T1.md', old_string: 'a', new_string: 'b' });
+    assert.equal(fromChild.decision.kind, 'deny', 'a subagent in another folder is judged from its own folder');
     const allowed = await host.preExecute(agent, 'bash', { command: 'git status' });
     assert.equal(allowed.nextCalled, true);
     assert.equal(agent.injected.length, 0, 'no fail-open warning against a working kit');

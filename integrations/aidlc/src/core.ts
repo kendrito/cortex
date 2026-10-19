@@ -9,7 +9,7 @@
  */
 
 import { existsSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { AidlcView, InitPlan, PlannedFile } from './view.js'
 
 export type { AidlcView, InitPlan, PlannedFile } from './view.js'
@@ -140,6 +140,22 @@ export function isInstalled(workspace: string): boolean {
   return existsSync(configPath(workspace))
 }
 
+/**
+ * The project an AIDLC run judges: the nearest folder at or above `dir` that holds an AIDLC
+ * install, or `dir` itself when none does. A session's current directory can move into a
+ * subfolder (or a subagent can start in one), and the kit must still see the project root.
+ */
+export function projectRoot(dir: string): string {
+  let current = resolve(dir)
+  for (let depth = 0; depth < 64; depth++) {
+    if (isInstalled(current)) return current
+    const parent = dirname(current)
+    if (parent === current) break
+    current = parent
+  }
+  return resolve(dir)
+}
+
 /** The `init` arguments for these settings. The adapter is always `generic`: the kit has no Cortex adapter. */
 export function initArgs(settings: Settings, workspace: string, dryRun: boolean): string[] {
   return ['init', '--target', workspace, '--agent', 'generic', '--mode', settings.mode, '--profile', settings.profile,
@@ -256,12 +272,19 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
+/** A tool's file path as the tool resolves it: relative paths against the caller's current directory. */
+function filePath(value: unknown, cwd: string | undefined): string | undefined {
+  const raw = text(value)
+  return raw === undefined || cwd === undefined || isAbsolute(raw) ? raw : resolve(cwd, raw)
+}
+
 /**
  * Maps one Cortex tool call onto the tool names the kit's approval guard recognizes,
  * or undefined for a call no guard judges. Shell tools become Bash/PowerShell with their
- * command; file creation and edits become Write/Edit with their path.
+ * command; file creation and edits become Write/Edit with their path, made absolute against
+ * `cwd` (the calling agent's current directory, where the tool itself resolves it).
  */
-export function mapToolCall(name: string, args: unknown): GuardPayload | undefined {
+export function mapToolCall(name: string, args: unknown, cwd?: string): GuardPayload | undefined {
   const a = (args !== null && typeof args === 'object' ? args : {}) as Record<string, unknown>
   switch (name) {
     case 'bash':
@@ -274,15 +297,15 @@ export function mapToolCall(name: string, args: unknown): GuardPayload | undefin
       return command === undefined ? undefined : { tool_name: 'PowerShell', tool_input: { command } }
     }
     case 'write': {
-      const file = text(a.file_path) ?? text(a.path)
+      const file = filePath(a.file_path, cwd) ?? filePath(a.path, cwd)
       return file === undefined ? undefined : { tool_name: 'Write', tool_input: { file_path: file } }
     }
     case 'edit': {
-      const file = text(a.file_path) ?? text(a.path)
+      const file = filePath(a.file_path, cwd) ?? filePath(a.path, cwd)
       return file === undefined ? undefined : { tool_name: 'Edit', tool_input: { file_path: file } }
     }
     case 'str_replace_editor': {
-      const file = text(a.path)
+      const file = filePath(a.path, cwd)
       if (file === undefined || a.command === 'view') return undefined
       return { tool_name: a.command === 'create' ? 'Write' : 'Edit', tool_input: { file_path: file } }
     }

@@ -177,6 +177,19 @@ test('a subagent of an AIDLC session is guarded by its parent', async () => {
   assert.equal(result.decision.kind, 'deny');
 });
 
+test('from a subfolder, a relative review-record path is still judged against the project', async () => {
+  const { host } = mount();
+  const agent = await activeSession(host);
+  host.cd(agent, join(workspace, 'aidlc'));
+  const record = await host.preExecute(agent, 'write', { file_path: 'reviews/T1.md', content: 'x' });
+  assert.equal(record.decision.kind, 'deny');
+  const guard = calls().filter(c => c.argv[0] === 'review').at(-1);
+  assert.equal(guard.root, workspace, 'the kit judges the AIDLC project, not the subfolder');
+  const child = host.makeAgent('child', { parentSession: 's1' });
+  host.cd(child, join(workspace, 'aidlc', 'reviews'));
+  assert.equal((await host.preExecute(child, 'edit', { file_path: 'T1.md', old_string: 'a', new_string: 'b' })).decision.kind, 'deny');
+});
+
 test('a missing kit fails open with one visible warning', async () => {
   const { host, config } = mount();
   const agent = await activeSession(host);
