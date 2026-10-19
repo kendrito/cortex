@@ -4,7 +4,7 @@ import { SESSION_FORMAT_VERSION, Session, SessionId, SessionLogOffset, SessionSe
 import type { SessionEvent } from '@cortex/session'
 import { SessionFormatUnsupportedError } from '@cortex/session-persistence'
 import type { SessionHandle } from '@cortex/session-persistence'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'

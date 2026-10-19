@@ -58,6 +58,7 @@
     "@cortex/client-ui-renderer": "workspace:*",
     "@cortex/client-ui-slots": "workspace:*",
     "@cortex/client-ui-tool": "workspace:*",
+    "@cortex/plugin-manager": "workspace:*",
     "@cortex/session": "workspace:*",
     "@testing-library/react": "^16.1.0",
     "@types/react": "~18.3.1",

@@ -19,8 +19,9 @@
  * snapshot locally, so one session costs one RPC. The scope-birth warm hook
  * prewarms the session's key; a preset switch drops that one key (the
  * catalog is the preset's, and a blank session may switch after the warm);
- * connection/reset clears everything — the host
- * catalog may differ across generations. A shared in-flight fetch
+ * plugin-manager/changed clears everything — a manager operation may add or
+ * remove providers any session's catalog reads; connection/reset clears
+ * everything — the host catalog may differ across generations. A shared in-flight fetch
  * deliberately outlives any single menu interaction: closing the menu must
  * not kill the prewarm other consumers will hit, so it carries its own
  * abort (fired only on invalidation/teardown) while a candidates caller
@@ -36,6 +37,8 @@ import type {} from '@cortex/client-ui-sidebar-right/client'
 import type { Context as ClientContext } from '@cortex/cordis'
 import type { SkillEntry } from '@cortex/api-remotes/client'
 import type {} from '@cortex/api-session-controller/client'
+// Type-only: the forwarded `plugin-manager/changed` declaration.
+import type {} from '@cortex/plugin-manager/types'
 import type { SessionId } from '@cortex/session/types'
 import type { InputTriggerServiceContract, InputTriggerSource } from '@cortex/client-ui-input-trigger/client'
 import { fileAddressFor } from '@cortex/util-workspace-path'
@@ -229,6 +232,9 @@ export function apply(ctx: ClientContext): void {
   // session's cached catalog belongs to the composition it no longer runs.
   ctx.remote.$on('agent-preset/selected', invalidate)
   ctx.remote.$on('skills/change', clearAll)
+  // The Host announces a manager operation after its reload, and the plugins
+  // it switched may register providers in the global layer every session reads.
+  ctx.remote.$on('plugin-manager/changed', clearAll)
   ctx.on('connection/reset', clearAll)
   ctx.effect(() => {
     const unregister = inputTriggers.registerSource(source)

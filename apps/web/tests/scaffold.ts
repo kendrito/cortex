@@ -77,7 +77,7 @@ import {
   type SessionEvent,
   type SessionHeader,
 } from '@cortex/session'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 // Empty type imports carry the webServer/agents/sessionPersistence Context merges.
 import type {} from '@cortex/host-webserver'
 import type {} from '@cortex/agent'

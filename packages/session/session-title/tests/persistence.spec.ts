@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import SessionStore, { SessionId } from '@cortex/session'
 import SessionProjectionRegistry from '@cortex/session-projection'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import SessionTitleService, { foldSessionTitle } from '@cortex/session-title'
 
 const CONFIG = {

@@ -10,7 +10,7 @@ const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 const bundleRoot = join(repoRoot, 'packages/bundle')
 const forbidden = new RegExp('^@cortex/(?:.*(?:telemetry|analytics)|otel|deepseek-account(?:-.*)?|llm-deepseek(?:-.*)?'
   + '|deepseek-llm-api-extensions|plugin-package-inventory-deepseek|session-log-deepseek'
-  + '|web|web-(?:search|fetch)(?:-.*)?|tool-web(?:-.*)?|account-controller|ui-settings-(?:account|session-log|web-search))$')
+  + '|[^/]*deepseek[^/]*|web|web-(?:search|fetch)(?:-.*)?|tool-web(?:-.*)?|account-controller|ui-settings-(?:account|session-log|web-search))$')
 
 interface Row {
   id?: string
@@ -41,6 +41,16 @@ const patches = shippedPatches(bundleRoot)
 patches.push(join(repoRoot, 'apps/cli/src/sdk-source.cordis.patch.yml'))
 
 describe('shipped Cortex privacy boundary', () => {
+  it('rejects every vendor-named package, including the hosted DeepSeek web API', () => {
+    for (const name of ['@cortex/web-deepseek-api', '@cortex/deepseek-account-provider', '@cortex/llm-deepseek', '@cortex/x-deepseek-y']) {
+      expect(name).toMatch(forbidden)
+    }
+    // A Cortex package's own adapter subpath for this harness is not a vendor package.
+    for (const name of ['@cortex/llm-pi-ai', '@cortex/tool-bash', '@cortex/memos-local-memory/dist/adapters/deepseek-harness/index.js']) {
+      expect(name).not.toMatch(forbidden)
+    }
+  })
+
   it.each(patches)('keeps hosted defaults and grounding out of %s', (path) => {
     const rows = rowsIn(yaml.load(readFileSync(path, 'utf8'), { schema: entryListSchema }))
     for (const row of rows) {

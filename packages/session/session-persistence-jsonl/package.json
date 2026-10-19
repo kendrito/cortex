@@ -39,7 +39,8 @@
     "@cortex/session-format-v3-to-v4": "workspace:*",
     "@deepseek-ai/node-addon-system": "workspace:~",
     "@cortex/schemastery": "workspace:~",
-    "koffi": "3.1.1"
+    "koffi": "3.1.1",
+    "p-limit": "7.3.3"
   },
   "devDependencies": {
     "@cortex/session": "workspace:*",

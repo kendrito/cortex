@@ -7,7 +7,7 @@
 
 import { Context } from '@cortex/cordis'
 import { SESSION_FORMAT_VERSION } from '@cortex/session'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 
 const [root, sessionId] = process.argv.slice(2)
 const ctx = new Context()

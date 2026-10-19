@@ -31,6 +31,7 @@
       "inject": [
         "@cortex/client-connection",
         "@cortex/client-locale",
+        "@cortex/client-shortcuts",
         "@cortex/client-ui-renderer",
         "@cortex/client-ui-settings",
         "@cortex/api-remotes"
@@ -48,6 +49,7 @@
     "@cortex/api-remotes": "workspace:*",
     "@cortex/client-connection": "workspace:*",
     "@cortex/client-locale": "workspace:*",
+    "@cortex/client-shortcuts": "workspace:*",
     "@cortex/client-store": "workspace:*",
     "@cortex/client-test-runtime": "workspace:*",
     "@cortex/client-ui-primitives": "workspace:*",

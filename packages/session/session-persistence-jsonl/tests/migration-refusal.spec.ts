@@ -6,7 +6,7 @@ import { createSessionFormatCatalogWithChildren } from '@cortex/session-format-c
 import type { SessionEvent } from '@cortex/session'
 import type { SessionFormatJsonObject } from '@cortex/session-format'
 import { SessionFormatUnsupportedError, SessionPersistenceCorruptionError } from '@cortex/session-persistence'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

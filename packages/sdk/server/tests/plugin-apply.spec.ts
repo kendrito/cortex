@@ -14,7 +14,7 @@ import { mountAgentLoopTestDependencies } from '@cortex/agent-loop-testkit'
 import { LlmAdapter } from '@cortex/llm'
 import * as PiAi from '@cortex/llm-pi-ai'
 import type { GenerateOptions, StreamChunk } from '@cortex/llm'
-import JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import * as jsonrpc from '../src/index.ts'
 
 /**

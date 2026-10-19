@@ -9,10 +9,7 @@ export interface DesktopElectronBuilderConfig {
     readonly output: string
   }
   readonly files: readonly [
-    string,
-    string,
-    string,
-    string,
+    ...string[],
     { readonly from: string, readonly to: 'cortex', readonly filter: readonly ['**/*'] },
     { readonly from: string, readonly to: 'cortex/node_modules', readonly filter: readonly ['**/*'] },
   ]
