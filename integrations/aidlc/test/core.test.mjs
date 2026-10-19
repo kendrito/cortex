@@ -167,6 +167,29 @@ test('the kit is located from the setting, then AIDLC_KIT, and never inside the 
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('with nothing configured the first well-known folder holding a kit is used', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'aidlc-kit-'));
+  try {
+    const kit = join(dir, 'aidlc');
+    mkdirSync(join(kit, 'aidlc', 'cli'), { recursive: true });
+    writeFileSync(join(kit, 'aidlc', 'cli', '__main__.py'), '');
+    const off = { ...DEFAULT_SETTINGS };
+    const empty = join(dir, 'empty');
+    mkdirSync(empty);
+    // Folders without a kit and relative entries are skipped.
+    assert.equal(locateKit(off, {}, undefined, ['relative/aidlc', empty, kit]).root, kit);
+    assert.match(locateKit(off, {}, undefined, [empty]).reason, /No AIDLC kit was found/);
+    // A candidate inside the session workspace is skipped, never run.
+    assert.equal(locateKit(off, {}, dir, [kit]).ok, false);
+    // An explicit setting or AIDLC_KIT still wins over discovery.
+    const other = join(dir, 'other-kit');
+    mkdirSync(join(other, 'aidlc', 'cli'), { recursive: true });
+    writeFileSync(join(other, 'aidlc', 'cli', '__main__.py'), '');
+    assert.equal(locateKit(off, { AIDLC_KIT: other }, undefined, [kit]).root, other);
+    assert.equal(locateKit({ ...off, kitPath: other }, {}, undefined, [kit]).root, other);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('the live brief becomes a short context block', () => {
   assert.equal(briefContext(''), '');
   assert.match(briefContext('AIDLC resume (brief)\nIn-flight tasks (0):'), /^# AIDLC: where the work is \(live\)\nAIDLC resume/);

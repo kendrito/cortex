@@ -8,10 +8,12 @@ This integration does not contain AIDLC. It drives an AIDLC kit you install sepa
 
 AIDLC is distributed by its authors; this repository does not ship or mirror it. Get a copy of the kit from them (version 0.2.0 or later) and keep it in a folder outside your projects. The kit needs Python 3.11 or newer and nothing else.
 
-Then point Cortex at it, either way:
+Put the kit in a folder named `aidlc` beside the Cortex checkout, in the Cortex home, or in your user folder, and Cortex finds it on its own: switching AIDLC on is the only step. To use a kit somewhere else, point Cortex at it, either way:
 
 - **Plugins → AIDLC → Kit folder**: the absolute path of the folder that holds `aidlc/cli`.
 - **`AIDLC_KIT`** environment variable, used when the setting is empty.
+
+A setting or `AIDLC_KIT` always wins over the folders Cortex looks in.
 
 The AIDLC card checks the kit when it opens and shows the version it found, or why it cannot use it.
 
@@ -22,7 +24,7 @@ All on the AIDLC card on the Plugins page:
 | Setting | Default | What it does |
 |---|---|---|
 | Enable AIDLC | off | Shows the AIDLC toggle in the composer of new sessions. Off means no session can use AIDLC and nothing below runs. |
-| Kit folder | empty (uses `AIDLC_KIT`) | Where the kit is installed. A kit inside the session's own workspace is refused. |
+| Kit folder | empty (uses `AIDLC_KIT`, then an `aidlc` folder beside Cortex, in the Cortex home or in your user folder) | Where the kit is installed. A kit inside the session's own workspace is refused. |
 | Python | `python` | The interpreter that runs the kit. |
 | Profile | `minimal` | Profile a first install in a workspace uses (`minimal`, `standard`, `full`). |
 | Adoption mode | `governance` | Mode a first install uses (`governance`, `assisted`, `orchestrated`). |

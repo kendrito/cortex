@@ -209,7 +209,7 @@ export function AidlcBadge({ sessionId, useProjection, useSessions }: SessionSlo
 // ---------------------------------------------------------------------------
 
 const FIELDS: { key: 'kitPath' | 'python'; label: string; hint: string }[] = [
-  { key: 'kitPath', label: 'Kit folder', hint: 'Absolute path of an installed AIDLC kit (the folder that holds aidlc/cli). Empty uses the AIDLC_KIT environment variable.' },
+  { key: 'kitPath', label: 'Kit folder', hint: 'Optional. Leave empty and Cortex finds an aidlc folder next to Cortex, in the Cortex home or in your user folder.' },
   { key: 'python', label: 'Python', hint: 'Python 3.11 or newer used to run the kit.' },
 ]
 

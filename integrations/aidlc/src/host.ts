@@ -14,7 +14,9 @@
  * The kit always runs from its configured install, never from the copy `init` writes into
  * the repository, with an isolated Python, a scrubbed environment and no network commands.
  */
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineTool } from '@cortex/tools'
 import { createUserMessage } from '@cortex/llm'
 import z from '@cortex/schemastery'
@@ -26,6 +28,21 @@ import {
 
 export const name = 'aidlc'
 export const inject = ['sessionProjections', 'systemPrompt', 'subprocess', 'workingDirectory', 'connection']
+
+/**
+ * Where a kit is found with no kit folder set: an `aidlc` clone beside the Cortex checkout
+ * (this file runs from `<cortex>/integrations/aidlc/lib`), inside the Cortex home, or in
+ * the user's home folder. Each must hold `aidlc/cli` to be used.
+ */
+export function kitCandidates(env: Record<string, string | undefined> = process.env): string[] {
+  const cortexRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const home = (env.CORTEX_HOME ?? '').trim()
+  return [
+    join(dirname(cortexRoot), 'aidlc'),
+    ...(home === '' ? [] : [join(home, 'aidlc')]),
+    join(homedir(), 'aidlc'),
+  ]
+}
 
 /** The projection key both halves read. */
 export const PROJECTION_KEY = 'aidlc'
@@ -42,7 +59,7 @@ export interface Config {
 /** Every field is volatile: the Plugins card edits them live, without a remount. */
 export const Config = z.object({
   enabled: z.boolean().default(false).description('Offer the AIDLC toggle on new sessions.').volatile(),
-  kitPath: z.string().default('').description('Folder of an installed AIDLC kit (holds aidlc/cli). Empty uses AIDLC_KIT.').volatile(),
+  kitPath: z.string().default('').description('Folder of an installed AIDLC kit (holds aidlc/cli). Empty finds it automatically.').volatile(),
   python: z.string().default('python').description('Python 3.11 or newer used to run the kit.').volatile(),
   profile: z.union([...PROFILES]).default('minimal').description('Profile a first install uses.').volatile(),
   mode: z.union([...MODES]).default('governance').description('Adoption mode a first install uses.').volatile(),
@@ -110,7 +127,7 @@ export function apply(ctx: Any, config: Config): void {
   async function runKit(args: string[], options: { workspace: string; stdin?: string; timeoutMs: number; signal?: AbortSignal }): Promise<RunOutcome> {
     assertAllowed(args)
     const current = settings()
-    const kit = locateKit(current, process.env, options.workspace)
+    const kit = locateKit(current, process.env, options.workspace, kitCandidates())
     if (!kit.ok) return { code: null, stdout: '', stderr: '', error: kit.reason }
     const deadline = new AbortController()
     const timer = setTimeout(() => deadline.abort(new Error('timeout')), options.timeoutMs)
@@ -290,7 +307,7 @@ export function apply(ctx: Any, config: Config): void {
     const current = settings()
     const session = agent.session
     const workspace = workspaceOf(session)
-    const kit = locateKit(current, process.env, workspace)
+    const kit = locateKit(current, process.env, workspace, kitCandidates())
     const lines = [
       `AIDLC is ${current.enabled ? 'enabled' : 'switched off'} on the Plugins page; this session is ${isActive(session) ? 'running under AIDLC' : 'not using AIDLC'}.`,
       kit.ok ? `Kit: ${kit.root}` : `Kit: ${kit.reason}`,
@@ -334,7 +351,7 @@ export function apply(ctx: Any, config: Config): void {
           return done(stateOf(session).active ? 'AIDLC off for this session.' : 'AIDLC is already off for this session.')
         }
         const workspace = workspaceOf(session)
-        const kit = locateKit(current, process.env, workspace)
+        const kit = locateKit(current, process.env, workspace, kitCandidates())
         if (!kit.ok) return fail(kit.reason)
         if (word === 'init') {
           if (isInstalled(workspace)) return done(`AIDLC is already installed in ${workspace}.`)
@@ -426,7 +443,7 @@ export function apply(ctx: Any, config: Config): void {
   const stateBody = (agent: Agent) => {
     const current = settings()
     const workspace = workspaceOf(agent.session)
-    const kit = locateKit(current, process.env, workspace)
+    const kit = locateKit(current, process.env, workspace, kitCandidates())
     const state = stateOf(agent.session)
     return {
       enabled: current.enabled, profile: current.profile, mode: current.mode,
@@ -480,7 +497,7 @@ export function apply(ctx: Any, config: Config): void {
       // The Plugins card's kit check: does the configured kit run, and which version is it?
       path: `${API}/kit`, methods: ['GET'],
       fetch: async () => {
-        const kit = locateKit(settings(), process.env)
+        const kit = locateKit(settings(), process.env, undefined, kitCandidates())
         if (!kit.ok) return json(200, { ok: false, reason: kit.reason })
         const outcome = await runKit(['--version'], { workspace: tmpdir(), timeoutMs: READ_TIMEOUT_MS })
         return outcome.code === 0

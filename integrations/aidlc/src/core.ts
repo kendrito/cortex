@@ -80,13 +80,30 @@ export function isInside(inner: string, outer: string): boolean {
 }
 
 /**
- * Locates the installed kit: the setting first, then `AIDLC_KIT`. The workspace's own
- * `aidlc/cli` (a copy `init` wrote into the repository) is never used: a kit inside the
- * session workspace is refused, so a repository cannot swap in its own CLI.
+ * Locates the installed kit: the setting first, then `AIDLC_KIT`, then the first of the
+ * host's well-known `candidates` (folders an `aidlc` kit is usually cloned to) that holds
+ * a kit. The workspace's own `aidlc/cli` (a copy `init` wrote into the repository) is
+ * never used: a kit inside the session workspace is refused, so a repository cannot swap
+ * in its own CLI.
  */
-export function locateKit(settings: Settings, env: Record<string, string | undefined>, workspace?: string): KitResult {
+export function locateKit(
+  settings: Settings,
+  env: Record<string, string | undefined>,
+  workspace?: string,
+  candidates: readonly string[] = [],
+): KitResult {
   const configured = settings.kitPath || (env.AIDLC_KIT ?? '').trim()
-  if (configured === '') return { ok: false, reason: 'No AIDLC kit is configured. Set the kit folder on the AIDLC card in Plugins, or AIDLC_KIT.' }
+  if (configured === '') {
+    for (const candidate of candidates) {
+      if (!isAbsolute(candidate)) continue
+      const root = resolve(candidate)
+      const cli = join(root, 'aidlc', 'cli')
+      if (!existsSync(join(cli, '__main__.py'))) continue
+      if (workspace !== undefined && isInside(root, workspace)) continue
+      return { ok: true, root, cli }
+    }
+    return { ok: false, reason: 'No AIDLC kit was found. Clone the kit into a folder named aidlc next to Cortex, or set the kit folder on the AIDLC card in Plugins.' }
+  }
   if (!isAbsolute(configured)) return { ok: false, reason: `The AIDLC kit path must be absolute: ${configured}` }
   const root = resolve(configured)
   const cli = join(root, 'aidlc', 'cli')
