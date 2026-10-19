@@ -69,6 +69,9 @@ Each profile may set a `retryPolicy`; omission uses normal mode with five retrie
             reasoningEfforts:
               off:
               high: high
+              max: ultra
+            # One extra picker tier after those levels, sending max's spelling.
+            workflowEffort: Max + Workflows
 ```
 
 | Field | Default | Meaning |
@@ -100,6 +103,8 @@ A profile's `models` list replaces the route's installed catalog rather than ext
 ### Run with reasoning and wire compatibility
 
 `reasoningEfforts` declares a model's selectable thinking levels: each key is a level selectors offer, its value the spelling dispatch sends on the wire, so `max: ultra` renames a level for a gateway with its own vocabulary. Omitting the field keeps the installed catalog entry's capability; `false` declares a non-reasoning model. `compat` switches reshape the request for endpoints pi-ai cannot recognize — which role carries the system prompt, which field caps output, how a thinking level travels — configurable per route and per model. A model neither the entry nor the installed catalog sizes takes the route's `defaultContextWindow` and `defaultMaxTokens` fallbacks.
+
+`workflowEffort` names one extra selectable effort on a model, for example `Max + Workflows`. Metadata advertises it after the model's own `reasoning.efforts` under the opaque id `workflows`, and dispatch sends the highest thinking level the model offers — normally `max` or `xhigh`, with the wire spelling that level declares. The field is per model, so one route's model can carry the extra tier while another does not. An empty name and a model that offers no level above `off` are refused where the profile is written, because such a tier would either show no name or dispatch exactly what naming no effort already sends.
 
 Exact-model metadata lists `reasoning.efforts` from least to greatest selectable effort. A configuration function can select from that list before `prepareCall()` validates the concrete effort. The adapter receives only the resolved controls. Selecting `off` does not guarantee disabled reasoning: a protocol that expresses it by omitting the reasoning field leaves the gateway's default in effect. Reasoning tokens at any selected level count toward the request's output cap.
 
@@ -145,8 +150,8 @@ Initial prompt text and active tools use pi-ai's `Context.systemPrompt` and `Con
 | [`src/auth.ts`](src/auth.ts) | The credential store and ambient auth context over the harness credential plane |
 | [`src/login.ts`](src/login.ts) | Authorization flows for the installed providers that ship a login |
 | [`src/config.ts`](src/config.ts) | Profile schema, resolution, and serviceability checks |
-| [`src/catalog.ts`](src/catalog.ts) | Installed-catalog integration and drift gates |
-| [`src/models.ts`](src/models.ts) | Model collections, static providers, and reasoning levels over narrow pi-ai entry points |
+| [`src/catalog.ts`](src/catalog.ts) | Installed-catalog integration, reasoning-level resolution, and drift gates |
+| [`src/models.ts`](src/models.ts) | Model collections and static providers over narrow pi-ai entry points |
 | [`src/provider.ts`](src/provider.ts) | The supported-protocol table and provider construction |
 | [`src/context.ts`](src/context.ts) | Harness-to-pi-ai context conversion, image handling, replay restore |
 | [`src/stream.ts`](src/stream.ts) | pi-ai event conversion into harness `StreamChunk` values |

@@ -77,6 +77,7 @@ The [format references](persistence-changes/historical-formats/README.md) cover 
 | `event:todo/write` | event | `b978cff734e62143eb56c9125423ec275405eda969802d42aaf73ecb987d3b26` | [`{ type: "todo/write" }`](#persistence-type-sha256-b978cff734e62143eb56c9125423ec275405eda969802d42aaf73ecb987d3b26) |
 | `event:tool-workflow/agent-end` | event | `babf9ee4d1af62bf6c3a8103737f7a5e4e78ce179be835ce05a38803e15884b7` | [`{ type: "tool-workflow/agent-end" }`](#persistence-type-sha256-babf9ee4d1af62bf6c3a8103737f7a5e4e78ce179be835ce05a38803e15884b7) |
 | `event:tool-workflow/agent-start` | event | `5f26a6c20b37632f8f57729d171c671def4683d994ac6257a8dffcd855101627` | [`{ type: "tool-workflow/agent-start" }`](#persistence-type-sha256-5f26a6c20b37632f8f57729d171c671def4683d994ac6257a8dffcd855101627) |
+| `event:tool-workflow/phases-planned` | event | `989804e1cce0b1a123b06a54d5e7168cf980ff829006327c6b33cba9aebd9e2e` | [`{ type: "tool-workflow/phases-planned" }`](#persistence-type-sha256-989804e1cce0b1a123b06a54d5e7168cf980ff829006327c6b33cba9aebd9e2e) |
 | `event:tool-workflow/run-end` | event | `42e0916e0dda5f6d1e7bb05d8514717147c036a79c9f36085683469516c1fd3f` | [`{ type: "tool-workflow/run-end" }`](#persistence-type-sha256-42e0916e0dda5f6d1e7bb05d8514717147c036a79c9f36085683469516c1fd3f) |
 | `event:tool-workflow/run-start` | event | `c1f9e0405de6d18cabb9ee70782a027f9bbdc57e5abec9dcccdd56119e2e9058` | [`{ type: "tool-workflow/run-start" }`](#persistence-type-sha256-c1f9e0405de6d18cabb9ee70782a027f9bbdc57e5abec9dcccdd56119e2e9058) |
 | `event:tool/call` | event | `3b1be838223869fe0a08210db85bf773796ed3f2373ac16555dff227cade0c48` | [`{ type: "tool/call" }`](#persistence-type-sha256-3b1be838223869fe0a08210db85bf773796ed3f2373ac16555dff227cade0c48) |
@@ -1241,7 +1242,7 @@ Source: [`packages/core/session/src/types.ts:403`](../packages/core/session/src/
 'tool-workflow/agent-end': ToolWorkflowAgentEndData
 ```
 
-Source: [`packages/workflow/tool-workflow/src/types.ts:57`](../packages/workflow/tool-workflow/src/types.ts)
+Source: [`packages/workflow/tool-workflow/src/types.ts:140`](../packages/workflow/tool-workflow/src/types.ts)
 
 <a id="tool-workflowagent-start--log-only"></a>
 
@@ -1255,7 +1256,21 @@ Source: [`packages/workflow/tool-workflow/src/types.ts:57`](../packages/workflow
 'tool-workflow/agent-start': ToolWorkflowAgentStartData
 ```
 
-Source: [`packages/workflow/tool-workflow/src/types.ts:52`](../packages/workflow/tool-workflow/src/types.ts)
+Source: [`packages/workflow/tool-workflow/src/types.ts:135`](../packages/workflow/tool-workflow/src/types.ts)
+
+<a id="tool-workflowphases-planned--log-only"></a>
+
+#### `tool-workflow/phases-planned` — log-only
+
+```ts persistence-catalog
+/**
+ * Records the run's ordered phase plan before any member starts.
+ * @param data - run identity and the declared phase titles in order.
+ */
+'tool-workflow/phases-planned': ToolWorkflowPhasesPlannedData
+```
+
+Source: [`packages/workflow/tool-workflow/src/types.ts:130`](../packages/workflow/tool-workflow/src/types.ts)
 
 <a id="tool-workflowrun-end--log-only"></a>
 
@@ -1269,7 +1284,7 @@ Source: [`packages/workflow/tool-workflow/src/types.ts:52`](../packages/workflow
 'tool-workflow/run-end': ToolWorkflowRunEndData
 ```
 
-Source: [`packages/workflow/tool-workflow/src/types.ts:62`](../packages/workflow/tool-workflow/src/types.ts)
+Source: [`packages/workflow/tool-workflow/src/types.ts:145`](../packages/workflow/tool-workflow/src/types.ts)
 
 <a id="tool-workflowrun-start--log-only"></a>
 
@@ -1283,7 +1298,7 @@ Source: [`packages/workflow/tool-workflow/src/types.ts:62`](../packages/workflow
 'tool-workflow/run-start': ToolWorkflowRunStartData
 ```
 
-Source: [`packages/workflow/tool-workflow/src/types.ts:47`](../packages/workflow/tool-workflow/src/types.ts)
+Source: [`packages/workflow/tool-workflow/src/types.ts:125`](../packages/workflow/tool-workflow/src/types.ts)
 
 ### `turn/*`
 
@@ -3333,6 +3348,14 @@ SHA-256: `5d17f27a1ef9f7026c0232714adf7573961536d75f3303ca97973975f5af170e`
 SHA-256: `ad92f473a03ae72599ff26c86e897c25e16269519ad2a87340f0bea946517af8`
 
 `"tool-workflow/agent-start"`
+
+<a id="persistence-type-sha256-c3d52a14688709ad0c80f231ffb995b69b64dbb3f88688d631e757a2c76062b9"></a>
+
+### `"tool-workflow/phases-planned"`
+
+SHA-256: `c3d52a14688709ad0c80f231ffb995b69b64dbb3f88688d631e757a2c76062b9`
+
+`"tool-workflow/phases-planned"`
 
 <a id="persistence-type-sha256-fe792a6cd430494503837e21e79f91677704ccdd9e870c679aabd7d43ed47ddd"></a>
 
@@ -6326,7 +6349,7 @@ Array of [`ToolSchema`](#persistence-type-sha256-66ba70f6f068da443f969a0b947a013
 
 SHA-256: `c0ea97bc89dfc46fa94eab956f5c3ee6af2f964aa7db6327cb18b451f207bef7`
 
-Sources: [`packages/workflow/tool-workflow/src/types.ts:29`](../packages/workflow/tool-workflow/src/types.ts)
+Sources: [`packages/workflow/tool-workflow/src/types.ts:40`](../packages/workflow/tool-workflow/src/types.ts)
 
 | Property | Presence | Type |
 |---|---|---|
@@ -6344,7 +6367,7 @@ Sources: [`packages/workflow/tool-workflow/src/types.ts:29`](../packages/workflo
 
 SHA-256: `9a410ddf56792b2b7cd4a224a2e54dc4dee30a8e8e6b1c2b9a1d19992b217adc`
 
-Sources: [`packages/workflow/tool-workflow/src/types.ts:20`](../packages/workflow/tool-workflow/src/types.ts)
+Sources: [`packages/workflow/tool-workflow/src/types.ts:31`](../packages/workflow/tool-workflow/src/types.ts)
 
 | Property | Presence | Type |
 |---|---|---|
@@ -6353,6 +6376,23 @@ Sources: [`packages/workflow/tool-workflow/src/types.ts:20`](../packages/workflo
 | `phase` | optional | `string` |
 | `runId` | required | `string` |
 | `seq` | required | `number` |
+
+<a id="persistence-type-sha256-1e218baf83b83444c19d3f69cc792d3de6483ca7e7fda2873b361bf8f45d720c"></a>
+
+<a id="persistence-type-packagesworkflowtool-workflowsrctypeststoolworkflowphasesplanneddata"></a>
+
+<a id="persistence-type-toolworkflowphasesplanneddata"></a>
+
+### `ToolWorkflowPhasesPlannedData`
+
+SHA-256: `1e218baf83b83444c19d3f69cc792d3de6483ca7e7fda2873b361bf8f45d720c`
+
+Sources: [`packages/workflow/tool-workflow/src/types.ts:24`](../packages/workflow/tool-workflow/src/types.ts)
+
+| Property | Presence | Type |
+|---|---|---|
+| `phases` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
+| `runId` | required | `string` |
 
 <a id="persistence-type-sha256-7f9365bae9fcb73e1e34061a1acfe0422c1a5fd351848cace9bebbe806f28462"></a>
 
@@ -6364,7 +6404,7 @@ Sources: [`packages/workflow/tool-workflow/src/types.ts:20`](../packages/workflo
 
 SHA-256: `7f9365bae9fcb73e1e34061a1acfe0422c1a5fd351848cace9bebbe806f28462`
 
-Sources: [`packages/workflow/tool-workflow/src/types.ts:36`](../packages/workflow/tool-workflow/src/types.ts)
+Sources: [`packages/workflow/tool-workflow/src/types.ts:47`](../packages/workflow/tool-workflow/src/types.ts)
 
 | Property | Presence | Type |
 |---|---|---|
@@ -6381,7 +6421,7 @@ Sources: [`packages/workflow/tool-workflow/src/types.ts:36`](../packages/workflo
 
 SHA-256: `a6da9ad5d42ae83a6833a8288b076688e8e0801633ea36cbdd8a30a6d9f3160c`
 
-Sources: [`packages/workflow/tool-workflow/src/types.ts:14`](../packages/workflow/tool-workflow/src/types.ts)
+Sources: [`packages/workflow/tool-workflow/src/types.ts:15`](../packages/workflow/tool-workflow/src/types.ts)
 
 | Property | Presence | Type |
 |---|---|---|
@@ -10411,6 +10451,22 @@ SHA-256: `5f26a6c20b37632f8f57729d171c671def4683d994ac6257a8dffcd855101627`
 | `seq` | required | `number` |
 | `time` | required | `number` |
 | `type` | required | `"tool-workflow/agent-start"` |
+
+<a id="persistence-type-sha256-989804e1cce0b1a123b06a54d5e7168cf980ff829006327c6b33cba9aebd9e2e"></a>
+
+<a id="persistence-type-eventtool-workflowphases-planned"></a>
+
+### `{ type: "tool-workflow/phases-planned" }`
+
+SHA-256: `989804e1cce0b1a123b06a54d5e7168cf980ff829006327c6b33cba9aebd9e2e`
+
+| Property | Presence | Type |
+|---|---|---|
+| `data` | required | [`ToolWorkflowPhasesPlannedData`](#persistence-type-sha256-1e218baf83b83444c19d3f69cc792d3de6483ca7e7fda2873b361bf8f45d720c) |
+| `ignorable` | optional | `true` |
+| `seq` | required | `number` |
+| `time` | required | `number` |
+| `type` | required | `"tool-workflow/phases-planned"` |
 
 <a id="persistence-type-sha256-42e0916e0dda5f6d1e7bb05d8514717147c036a79c9f36085683469516c1fd3f"></a>
 

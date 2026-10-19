@@ -1,0 +1,10 @@
+version: 1
+scenario: workflows-effort-guidance
+profile: headless
+composition: workflows-effort-guidance
+recording: authored
+header:
+  class: workflows-effort-guidance
+  pin: true
+  changes: 1
+  promptChanges: 1

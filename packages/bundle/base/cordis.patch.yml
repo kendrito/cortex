@@ -357,6 +357,9 @@
     - id: tool-workflow
       name: '@cortex/tool-workflow'
 
+    - id: workflow-effort-guidance
+      name: '@cortex/workflow-effort-guidance'
+
     - id: timeout-policy
       name: '@cortex/tool-call-timeout-policy'
 

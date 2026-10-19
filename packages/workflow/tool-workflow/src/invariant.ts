@@ -14,6 +14,7 @@ export const inject = ['invariants']
 
 interface RunTrace {
   ended: boolean
+  planned: boolean
   readonly members: Map<number, boolean>
 }
 
@@ -38,6 +39,19 @@ function memberSeq(value: unknown, fail: InvariantFailure): number {
   return value as number
 }
 
+/** Require a recorded phase plan: a dense array of distinct non-empty titles. */
+function phasePlan(value: unknown, fail: InvariantFailure): void {
+  if (!Array.isArray(value) || value.length === 0) fail('tool-workflow phases-planned phases must be a non-empty array')
+  const titles = new Set<string>()
+  value.forEach((title: unknown, index: number) => {
+    if (typeof title !== 'string' || title.length === 0) {
+      fail(`tool-workflow phases-planned phases[${index}] must be a non-empty string`)
+    }
+    if (titles.has(title)) fail(`tool-workflow phases-planned phases[${index}] repeats the title ${JSON.stringify(title)}`)
+    titles.add(title)
+  })
+}
+
 /** Read one plain payload field without trusting restored plugin data. */
 function recordOf(event: SessionEvent, fail: InvariantFailure): Record<string, unknown> {
   const data: unknown = event.data
@@ -59,7 +73,7 @@ function cloneTraceForEvent(
   const runId = stringId(data.runId, `${event.type} runId`, fail)
   const run = source.get(runId)
   if (run !== undefined) {
-    trace.set(runId, { ended: run.ended, members: new Map(run.members) })
+    trace.set(runId, { ended: run.ended, planned: run.planned, members: new Map(run.members) })
   }
   return trace
 }
@@ -83,7 +97,15 @@ function applyEvent(trace: WorkflowTrace, event: SessionEvent, fail: InvariantFa
         fail('tool-workflow/run-start name must be a non-empty string')
       }
       if (trace.has(runId)) fail(`tool-workflow/run-start repeats run ${runId}`)
-      trace.set(runId, { ended: false, members: new Map() })
+      trace.set(runId, { ended: false, planned: false, members: new Map() })
+      return
+    }
+    case 'tool-workflow/phases-planned': {
+      const run = openRun(trace, runId, event.type, fail)
+      if (run.planned) fail(`tool-workflow/phases-planned repeats the plan for run ${runId}`)
+      if (run.members.size > 0) fail(`tool-workflow/phases-planned follows a member start in run ${runId}`)
+      phasePlan(data.phases, fail)
+      run.planned = true
       return
     }
     case 'tool-workflow/agent-start': {

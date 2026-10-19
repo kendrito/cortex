@@ -39,6 +39,7 @@ import type {
   PiAiModelOverride,
   PiAiModelProfile,
   PiAiReasoningEfforts,
+  PiAiWorkflowEffort,
   RouteCatalog,
 } from './catalog.ts'
 import { buildProvider, supportedProtocols } from './provider.ts'
@@ -86,6 +87,7 @@ export type {
   PiAiModelProfile,
   PiAiReasoningEfforts,
   PiAiThinkingFormat,
+  PiAiWorkflowEffort,
 } from './catalog.ts'
 
 /** Configuration for one pi-ai provider route; the `providers` dict key IS the route. */
@@ -216,6 +218,12 @@ export interface ResolvedPiAiProviderProfile
    * own, so a catalog capability must not appear here.
    */
   configuredMaxTokens: ReadonlyMap<string, number>
+  /**
+   * Extra picker effort this profile declares per model, by model id. The
+   * adapter advertises it after the model's own levels and dispatches the
+   * declared highest level.
+   */
+  workflowEfforts: ReadonlyMap<string, PiAiWorkflowEffort>
 }
 
 /** Plugin configuration: the provider routes this instance owns. */
@@ -312,6 +320,9 @@ const modelFields = {
   // `{}`, and absent must stay distinguishable — it means "inherit the
   // installed catalog's capability", while `false` disables reasoning.
   reasoningEfforts: z.union([z.const(false), reasoningEfforts]),
+  // Absence, not an empty string, advertises no extra effort; resolution
+  // refuses the empty name and any model with no thinking level to dispatch.
+  workflowEffort: z.string(),
   compat: compatProfile,
 }
 
@@ -501,6 +512,7 @@ export function resolveProfiles(
       ...rest.headers === undefined ? {} : { headers: { ...rest.headers } },
       ...rest.thinkingBudgets === undefined ? {} : { thinkingBudgets: { ...rest.thinkingBudgets } },
       configuredMaxTokens: catalog?.configuredMaxTokens ?? new Map(),
+      workflowEfforts: catalog?.workflowEfforts ?? new Map(),
       modelErrors: catalog?.modelErrors ?? new Map(),
       ...piProvider === undefined ? {} : { piProvider },
       ...catalogError === undefined ? {} : { catalogError },

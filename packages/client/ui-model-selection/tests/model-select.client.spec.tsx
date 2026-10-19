@@ -113,6 +113,43 @@ describe('ModelSelect reasoning effort', () => {
     })
   })
 
+  it('offers an adapter-declared Max + Workflows tier last and submits its opaque effort id', async () => {
+    // The pi-ai adapter appends `workflows` after the model's own levels when a
+    // profile sets `workflowEffort`; the picker renders it like any other effort.
+    const withWorkflows = (current: ModelSelection = { provider: 'deepseek-official', model: 'deepseek-v4-flash' }) => state({
+      current,
+      groups: [{
+        ...state().groups[0]!,
+        models: [{
+          ...state().groups[0]!.models[0]!,
+          reasoning: { ...reasoning, efforts: [...reasoning.efforts, { id: 'workflows', name: 'Max + Workflows' }] },
+        }],
+      }],
+    })
+    const directory = createSnapshotStore<ModelDirectoryState>(withWorkflows())
+    const select = vi.fn(async (selection: ModelSelection) => {
+      directory.set(withWorkflows(selection))
+      return { ok: true as const, value: undefined }
+    })
+    render(<ModelSelect locked={false} available directory={directory} load={vi.fn()} select={select} t={t} />)
+
+    const trigger = screen.getByRole('button', { name: /DeepSeek-V4-Flash/ })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('menuitem', { name: /推理等级/ }))
+    expect(screen.getAllByRole('menuitemradio').map(item => item.textContent))
+      .toEqual(['Off', 'High', 'Max', 'Max + Workflows'])
+
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Max \+ Workflows/ }))
+    await waitFor(() => {
+      expect(select).toHaveBeenCalledWith({
+        provider: 'deepseek-official',
+        model: 'deepseek-v4-flash',
+        reasoningEffort: 'workflows',
+      })
+      expect(trigger.getAttribute('aria-label')).toContain('Max + Workflows')
+    })
+  })
+
   it('offers provider default only when the adapter does not configure a model default', () => {
     const directory = createSnapshotStore(state({
       groups: [{

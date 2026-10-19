@@ -2651,7 +2651,7 @@ Misused hooks (bad arguments, unknown options, unsupported schemas, tripped caps
         },
         "phases": {
           "type": "array",
-          "description": "Optional phase declarations matched by phase() calls.",
+          "description": "Optional ordered phase declarations; the order is the run's progress plan, recorded before any agent starts. `phase()` calls match titles by exact string. Titles must be unique, with at most 64 phases.",
           "items": {
             "type": "object",
             "additionalProperties": true,

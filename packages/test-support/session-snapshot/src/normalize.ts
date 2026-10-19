@@ -159,10 +159,23 @@ function replaceCwdSpelling(value: string, spelling: string, replacement: string
   return out
 }
 
+/** The JSON-string-escaped spelling of one cwd, when escaping changes it. */
+function escapedCwdSpelling(spelling: string): string | undefined {
+  const escaped = JSON.stringify(spelling).slice(1, -1)
+  return escaped === spelling ? undefined : escaped
+}
+
 /** Replace every known cwd spelling with one stable token. */
 function replaceCwd(value: string, ctx: NormalizeContext, replacement: string): string {
   let out = value
-  for (const spelling of cwdSpellings(ctx)) out = replaceCwdSpelling(out, spelling, replacement)
+  const spellings = cwdSpellings(ctx)
+  for (const spelling of spellings) out = replaceCwdSpelling(out, spelling, replacement)
+  // Section text that renders a path through JSON.stringify() doubles Windows
+  // separators, so the bare spelling above does not match it.
+  for (const spelling of spellings) {
+    const escaped = escapedCwdSpelling(spelling)
+    if (escaped !== undefined) out = replaceCwdSpelling(out, escaped, replacement)
+  }
   return out
 }
 

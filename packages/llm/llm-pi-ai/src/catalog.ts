@@ -85,6 +85,21 @@ const THINKING_LEVEL_GATE: Record<ModelThinkingLevel, true> = {
 /** Every pi-ai thinking level a profile may declare, in escalation order. */
 export const THINKING_LEVELS = Object.keys(THINKING_LEVEL_GATE) as readonly ModelThinkingLevel[]
 
+/**
+ * Resolve selectable reasoning levels from pi-ai's public model metadata.
+ * @param model - model descriptor carrying reasoning support and wire mappings.
+ * @returns supported levels in pi-ai's escalation order.
+ */
+export function getSupportedThinkingLevels(model: Model<Api>): ModelThinkingLevel[] {
+  if (!model.reasoning) return ['off']
+  return THINKING_LEVELS.filter((level) => {
+    const mapped = model.thinkingLevelMap?.[level]
+    if (mapped === null) return false
+    if (level === 'xhigh' || level === 'max') return mapped !== undefined
+    return true
+  })
+}
+
 /** One reasoning-dispatch wire format a profile may name. */
 export type PiAiThinkingFormat = NonNullable<OpenAICompletionsCompat['thinkingFormat']>
 
@@ -213,6 +228,20 @@ export function catalogModels(provider: string): Map<string, Model<Api>> {
  * from the dict is not offered.
  */
 export type PiAiReasoningEfforts = Partial<Record<ModelThinkingLevel, string | null>>
+
+/**
+ * The extra selectable effort one model profile declares through
+ * {@link PiAiModelProfile.workflowEffort}. Its selectable id is not a
+ * thinking level: it names the model's highest offered level, so selectors can
+ * offer one tier above the model's own escalation without inventing a wire
+ * spelling.
+ */
+export interface PiAiWorkflowEffort {
+  /** Display name selectors show for the extra effort. */
+  name: string
+  /** The model's highest offered thinking level, which dispatch sends for the extra effort. */
+  level: ModelThinkingLevel
+}
 
 /**
  * Whether one pi-ai compat field is configurable on a profile.
@@ -618,6 +647,14 @@ export interface PiAiModelProfile {
    * declares the offered levels and their wire spellings.
    */
   reasoningEfforts?: false | PiAiReasoningEfforts
+  /**
+   * Display name for one extra selectable effort whose opaque id is
+   * `workflows`. Selecting it dispatches the model's highest offered thinking
+   * level, so the field is refused when empty and on a model that offers no
+   * level above `off`; the extra effort is advertised after the model's own
+   * levels. Omission advertises no extra effort.
+   */
+  workflowEffort?: string
   /** pi-ai wire-compatibility switches for this model, winning over the route's per field; one its protocol does not declare is refused. */
   compat?: PiAiCompatProfile
 }
@@ -810,12 +847,47 @@ function resolveModelCompat(
   return { compat: { ...inherited, ...configured } as ModelCompat }
 }
 
+/**
+ * Resolve the extra effort one model profile declares.
+ *
+ * The dispatch level is the highest the materialized model itself offers, so a
+ * profile cannot name a tier the wire would not accept.
+ * @param provider - provider route key, for diagnostics.
+ * @param entry - the configured model entry.
+ * @param model - the model the entry materialized.
+ * @returns the extra effort, or `undefined` when the entry declares none.
+ */
+function resolveWorkflowEffort(
+  provider: string,
+  entry: PiAiModelProfile,
+  model: Model<Api>,
+): PiAiWorkflowEffort | undefined {
+  const name = entry.workflowEffort
+  if (name === undefined) return undefined
+  if (name.length === 0) {
+    invalid(provider, `model "${entry.id}" workflowEffort must not be empty; give the extra effort a display`
+      + ' name, or omit the field')
+  }
+  const levels = getSupportedThinkingLevels(model).filter(level => level !== 'off')
+  const level = levels[levels.length - 1]
+  if (level === undefined) {
+    invalid(provider, `model "${entry.id}" sets workflowEffort but offers no thinking level above "off";`
+      + ' declare reasoningEfforts that offer one, or omit the field')
+  }
+  return { name, level }
+}
+
 /** One route's materialized catalog, plus the request caps its profile chose. */
 export interface RouteCatalog {
   /** The materialized models in configuration order. */
   models: readonly Model<Api>[]
   /** Models that cannot be resolved, retained as diagnostics during stored-config reads. */
   modelErrors: ReadonlyMap<string, string>
+  /**
+   * Extra picker effort this profile declares per model, by model id. Only
+   * entries whose model resolved and whose level the model offers appear.
+   */
+  workflowEfforts: ReadonlyMap<string, PiAiWorkflowEffort>
   /**
    * Per-request output caps this profile explicitly configured, by model id.
    *
@@ -892,6 +964,7 @@ export function resolveRouteModels(
   assertOfferedCompatFields(provider, 'route', request.compat)
   const seen = new Set<string>()
   const configuredMaxTokens = new Map<string, number>()
+  const workflowEfforts = new Map<string, PiAiWorkflowEffort>()
   const resolveEntry = (entry: PiAiModelProfile): Model<Api> => {
     assertOfferedCompatFields(provider, `model "${entry.id}"`, entry.compat)
     if (entry.id.length === 0) invalid(provider, 'has a model with an empty id')
@@ -947,6 +1020,8 @@ export function resolveRouteModels(
     let model: Model<Api>
     try {
       model = resolveEntry(entry)
+      const workflowEffort = resolveWorkflowEffort(provider, entry, model)
+      if (workflowEffort !== undefined) workflowEfforts.set(entry.id, workflowEffort)
     } catch (error) {
       if (validation === 'strict' || !(error instanceof PiAiCatalogError)) throw error
       modelErrors.set(entry.id, error.message)
@@ -966,5 +1041,5 @@ export function resolveRouteModels(
     invalid(provider, `sets compat "${field}", but no model on the route speaks a protocol that takes it;`
       + ` it exists on ${takers.join(', ')}`)
   }
-  return { models: serviceableModels, configuredMaxTokens, modelErrors }
+  return { models: serviceableModels, configuredMaxTokens, modelErrors, workflowEfforts }
 }

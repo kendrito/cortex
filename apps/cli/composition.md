@@ -148,6 +148,8 @@ flowchart LR
   cfg --> plugin_cortex_base_workflow_ptc
   plugin_cortex_base_tool_workflow["tool-workflow<br/>@cortex/tool-workflow"]
   cfg --> plugin_cortex_base_tool_workflow
+  plugin_cortex_base_workflow_effort_guidance["workflow-effort-guidance<br/>@cortex/workflow-effort-guidance"]
+  cfg --> plugin_cortex_base_workflow_effort_guidance
   plugin_cortex_base_timeout_policy["timeout-policy<br/>@cortex/tool-call-timeout-policy"]
   cfg --> plugin_cortex_base_timeout_policy
   plugin_cortex_base_spill_local["spill-local<br/>@cortex/spill-local"]
@@ -252,6 +254,7 @@ flowchart LR
 | `ptc-runtime` | `@cortex/ptc-runtime-node` |
 | `workflow-ptc` | `@cortex/workflow-ptc` |
 | `tool-workflow` | `@cortex/tool-workflow` |
+| `workflow-effort-guidance` | `@cortex/workflow-effort-guidance` |
 | `timeout-policy` | `@cortex/tool-call-timeout-policy` |
 | `spill-local` | `@cortex/spill-local` |
 | `spill-policy` | `@cortex/spill-policy` |

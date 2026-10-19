@@ -233,7 +233,7 @@ interface ToolArgsMap {
       description: string;
       /** Optional guidance on when this workflow applies. */
       whenToUse?: string;
-      /** Optional phase declarations matched by phase() calls. */
+      /** Optional ordered phase declarations; the order is the run's progress plan, recorded before any agent starts. `phase()` calls match titles by exact string. Titles must be unique, with at most 64 phases. */
       phases?: ({
         /** The phase title phase() calls match by exact string. */
         title: string;

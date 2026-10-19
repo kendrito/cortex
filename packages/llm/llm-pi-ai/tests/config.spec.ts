@@ -45,6 +45,27 @@ describe('reasoning schema boundary', () => {
     expect(configWith({ compat: { thinkingFormat: 'quantum' } })).toThrow(/expected/)
   })
 
+  it('accepts a workflow effort name and refuses a non-string at the schema', () => {
+    expect(configWith({
+      reasoningEfforts: { off: null, high: 'high' },
+      workflowEffort: 'Max + Workflows',
+    })).not.toThrow()
+    expect(configWith({ workflowEffort: 42 })).toThrow()
+  })
+
+  it('refuses an empty workflow effort name and a model with no thinking level', () => {
+    const serviceable = (model: Record<string, unknown>): (() => unknown) =>
+      () => { assertServiceable(configWith(model)() as Options) }
+
+    expect(serviceable({ workflowEffort: '' })).toThrow(/workflowEffort must not be empty/)
+    // The extra effort dispatches a thinking level, so a model without one
+    // cannot honour the display name it was given.
+    expect(serviceable({ workflowEffort: 'Max + Workflows' }))
+      .toThrow(/offers no thinking level above "off"/)
+    expect(serviceable({ reasoningEfforts: false, workflowEffort: 'Max + Workflows' }))
+      .toThrow(/offers no thinking level above "off"/)
+  })
+
   it('accepts Baseten template arguments and completion controls', () => {
     expect(configWith({
       compat: {

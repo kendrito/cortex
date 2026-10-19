@@ -23123,6 +23123,85 @@
       }
     },
     {
+      "key": "event:tool-workflow/phases-planned",
+      "kind": "event",
+      "event": "tool-workflow/phases-planned",
+      "surface": false,
+      "digest": "989804e1cce0b1a123b06a54d5e7168cf980ff829006327c6b33cba9aebd9e2e",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "data",
+                "type": 1,
+                "optional": false
+              },
+              {
+                "name": "ignorable",
+                "type": 4,
+                "optional": true
+              },
+              {
+                "name": "seq",
+                "type": 5,
+                "optional": false
+              },
+              {
+                "name": "time",
+                "type": 5,
+                "optional": false
+              },
+              {
+                "name": "type",
+                "type": 6,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "phases",
+                "type": 2,
+                "optional": false
+              },
+              {
+                "name": "runId",
+                "type": 3,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "array",
+            "element": 3
+          },
+          {
+            "kind": "primitive",
+            "type": "string"
+          },
+          {
+            "kind": "literal",
+            "value": true
+          },
+          {
+            "kind": "primitive",
+            "type": "number"
+          },
+          {
+            "kind": "literal",
+            "value": "tool-workflow/phases-planned"
+          }
+        ]
+      }
+    },
+    {
       "key": "event:tool-workflow/run-end",
       "kind": "event",
       "event": "tool-workflow/run-end",
@@ -28618,6 +28697,15 @@
       "sources": []
     },
     {
+      "digest": "1e218baf83b83444c19d3f69cc792d3de6483ca7e7fda2873b361bf8f45d720c",
+      "names": [
+        "packages/workflow/tool-workflow/src/types.ts#ToolWorkflowPhasesPlannedData"
+      ],
+      "sources": [
+        "packages/workflow/tool-workflow/src/types.ts:24"
+      ]
+    },
+    {
       "digest": "1e346446e183ee76f48d7994c97ecb302bddc682abb60b8a10ea0bb26223a69c",
       "names": [],
       "sources": []
@@ -30266,7 +30354,7 @@
         "packages/workflow/tool-workflow/src/types.ts#ToolWorkflowRunEndData"
       ],
       "sources": [
-        "packages/workflow/tool-workflow/src/types.ts:36"
+        "packages/workflow/tool-workflow/src/types.ts:47"
       ]
     },
     {
@@ -30698,6 +30786,11 @@
       ]
     },
     {
+      "digest": "989804e1cce0b1a123b06a54d5e7168cf980ff829006327c6b33cba9aebd9e2e",
+      "names": [],
+      "sources": []
+    },
+    {
       "digest": "99135d8a3937977955eaac5f8f04f930dcd1562f8450a54a51cde9b921dd59a6",
       "names": [],
       "sources": []
@@ -30735,7 +30828,7 @@
         "packages/workflow/tool-workflow/src/types.ts#ToolWorkflowAgentStartData"
       ],
       "sources": [
-        "packages/workflow/tool-workflow/src/types.ts:20"
+        "packages/workflow/tool-workflow/src/types.ts:31"
       ]
     },
     {
@@ -30961,7 +31054,7 @@
         "packages/workflow/tool-workflow/src/types.ts#ToolWorkflowRunStartData"
       ],
       "sources": [
-        "packages/workflow/tool-workflow/src/types.ts:14"
+        "packages/workflow/tool-workflow/src/types.ts:15"
       ]
     },
     {
@@ -31509,7 +31602,7 @@
         "packages/workflow/tool-workflow/src/types.ts#ToolWorkflowAgentEndData"
       ],
       "sources": [
-        "packages/workflow/tool-workflow/src/types.ts:29"
+        "packages/workflow/tool-workflow/src/types.ts:40"
       ]
     },
     {
@@ -31548,6 +31641,11 @@
       "sources": [
         "packages/workflow/workflow/src/types.ts:110"
       ]
+    },
+    {
+      "digest": "c3d52a14688709ad0c80f231ffb995b69b64dbb3f88688d631e757a2c76062b9",
+      "names": [],
+      "sources": []
     },
     {
       "digest": "c43b119ce579b3e9983a0d3adc4ba402ebb9ba773d89738a2dab01ecf5813943",

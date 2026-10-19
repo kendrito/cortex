@@ -58,9 +58,11 @@ import type {
 } from '@cortex/llm'
 import type { AttachmentStore, ImageAttachmentRef } from '@cortex/attachment'
 import { idleWatchdog, timeoutOf } from '@cortex/timeout'
+import { getSupportedThinkingLevels } from './catalog.ts'
+import type { PiAiWorkflowEffort } from './catalog.ts'
 import type { ResolvedPiAiProviderProfile } from './config.ts'
 import { toPiContext } from './context.ts'
-import { conversationUpdates, createModels, getSupportedThinkingLevels } from './models.ts'
+import { conversationUpdates, createModels } from './models.ts'
 import { toStreamChunks } from './stream.ts'
 
 /**
@@ -72,6 +74,14 @@ const ANTHROPIC_TOOL_UPDATE_PLACEHOLDER: ToolSchema = {
   description: 'Reserved placeholder that keeps deferred tool loading active; never call this tool.',
   parameters: { type: 'object', properties: {} },
 }
+
+/**
+ * Opaque selectable id of the extra effort a profile's `workflowEffort`
+ * declares. It is not a thinking level: dispatch sends the model's highest
+ * offered level instead, so a caller can select one picker tier above the
+ * model's own escalation.
+ */
+const WORKFLOW_EFFORT_ID = 'workflows'
 
 /** One resolution's frozen view: the profiles and the collection built from them. */
 interface PiAiSnapshot {
@@ -165,12 +175,25 @@ function describableReasoningLevel(
     : undefined
 }
 
-/** Validate an explicit Harness/profile effort without invoking pi-ai's clamp. */
+/**
+ * Validate an explicit Harness/profile effort without invoking pi-ai's clamp.
+ *
+ * The extra `workflows` effort is accepted only for a model whose profile
+ * declares it, and then maps to the resolved highest thinking level; every
+ * other effort must be a level the model itself supports.
+ * @param model - the resolved model descriptor.
+ * @param effort - the requested effort id or thinking level, if any.
+ * @param workflowEffort - the extra effort this model's profile declares, if any.
+ * @returns the thinking level to dispatch, or `undefined` when no effort is requested.
+ */
 function resolveReasoningLevel(
   model: Model<Api>,
   effort: ReasoningEffortIdType | ModelThinkingLevel | undefined,
+  workflowEffort: PiAiWorkflowEffort | undefined,
 ): ModelThinkingLevel | undefined {
   if (effort === undefined) return undefined
+  const workflow = effort === WORKFLOW_EFFORT_ID ? workflowEffort : undefined
+  if (workflow !== undefined) return workflow.level
   const supported = getSupportedThinkingLevels(model)
   if (supported.some(level => level === effort)) return effort as ModelThinkingLevel
   throw new LlmError(
@@ -191,22 +214,31 @@ function resolveReasoningLevel(
  * `off` selected. Omitting `reasoning` entirely is the seam's way of saying the
  * capability is unavailable, which leaves the surface offering only the
  * provider's default.
+ *
+ * A profile-declared extra effort is appended after the model's own levels, so
+ * the picker shows the escalation it extends rather than an unrelated entry.
  * @param model - the resolved model descriptor.
  * @param defaultLevel - the profile's configured effort, already validated.
+ * @param workflowEffort - the extra effort this model's profile declares, if any.
  * @returns the `reasoning` field, or an empty object when none can be offered.
  */
 function reasoningInfo(
   model: Model<Api>,
   defaultLevel: ModelThinkingLevel | undefined,
+  workflowEffort: PiAiWorkflowEffort | undefined,
 ): Pick<LlmResolvedModelInfo, 'reasoning'> | Record<string, never> {
   if (!model.reasoning) return {}
   const levels = getSupportedThinkingLevels(model)
+  const efforts = levels.map(level => ({
+    id: ReasoningEffortId(level),
+    name: `${level.charAt(0).toUpperCase()}${level.slice(1)}`,
+  }))
+  if (workflowEffort !== undefined) {
+    efforts.push({ id: ReasoningEffortId(WORKFLOW_EFFORT_ID), name: workflowEffort.name })
+  }
   return {
     reasoning: {
-      efforts: levels.map(level => ({
-        id: ReasoningEffortId(level),
-        name: `${level.charAt(0).toUpperCase()}${level.slice(1)}`,
-      })),
+      efforts,
       ...defaultLevel === undefined ? {} : { defaultEffort: ReasoningEffortId(defaultLevel) },
     },
   }
@@ -312,6 +344,7 @@ export class PiAiAdapter extends LlmAdapter {
     const profile = this.profileOf(snapshot, provider)
     const resolvedModel = this.modelOf(snapshot, provider, model)
     const defaultLevel = describableReasoningLevel(resolvedModel, profile.reasoning)
+    const workflowEffort = profile.workflowEfforts.get(model)
     // Only a cap the deployment configured is a request default; the
     // catalog's `maxTokens` sizes the model and stops there.
     const configuredMaxTokens = profile.configuredMaxTokens.get(model)
@@ -322,7 +355,7 @@ export class PiAiAdapter extends LlmAdapter {
       inputModalities: [...resolvedModel.input],
       context: { contextWindow: resolvedModel.contextWindow },
       ...configuredMaxTokens === undefined ? {} : { defaultMaxTokens: configuredMaxTokens },
-      ...reasoningInfo(resolvedModel, defaultLevel),
+      ...reasoningInfo(resolvedModel, defaultLevel, workflowEffort),
       ...conversationUpdates(resolvedModel),
     }
   }
@@ -366,6 +399,7 @@ export class PiAiAdapter extends LlmAdapter {
     const reasoning = resolveReasoningLevel(
       model,
       options.reasoningEffort ?? profile.reasoning,
+      profile.workflowEfforts.get(model.id),
     )
     const apiKey = await this.config.resolveApiKey(options.provider, profile)
 

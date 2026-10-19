@@ -374,7 +374,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Owner values used to elect a composer takeover. */\r\nexport interface ComposerChainProps {\r\n  /** Current Session identity used by temporary business-owned entries. */\r\n  sessionId: SessionId | undefined\r\n  /** Current Session lifecycle state, absent without a selected Session. */\r\n  session: SessionSnapshot | undefined\r\n  /** Effective business-owned interaction awaiting the user in this Session. */\r\n  pendingInteraction: SessionPendingInteraction | undefined\r\n}',
+      '/** Owner values used to elect a composer takeover. */\nexport interface ComposerChainProps {\n  /** Current Session identity used by temporary business-owned entries. */\n  sessionId: SessionId | undefined\n  /** Current Session lifecycle state, absent without a selected Session. */\n  session: SessionSnapshot | undefined\n  /** Effective business-owned interaction awaiting the user in this Session. */\n  pendingInteraction: SessionPendingInteraction | undefined\n}',
     ],
     ownerPropsReferences: [
       'SessionId',
@@ -419,7 +419,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Resident composer body, including the no-Session inert state.',
     registerOptions: [],
     ownerProps: [
-      '/** Owner share of the resident composer bar. */\r\nexport interface ComposerBarOwnerProps {\r\n  /** Hero uses centered placement; composer uses the active bottom placement. */\r\n  variant: \'hero\' | \'composer\'\r\n  /** A feature-owned reason that makes message input inert while leaving model selection live. */\r\n  blocked?: { readonly reason: string }\r\n  /** Lock all message actions while preserving the resident composer surface. */\r\n  disabled?: boolean\r\n  /** Whether the shared Workspace picker is expanded. */\r\n  workspacePickerOpen?: boolean\r\n  /** Open the Workspace picker from the inert composer surface. */\r\n  onRequestWorkspace?: () => void\r\n  placeholder?: string\r\n  /** Optional content rendered above the composer surface. */\r\n  accessory?: ReactNode\r\n}',
+      '/** Owner share of the resident composer bar. */\nexport interface ComposerBarOwnerProps {\n  /** Hero uses centered placement; composer uses the active bottom placement. */\n  variant: \'hero\' | \'composer\'\n  /** A feature-owned reason that makes message input inert while leaving model selection live. */\n  blocked?: { readonly reason: string }\n  /** Lock all message actions while preserving the resident composer surface. */\n  disabled?: boolean\n  /** Whether the shared Workspace picker is expanded. */\n  workspacePickerOpen?: boolean\n  /** Open the Workspace picker from the inert composer surface. */\n  onRequestWorkspace?: () => void\n  placeholder?: string\n  /** Optional content rendered above the composer surface. */\n  accessory?: ReactNode\n}',
     ],
     ownerPropsReferences: [
       'Workspace',
@@ -549,7 +549,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Global navigation before the Session title, available without a Session.',
     registerOptions: [],
     ownerProps: [
-      '/** The leading seat exposes global navigation independently of a Session. */\r\nexport interface ConversationHeaderLeadingOwnerProps {\r\n  /** Marker field: the occupant receives no owner-specific values. */\r\n  children?: never\r\n}',
+      '/** The leading seat exposes global navigation independently of a Session. */\nexport interface ConversationHeaderLeadingOwnerProps {\n  /** Marker field: the occupant receives no owner-specific values. */\n  children?: never\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -578,7 +578,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Agent-preset control staged for a New Session.',
     registerOptions: [],
     ownerProps: [
-      '/** Owner share of the Hero agent-preset control. */\r\nexport interface HeroAgentPresetOwnerProps {\r\n  /** Marker field: the occupant owns its roster and staged selection. */\r\n  children?: never\r\n}',
+      '/** Owner share of the Hero agent-preset control. */\nexport interface HeroAgentPresetOwnerProps {\n  /** Marker field: the occupant owns its roster and staged selection. */\n  children?: never\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -615,7 +615,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Brand mark shown before the blank-session headline.',
     registerOptions: [],
     ownerProps: [
-      '/** Presentation props supplied to the blank-session brand mark. */\r\nexport interface HeroBrandMarkOwnerProps {\r\n  /** Requested square edge in pixels. */\r\n  size: number\r\n  /** Host class preserving the surrounding mark geometry. */\r\n  className?: string | undefined\r\n}',
+      '/** Presentation props supplied to the blank-session brand mark. */\nexport interface HeroBrandMarkOwnerProps {\n  /** Requested square edge in pixels. */\n  size: number\n  /** Host class preserving the surrounding mark geometry. */\n  className?: string | undefined\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -698,7 +698,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Workspace picker shown by the blank-session Hero.',
     registerOptions: [],
     ownerProps: [
-      '/** Owner share common to blank-session Workspace pickers. */\r\nexport interface EmptyWorkspaceOwnerProps {\r\n  open: boolean\r\n  anchorRef?: RefObject<HTMLElement>\r\n  /** Currently selected Workspace, when available. */\r\n  selectedId?: WorkspaceId | undefined\r\n  onPick: (workspaceId: WorkspaceId) => void\r\n  onClose: () => void\r\n}',
+      '/** Owner share common to blank-session Workspace pickers. */\nexport interface EmptyWorkspaceOwnerProps {\n  open: boolean\n  anchorRef?: RefObject<HTMLElement>\n  /** Currently selected Workspace, when available. */\n  selectedId?: WorkspaceId | undefined\n  onPick: (workspaceId: WorkspaceId) => void\n  onClose: () => void\n}',
     ],
     ownerPropsReferences: [
       'Workspace',
@@ -731,7 +731,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Directory-flow hole under the conversation empty-state picker (declared by the WorkspacePicker entry).',
     registerOptions: [],
     ownerProps: [
-      '/**\r\n * Owner share of the directory-flow holes: the complete conversation between\r\n * the trigger surface and the picking interaction. The occupant reads `open`\r\n * to run/render its interaction and reports exactly one outcome per open.\r\n */\r\nexport interface DirectoryFlowOwnerProps {\r\n  /** True while a picking interaction is requested; flipping back to false withdraws the request. */\r\n  open: boolean\r\n  /** True while the owner adopts a picked path (`createWorkspace` in flight); occupants disable their commit affordances. */\r\n  busy: boolean\r\n  /** The operator picked a directory (absolute host path); the owner adopts it. */\r\n  onPicked: (path: string) => void\r\n  /** The operator dismissed the interaction; the owner just closes the flow. */\r\n  onCancel: () => void\r\n  /** The interaction itself failed (chooser missing, listing denied); the owner shows its error surface. */\r\n  onError: (message: string) => void\r\n}',
+      '/**\n * Owner share of the directory-flow holes: the complete conversation between\n * the trigger surface and the picking interaction. The occupant reads `open`\n * to run/render its interaction and reports exactly one outcome per open.\n */\nexport interface DirectoryFlowOwnerProps {\n  /** True while a picking interaction is requested; flipping back to false withdraws the request. */\n  open: boolean\n  /** True while the owner adopts a picked path (`createWorkspace` in flight); occupants disable their commit affordances. */\n  busy: boolean\n  /** The operator picked a directory (absolute host path); the owner adopts it. */\n  onPicked: (path: string) => void\n  /** The operator dismissed the interaction; the owner just closes the flow. */\n  onCancel: () => void\n  /** The interaction itself failed (chooser missing, listing denied); the owner shows its error surface. */\n  onError: (message: string) => void\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -763,7 +763,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Compact action after the model selector; it can expand across the toolbar while retaining the editor and submit action.',
     registerOptions: [],
     ownerProps: [
-      '/** A toolbar activity hides ordinary accessory controls while expanded; its occupant must release expansion on unmount. */\r\nexport interface InputActivityOwnerProps extends InputControlOwnerProps {\r\n  /** @param active - whether the occupant needs the toolbar width before the submit action. */\r\n  onActiveChange: (active: boolean) => void\r\n}',
+      '/** A toolbar activity hides ordinary accessory controls while expanded; its occupant must release expansion on unmount. */\nexport interface InputActivityOwnerProps extends InputControlOwnerProps {\n  /** @param active - whether the occupant needs the toolbar width before the submit action. */\n  onActiveChange: (active: boolean) => void\n}',
     ],
     ownerPropsReferences: [
       'InputControlOwnerProps',
@@ -804,7 +804,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Optional draft-attachment rail and drop target.',
     registerOptions: [],
     ownerProps: [
-      '/** Input state handed to the optional attachment presentation plugin. */\r\nexport interface ComposerAttachmentsOwnerProps {\r\n  /** Browser-owned draft attachments in input order. */\r\n  attachments: readonly ComposerAttachment[]\r\n  /** Whether a document-level file drop may add attachments now. */\r\n  canAcceptDrop: boolean\r\n  /**\r\n   * Add one dropped batch through the composer\'s validation path.\r\n   * @param files - dropped, pasted, or picked browser files in source order.\r\n   * @param directories - members of `files` the drop source identified as directories.\r\n   */\r\n  onAddFiles: (files: readonly File[], directories?: ReadonlySet<File>) => void\r\n  /** Remove one draft attachment through the Conversation service. */\r\n  onRemoveAttachment: (id: DraftAttachmentId) => void\r\n  /** Current per-draft upload states for file-kind attachments. */\r\n  uploads: DraftFileUploads\r\n  /** Restart one failed file upload. */\r\n  onRetryFile: (id: DraftAttachmentId) => void\r\n  /** Display-ready limits for the drop invitation. */\r\n  dropLimits?: { readonly count: number; readonly size: string } | undefined\r\n}',
+      '/** Input state handed to the optional attachment presentation plugin. */\nexport interface ComposerAttachmentsOwnerProps {\n  /** Browser-owned draft attachments in input order. */\n  attachments: readonly ComposerAttachment[]\n  /** Whether a document-level file drop may add attachments now. */\n  canAcceptDrop: boolean\n  /**\n   * Add one dropped batch through the composer\'s validation path.\n   * @param files - dropped, pasted, or picked browser files in source order.\n   * @param directories - members of `files` the drop source identified as directories.\n   */\n  onAddFiles: (files: readonly File[], directories?: ReadonlySet<File>) => void\n  /** Remove one draft attachment through the Conversation service. */\n  onRemoveAttachment: (id: DraftAttachmentId) => void\n  /** Current per-draft upload states for file-kind attachments. */\n  uploads: DraftFileUploads\n  /** Restart one failed file upload. */\n  onRetryFile: (id: DraftAttachmentId) => void\n  /** Display-ready limits for the drop invitation. */\n  dropLimits?: { readonly count: number; readonly size: string } | undefined\n}',
     ],
     ownerPropsReferences: [
       'ComposerAttachment',
@@ -864,7 +864,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Point-in-time owner values for composer extension entries. */\r\nexport interface InputZone {\r\n  readonly session: SessionSnapshot\r\n  readonly input: InputState\r\n}',
+      '/** Point-in-time owner values for composer extension entries. */\nexport interface InputZone {\n  readonly session: SessionSnapshot\n  readonly input: InputState\n}',
     ],
     ownerPropsReferences: [
       'InputState',
@@ -962,7 +962,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Model selector inside the composer tool row. When expanded controls cannot\nshare a line, the row sets --cortex-composer-model-text-display to none and\n--cortex-composer-model-icon-display to block for an occupant\'s compact display.',
     registerOptions: [],
     ownerProps: [
-      '/** Owner share of the named plan, permission, and model controls. */\r\nexport interface InputControlOwnerProps {\r\n  /** Whether the composer currently refuses interaction. */\r\n  locked: boolean\r\n}',
+      '/** Owner share of the named plan, permission, and model controls. */\nexport interface InputControlOwnerProps {\n  /** Whether the composer currently refuses interaction. */\n  locked: boolean\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -1059,7 +1059,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Current-session permission control inside the composer tool row.',
     registerOptions: [],
     ownerProps: [
-      '/** Owner share of the named plan, permission, and model controls. */\r\nexport interface InputControlOwnerProps {\r\n  /** Whether the composer currently refuses interaction. */\r\n  locked: boolean\r\n}',
+      '/** Owner share of the named plan, permission, and model controls. */\nexport interface InputControlOwnerProps {\n  /** Whether the composer currently refuses interaction. */\n  locked: boolean\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -1098,7 +1098,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Plan control inside the composer tool row.',
     registerOptions: [],
     ownerProps: [
-      '/** Owner share of the named plan, permission, and model controls. */\r\nexport interface InputControlOwnerProps {\r\n  /** Whether the composer currently refuses interaction. */\r\n  locked: boolean\r\n}',
+      '/** Owner share of the named plan, permission, and model controls. */\nexport interface InputControlOwnerProps {\n  /** Whether the composer currently refuses interaction. */\n  locked: boolean\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -1191,7 +1191,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Renderer for one consecutive group of durable message images. The owner\nsupplies image references, an authorized loader, and alignment. A\nregistration replaces the shipped gallery; without one, images are omitted.',
     registerOptions: [],
     ownerProps: [
-      '/** Message image group handed to the optional attachment presentation plugin. */\r\nexport interface MessageImagesOwnerProps {\r\n  /** Durable references or submission-echo previews in source order. */\r\n  images: readonly MessageImageSource[]\r\n  /** Session-authorized image URL loader for the durable arm. */\r\n  loadImage: MessageImageLoader\r\n  /** Horizontal placement inside the owning record. */\r\n  align: \'start\' | \'end\'\r\n  /** Force every image into the compact message-attachment tile size. */\r\n  compact?: boolean\r\n  /** Fixed, uncropped thumbnail for an attachment list row. */\r\n  thumbnail?: boolean\r\n}',
+      '/** Message image group handed to the optional attachment presentation plugin. */\nexport interface MessageImagesOwnerProps {\n  /** Durable references or submission-echo previews in source order. */\n  images: readonly MessageImageSource[]\n  /** Session-authorized image URL loader for the durable arm. */\n  loadImage: MessageImageLoader\n  /** Horizontal placement inside the owning record. */\n  align: \'start\' | \'end\'\n  /** Force every image into the compact message-attachment tile size. */\n  compact?: boolean\n  /** Fixed, uncropped thumbnail for an attachment list row. */\n  thumbnail?: boolean\n}',
     ],
     ownerPropsReferences: [
       'Message',
@@ -1385,7 +1385,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Header actions derive their state from standard Session props. */\r\nexport interface ConversationHeaderActionOwnerProps {\r\n  /** Marker field: entries receive no owner-specific values. */\r\n  children?: never\r\n}',
+      '/** Header actions derive their state from standard Session props. */\nexport interface ConversationHeaderActionOwnerProps {\n  /** Marker field: entries receive no owner-specific values. */\n  children?: never\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -1427,7 +1427,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'The header\'s far-right corner, past the utilities\' edge and into the\nheader\'s own padding, for one control. The corner is laid out only while\nits occupant renders something; an occupant with nothing to show renders\nnothing, and the utilities take the header\'s edge.',
     registerOptions: [],
     ownerProps: [
-      '/** The header corner\'s occupant derives its state from standard Session props. */\r\nexport interface ConversationHeaderCornerOwnerProps {\r\n  /** Marker field: the occupant receives no owner-specific values. */\r\n  children?: never\r\n}',
+      '/** The header corner\'s occupant derives its state from standard Session props. */\nexport interface ConversationHeaderCornerOwnerProps {\n  /** Marker field: the occupant receives no owner-specific values. */\n  children?: never\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -1466,7 +1466,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Optional replacement for one Session breadcrumb title.',
     registerOptions: [],
     ownerProps: [
-      '/** Plain breadcrumb data handed to the optional lineage renderer. */\r\nexport interface ConversationHeaderLineageOwnerProps {\r\n  /** Session represented by this breadcrumb title. */\r\n  lineageSessionId: SessionId\r\n  /** Display title available to a combined title/control renderer. */\r\n  displayTitle: string\r\n  /** Navigate to an ancestor title when present. */\r\n  openTitle?: () => void\r\n}',
+      '/** Plain breadcrumb data handed to the optional lineage renderer. */\nexport interface ConversationHeaderLineageOwnerProps {\n  /** Session represented by this breadcrumb title. */\n  lineageSessionId: SessionId\n  /** Display title available to a combined title/control renderer. */\n  displayTitle: string\n  /** Navigate to an ancestor title when present. */\n  openTitle?: () => void\n}',
     ],
     ownerPropsReferences: [
       'SessionId',
@@ -1526,7 +1526,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Header actions derive their state from standard Session props. */\r\nexport interface ConversationHeaderActionOwnerProps {\r\n  /** Marker field: entries receive no owner-specific values. */\r\n  children?: never\r\n}',
+      '/** Header actions derive their state from standard Session props. */\nexport interface ConversationHeaderActionOwnerProps {\n  /** Marker field: entries receive no owner-specific values. */\n  children?: never\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -1567,7 +1567,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Renderer for one group of durable record images in the Trajectory\nledger. The owner supplies image references, an authorized loader, and\nalignment. A registration replaces the shipped gallery; without one,\nimages are omitted.',
     registerOptions: [],
     ownerProps: [
-      '/** Message image group handed to the optional attachment presentation plugin. */\r\nexport interface MessageImagesOwnerProps {\r\n  /** Durable references or submission-echo previews in source order. */\r\n  images: readonly MessageImageSource[]\r\n  /** Session-authorized image URL loader for the durable arm. */\r\n  loadImage: MessageImageLoader\r\n  /** Horizontal placement inside the owning record. */\r\n  align: \'start\' | \'end\'\r\n  /** Force every image into the compact message-attachment tile size. */\r\n  compact?: boolean\r\n  /** Fixed, uncropped thumbnail for an attachment list row. */\r\n  thumbnail?: boolean\r\n}',
+      '/** Message image group handed to the optional attachment presentation plugin. */\nexport interface MessageImagesOwnerProps {\n  /** Durable references or submission-echo previews in source order. */\n  images: readonly MessageImageSource[]\n  /** Session-authorized image URL loader for the durable arm. */\n  loadImage: MessageImageLoader\n  /** Horizontal placement inside the owning record. */\n  align: \'start\' | \'end\'\n  /** Force every image into the compact message-attachment tile size. */\n  compact?: boolean\n  /** Fixed, uncropped thumbnail for an attachment list row. */\n  thumbnail?: boolean\n}',
     ],
     ownerPropsReferences: [
       'Message',
@@ -1629,7 +1629,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Conversation View entries obtain their data from registered standard hooks. */\r\nexport interface ConvViewOwnerProps {\r\n  /** Open a tool call\'s inspector when an inspection target is available. */\r\n  inspectCall: ((callId: string) => void) | undefined\r\n  /** Focus request addressed to the selected View. */\r\n  viewRequest: import(\'./views.ts\').ConversationViewRequest | null\r\n  /** Select a View and address one opaque focus identity to it. */\r\n  openView: (view: string, focus: string) => void\r\n  /** Acknowledge the current one-shot focus request. */\r\n  completeViewRequest: () => void\r\n}',
+      '/** Conversation View entries obtain their data from registered standard hooks. */\nexport interface ConvViewOwnerProps {\n  /** Open a tool call\'s inspector when an inspection target is available. */\n  inspectCall: ((callId: string) => void) | undefined\n  /** Focus request addressed to the selected View. */\n  viewRequest: import(\'./views.ts\').ConversationViewRequest | null\n  /** Select a View and address one opaque focus identity to it. */\n  openView: (view: string, focus: string) => void\n  /** Acknowledge the current one-shot focus request. */\n  completeViewRequest: () => void\n}',
     ],
     ownerPropsReferences: [
       'ConversationViewRequest',
@@ -2508,7 +2508,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Owner share of the footer area (the section supplies nothing). */\r\nexport interface ModelsFooterOwnerProps {\r\n  /** Marker field: footer owner props are intentionally empty. */\r\n  children?: never\r\n}',
+      '/** Owner share of the footer area (the section supplies nothing). */\nexport interface ModelsFooterOwnerProps {\n  /** Marker field: footer owner props are intentionally empty. */\n  children?: never\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -2544,7 +2544,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Owner share of one provider-card extension occurrence. */\r\nexport interface ProviderCardExtrasOwnerProps {\r\n  /** The card\'s directory row (route id, display name, settings address, live state). */\r\n  provider: ProviderDirectoryEntry\r\n  /** Whether any layer configures this provider (its profile resolves); `false` while the add-provider draft edits a dormant row. */\r\n  configured: boolean\r\n  /** Whether the row\'s referenced api-key credential is confirmed configured (the page\'s credential join). */\r\n  keyConfigured: boolean\r\n}',
+      '/** Owner share of one provider-card extension occurrence. */\nexport interface ProviderCardExtrasOwnerProps {\n  /** The card\'s directory row (route id, display name, settings address, live state). */\n  provider: ProviderDirectoryEntry\n  /** Whether any layer configures this provider (its profile resolves); `false` while the add-provider draft edits a dormant row. */\n  configured: boolean\n  /** Whether the row\'s referenced api-key credential is confirmed configured (the page\'s credential join). */\n  keyConfigured: boolean\n}',
     ],
     ownerPropsReferences: [
       'ProviderDirectoryEntry',
@@ -3178,6 +3178,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-sidebar-right GuideBody',
       'client-ui-sidebar-terminal LazyTerminalBody',
       'client-ui-subagent SidebarChatTab',
+      'client-ui-workflow-run WorkflowsSidebar',
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.right.pane.tab\', () => ctx.slots.register(\n      { name: \'sidebar.right.pane.tab\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
@@ -3725,7 +3726,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/**\r\n * Owner share of the two Session-row schedule seats. Both receive only the\r\n * row\'s Session identity: the occupant reads that Session\'s own scheduled\r\n * tasks, and reading them activates nothing.\r\n */\r\nexport interface SessionRowScheduleOwnerProps {\r\n  /** Session this row shows; the occupant addresses its own data by this id. */\r\n  readonly sessionId: SessionId\r\n}',
+      '/**\n * Owner share of the two Session-row schedule seats. Both receive only the\n * row\'s Session identity: the occupant reads that Session\'s own scheduled\n * tasks, and reading them activates nothing.\n */\nexport interface SessionRowScheduleOwnerProps {\n  /** Session this row shows; the occupant addresses its own data by this id. */\n  readonly sessionId: SessionId\n}',
     ],
     ownerPropsReferences: [
       'SessionId',
@@ -3777,7 +3778,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/**\r\n * Owner share of the two Session-row schedule seats. Both receive only the\r\n * row\'s Session identity: the occupant reads that Session\'s own scheduled\r\n * tasks, and reading them activates nothing.\r\n */\r\nexport interface SessionRowScheduleOwnerProps {\r\n  /** Session this row shows; the occupant addresses its own data by this id. */\r\n  readonly sessionId: SessionId\r\n}',
+      '/**\n * Owner share of the two Session-row schedule seats. Both receive only the\n * row\'s Session identity: the occupant reads that Session\'s own scheduled\n * tasks, and reading them activates nothing.\n */\nexport interface SessionRowScheduleOwnerProps {\n  /** Session this row shows; the occupant addresses its own data by this id. */\n  readonly sessionId: SessionId\n}',
     ],
     ownerPropsReferences: [
       'SessionId',
@@ -3901,7 +3902,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'Directory-flow hole under the sidebar browsing region (declared by the WorkspaceBrowser entry).',
     registerOptions: [],
     ownerProps: [
-      '/**\r\n * Owner share of the directory-flow holes: the complete conversation between\r\n * the trigger surface and the picking interaction. The occupant reads `open`\r\n * to run/render its interaction and reports exactly one outcome per open.\r\n */\r\nexport interface DirectoryFlowOwnerProps {\r\n  /** True while a picking interaction is requested; flipping back to false withdraws the request. */\r\n  open: boolean\r\n  /** True while the owner adopts a picked path (`createWorkspace` in flight); occupants disable their commit affordances. */\r\n  busy: boolean\r\n  /** The operator picked a directory (absolute host path); the owner adopts it. */\r\n  onPicked: (path: string) => void\r\n  /** The operator dismissed the interaction; the owner just closes the flow. */\r\n  onCancel: () => void\r\n  /** The interaction itself failed (chooser missing, listing denied); the owner shows its error surface. */\r\n  onError: (message: string) => void\r\n}',
+      '/**\n * Owner share of the directory-flow holes: the complete conversation between\n * the trigger surface and the picking interaction. The occupant reads `open`\n * to run/render its interaction and reports exactly one outcome per open.\n */\nexport interface DirectoryFlowOwnerProps {\n  /** True while a picking interaction is requested; flipping back to false withdraws the request. */\n  open: boolean\n  /** True while the owner adopts a picked path (`createWorkspace` in flight); occupants disable their commit affordances. */\n  busy: boolean\n  /** The operator picked a directory (absolute host path); the owner adopts it. */\n  onPicked: (path: string) => void\n  /** The operator dismissed the interaction; the owner just closes the flow. */\n  onCancel: () => void\n  /** The interaction itself failed (chooser missing, listing denied); the owner shows its error surface. */\n  onError: (message: string) => void\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -3952,7 +3953,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Owner share of one Session row action occurrence: the row the action belongs to. */\r\nexport interface SessionRowOwnerProps {\r\n  /** Session the row shows. */\r\n  sessionId: SessionId\r\n  /** Row display title: persisted title, or empty when the Session has none. */\r\n  displayTitle: string\r\n}',
+      '/** Owner share of one Session row action occurrence: the row the action belongs to. */\nexport interface SessionRowOwnerProps {\n  /** Session the row shows. */\n  sessionId: SessionId\n  /** Row display title: persisted title, or empty when the Session has none. */\n  displayTitle: string\n}',
     ],
     ownerPropsReferences: [
       'SessionId',
@@ -4007,7 +4008,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Owner share of one Session row action occurrence: the row the action belongs to. */\r\nexport interface SessionRowOwnerProps {\r\n  /** Session the row shows. */\r\n  sessionId: SessionId\r\n  /** Row display title: persisted title, or empty when the Session has none. */\r\n  displayTitle: string\r\n}',
+      '/** Owner share of one Session row action occurrence: the row the action belongs to. */\nexport interface SessionRowOwnerProps {\n  /** Session the row shows. */\n  sessionId: SessionId\n  /** Row display title: persisted title, or empty when the Session has none. */\n  displayTitle: string\n}',
     ],
     ownerPropsReferences: [
       'SessionId',
