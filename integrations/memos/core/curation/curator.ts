@@ -501,7 +501,14 @@ export function createMemoryCurator(deps: MemoryCuratorDeps): MemoryCurator {
         const links = deps.db.prepare<{ id: string }, Record<string, unknown>>(
           "SELECT trace_id, policy_id, episode_id, created_at FROM trace_policy_links WHERE trace_id=@id",
         ).all({ id: row.id });
-        insert.run({ ...base, prior_json: JSON.stringify({ row: serializeTrace(row), links }) });
+        // feedback / skill_trials reference traces ON DELETE SET NULL; keep their ids so restore can re-link them.
+        const refIds = (table: "feedback" | "skill_trials"): string[] => deps.db.prepare<{ id: string }, { id: string }>(
+          `SELECT id FROM ${table} WHERE trace_id=@id`,
+        ).all({ id: row.id }).map((r) => r.id);
+        insert.run({
+          ...base,
+          prior_json: JSON.stringify({ row: serializeTrace(row), links, feedback: refIds("feedback"), skillTrials: refIds("skill_trials") }),
+        });
         deps.repos.traces.deleteById(row.id);
         return true;
       }
@@ -608,6 +615,12 @@ export function createMemoryCurator(deps: MemoryCuratorDeps): MemoryCurator {
             } catch {
               /* the linked policy may have been deleted since */
             }
+          }
+          for (const [table, refIds] of [["feedback", prior.feedback], ["skill_trials", prior.skillTrials]] as const) {
+            const relink = deps.db.prepare<{ id: string; trace: string }>(
+              `UPDATE ${table} SET trace_id=@trace WHERE id=@id AND trace_id IS NULL`,
+            );
+            for (const id of (refIds as string[] | undefined) ?? []) relink.run({ id, trace: trace.id });
           }
         } else if (row.ref_kind === "policy") {
           const policy = deps.repos.policies.getById(row.ref_id as PolicyId);

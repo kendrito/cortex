@@ -236,6 +236,30 @@ describe("selective memory curation", () => {
     expect(tmp.repos.traces.getById("tr_noise" as never)?.vecSummary?.length).toBe(16);
   });
 
+  it("restore re-links feedback that pointed at an archived trace", async () => {
+    const curator = curatorWith(fakeLlm({
+      completeJson: {
+        [TIDY_OP]: (input: unknown) => {
+          const messages = input as Array<{ role: string; content: string }>;
+          const { entries } = JSON.parse(messages.find((m) => m.role === "user")!.content) as { entries: Array<{ idx: number }> };
+          return { scores: entries.map((e) => ({ idx: e.idx, importance: 1, keep: false, reason: "noise" })) };
+        },
+      },
+    }));
+    const written = await curator.remember({ namespace: ns, agent: "cortex", text: "Requested a glob listing of all files." });
+    const trace = tmp.repos.traces.getById(written!.id as never)!;
+    tmp.db.prepare(
+      "INSERT INTO feedback (id, ts, episode_id, trace_id, channel, polarity) VALUES ('fb_1', 1, @ep, @tr, 'explicit', 'positive')",
+    ).run({ ep: trace.episodeId, tr: trace.id });
+    const linked = (): unknown => (tmp.db.prepare("SELECT trace_id FROM feedback WHERE id='fb_1'").get() as { trace_id: unknown }).trace_id;
+
+    const real = await curator.tidy({ dryRun: false, minImportance: 3 });
+    expect(real.archived).toHaveLength(1);
+    expect(linked()).toBeNull();
+    expect(await curator.restore(real.batchId!)).toEqual({ restored: 1 });
+    expect(linked()).toBe(trace.id);
+  });
+
   it("tidy refuses to run without a model and archives nothing when scoring fails", async () => {
     await expect(curatorWith(null).tidy({ dryRun: false, minImportance: 3 })).rejects.toThrow(/model/);
     await curatorWith(null).remember({ namespace: ns, agent: "cortex", text: "User works on Windows 11." });
@@ -268,6 +292,18 @@ describe("salience helpers", () => {
     expect(message).toContain("[code block, 31 lines omitted]");
     expect(message).not.toContain("line29");
     expect(JSON.parse(message).exchange[0].tools).toEqual(["shell", "edit"]);
+  });
+
+  it("keeps the prompt within its budget when an older turn meets a nearly spent budget", () => {
+    const turn = (user: number, agent: number) => ({ userText: "u".repeat(user), agentText: "a".repeat(agent) });
+    // Newest three turns spend 9,600 of 12,000; the fourth leaves 10 chars for the oldest, very long turn.
+    const message = buildSalienceUserMessage({
+      exchange: [turn(50_000, 50_000), turn(1_500, 890), turn(2_000, 1_200), turn(2_000, 1_200), turn(2_000, 1_200)],
+      related: [],
+    });
+    const sent = (JSON.parse(message).exchange as Array<{ user: string; assistant: string }>)
+      .reduce((n, t) => n + t.user.length + t.assistant.length, 0);
+    expect(sent).toBeLessThanOrEqual(12_000);
   });
 
   it("detects standing cues and ignores questions", () => {
