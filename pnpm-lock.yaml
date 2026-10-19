@@ -5482,12 +5482,12 @@ importers:
       '@cortex/client-ui-tool':
         specifier: workspace:*
         version: link:../ui-tool
-      '@cortex/plugin-manager':
-        specifier: workspace:*
-        version: link:../../boot/plugin-manager
       '@cortex/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+      '@cortex/plugin-manager':
+        specifier: workspace:*
+        version: link:../../boot/plugin-manager
       '@cortex/session':
         specifier: workspace:*
         version: link:../../core/session
