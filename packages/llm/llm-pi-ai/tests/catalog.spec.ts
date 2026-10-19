@@ -12,7 +12,8 @@ import { AssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-s
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript'
 import type { Api, Model, OpenAICompletionsCompat, Provider } from '@earendil-works/pi-ai'
 import { resolveProfiles } from '../src/config.ts'
-import { createModels, createProvider, getSupportedThinkingLevels } from '../src/models.ts'
+import { getSupportedThinkingLevels } from '../src/catalog.ts'
+import { createModels, createProvider } from '../src/models.ts'
 import { buildProvider, supportedProtocols } from '../src/provider.ts'
 import { assemble } from './assemble.ts'
 import { memoryAuth } from './auth-double.ts'
@@ -721,6 +722,58 @@ describe('per-model reasoning efforts', () => {
     expect(declare({ off: 'none' })).toThrow(/offers no level beyond "off"/)
     expect(declare({ high: null })).toThrow(/only "off" may leave it empty/)
     expect(declare({ high: '' })).toThrow(/must not be an empty string/)
+  })
+
+  it('resolves the extra workflow effort to the highest declared level', () => {
+    const resolved = resolveProfiles(declared([{
+      id: 'm',
+      reasoningEfforts: { off: null, low: 'low', high: 'high', max: 'ultra' },
+      workflowEffort: 'Max + Workflows',
+    }]))
+
+    expect(resolved.get('acme-gateway')?.workflowEfforts.get('m'))
+      .toEqual({ name: 'Max + Workflows', level: 'max' })
+    expect(resolved.get('acme-gateway')?.workflowEfforts.size).toBe(1)
+  })
+
+  it('resolves a workflow effort from the catalog levels an override inherits', () => {
+    const [catalogModel] = getBuiltinModels('deepseek')
+    if (catalogModel === undefined) throw new Error('the installed catalog ships no deepseek model')
+
+    const resolved = resolveProfiles({
+      deepseek: { modelOverrides: { [catalogModel.id]: { workflowEffort: 'Max + Workflows' } } },
+    })
+
+    // A catalog model keeps the catalog's own escalation; the extra effort
+    // names the highest level dispatch can actually send for this model.
+    expect(resolved.get('deepseek')?.workflowEfforts.get(catalogModel.id))
+      .toEqual({ name: 'Max + Workflows', level: 'max' })
+  })
+
+  it('offers no extra effort for a model whose profile declares none', () => {
+    const resolved = resolveProfiles(declared([{
+      id: 'm',
+      reasoningEfforts: { off: null, high: 'high' },
+    }]))
+    expect(resolved.get('acme-gateway')?.workflowEfforts.size).toBe(0)
+  })
+
+  it('refuses a workflow effort the model cannot dispatch', () => {
+    expect(() => resolveProfiles(declared([{
+      id: 'm',
+      reasoningEfforts: { off: null, high: 'high' },
+      workflowEffort: '',
+    }]))).toThrow(/workflowEffort must not be empty/)
+
+    // A model that does not reason offers no level above `off`, so the extra
+    // effort would dispatch exactly what naming no effort already does.
+    expect(() => resolveProfiles(declared([{ id: 'm', workflowEffort: 'Max + Workflows' }])))
+      .toThrow(/offers no thinking level above "off"/)
+    expect(() => resolveProfiles(declared([{
+      id: 'm',
+      reasoningEfforts: false,
+      workflowEffort: 'Max + Workflows',
+    }]))).toThrow(/offers no thinking level above "off"/)
   })
 })
 

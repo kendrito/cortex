@@ -178,6 +178,31 @@ describe('cortex-tool-workflow', () => {
     ])
   })
 
+  it('records the declared phase plan, in order, before any member starts', async () => {
+    const { ctx, engine, parent, session } = await setup()
+    const meta = { ...META, phases: [{ title: 'Recon' }, { title: 'Implement', detail: 'apply' }] }
+    const pending = execute(ctx, { script: SCRIPT, meta }, { agent: parent })
+    await vi.waitFor(() => { expect(engine.requests).toHaveLength(1) })
+    const runId = WorkflowRunId('run-1')
+    engine.agentStart(runId, {
+      seq: 1, label: 'scan', phase: 'Recon', childId: SessionId('child-1'),
+    })
+    engine.agentEnd(runId, {
+      seq: 1, label: 'scan', phase: 'Recon', childId: SessionId('child-1'), outcome: 'completed',
+    })
+    engine.settleRun(runId, { value: null, stopReason: 'completed', agentsStarted: 1 })
+    expect((await pending).isError).toBe(false)
+    expect(session.snapshotEvents().map(event => [event.type, event.data])).toEqual([
+      ['tool-workflow/run-start', { runId: 'run-1', name: 'audit' }],
+      ['tool-workflow/phases-planned', { runId: 'run-1', phases: ['Recon', 'Implement'] }],
+      ['tool-workflow/agent-start', {
+        runId: 'run-1', seq: 1, label: 'scan', phase: 'Recon', childId: 'child-1',
+      }],
+      ['tool-workflow/agent-end', { runId: 'run-1', seq: 1, outcome: 'completed' }],
+      ['tool-workflow/run-end', { runId: 'run-1', stopReason: 'completed' }],
+    ])
+  })
+
   it('writes run-end only after run disposal reaches quiescence', async () => {
     const { ctx, engine, parent, session } = await setup()
     const barrier = Promise.withResolvers<undefined>()
@@ -235,6 +260,7 @@ describe('cortex-tool-workflow', () => {
 
   it.each([
     'tool-workflow/run-start',
+    'tool-workflow/phases-planned',
     'tool-workflow/agent-start',
     'tool-workflow/agent-end',
     'tool-workflow/run-end',
@@ -248,7 +274,7 @@ describe('cortex-tool-workflow', () => {
       return append(type, data)
     }) as Session['append']
 
-    const pending = execute(ctx, { script: SCRIPT, meta: META }, { agent: parent })
+    const pending = execute(ctx, { script: SCRIPT, meta: { ...META, phases: [{ title: 'Recon' }] } }, { agent: parent })
     await vi.waitFor(() => { expect(engine.requests).toHaveLength(1) })
     const runId = WorkflowRunId('run-1')
     engine.agentStart(runId, {
@@ -265,10 +291,14 @@ describe('cortex-tool-workflow', () => {
     const types = session.snapshotEvents().map(event => event.type)
     const expectedPrefixes = {
       'tool-workflow/run-start': [],
-      'tool-workflow/agent-start': ['tool-workflow/run-start'],
-      'tool-workflow/agent-end': ['tool-workflow/run-start', 'tool-workflow/agent-start'],
+      'tool-workflow/phases-planned': ['tool-workflow/run-start'],
+      'tool-workflow/agent-start': ['tool-workflow/run-start', 'tool-workflow/phases-planned'],
+      'tool-workflow/agent-end': [
+        'tool-workflow/run-start', 'tool-workflow/phases-planned', 'tool-workflow/agent-start',
+      ],
       'tool-workflow/run-end': [
-        'tool-workflow/run-start', 'tool-workflow/agent-start', 'tool-workflow/agent-end',
+        'tool-workflow/run-start', 'tool-workflow/phases-planned', 'tool-workflow/agent-start',
+        'tool-workflow/agent-end',
       ],
     } as const
     expect(types).toEqual(expectedPrefixes[failedType])

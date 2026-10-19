@@ -1,5 +1,5 @@
 ---
-description: "Durable workflow-run Conversation Node for the cortex web client: reconstructs top-level workflow runs as independent chat nodes with nested member disclosure."
+description: "Durable workflow-run Conversation Node and the live Workflows sidebar for the cortex web client: reconstructs top-level workflow runs as chat nodes and as a run/phase/agent monitor."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `cortex-client-ui-workflow-run` to inspect each durable top-level workflow run as an independent Chat node. Expand a run to see its phases and expand a phase to see members; running, failed, cancelled, and interrupted levels open by default, while completed levels remain closed. A running member can open its child Session only when it belongs to the current Session and is available locally. The node shows identities and statuses only; scripts, outputs, errors, logs, usage, topology, and controls remain outside this surface.
+Use `cortex-client-ui-workflow-run` to inspect each durable top-level workflow run as an independent Chat node and to monitor every run of the viewed Session in the right Sidebar. The Sidebar lists runs newest first, shows every phase the workflow declared before its agents exist, groups agents by phase, and shows each agent's task label, status, and elapsed time live in a compact monospace presentation; it also reveals itself once when a Session's first run appears. The panel is a read-only monitor: scripts, outputs, errors, usage, topology, cancellation, and agents' full transcripts stay outside this surface.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ Use `cortex-client-ui-workflow-run` to inspect each durable top-level workflow r
 <a id="use-this-package"></a>
 ## Use this package
 
-A top-level workflow run through `cortex-tool-workflow` appears in the conversation as its own node: expand the run to see its phases, and expand a phase to see its members. Phase groups come only from members that started, and settlement changes status without removing or reordering members.
+A top-level workflow run through `cortex-tool-workflow` appears in the conversation as its own node: expand the run to see its phases, and expand a phase to see its members. The Chat node's phase groups come only from members that started (the Sidebar shows the declared plan instead), and settlement changes status without removing or reordering members.
 
 ### Navigating the node
 
@@ -34,6 +34,16 @@ Run and phase headers keep 6px gaps between their title, count, and status field
 ### State and completion
 
 Completion updates the visible status immediately but delays its automatic close while focus remains inside the content. A closed Turn or Step with missing terminal events presents the affected run or members as interrupted without changing the tool result.
+
+### The Workflows sidebar
+
+The package registers the `workflows` page type and opens it from the guide's Workflows capsule, from another plugin through `ctx.sidebarRight.openTab('workflows')`, or from a shortcut. The body reads the Host's `workflowRuns` session projection rather than the conversation transcript, so it survives reloads, works before any Chat node is materialized, and reflects runs whose node is outside the loaded history window.
+
+The run list is newest first; the detail below it selects the newest live run until the user picks another row, and keeps that choice while the row exists. Each run header shows name, settlement status, agent count, and elapsed time. The phase list follows the run's declared plan: every phase from `meta.phases` appears immediately, in declared order, before any of its agents start, and a phase without a started member shows a pending count instead of an agent count. Phases created at runtime by later members (or by members with no phase) follow the declared ones in first-start order, so an undeclared phase still appears as soon as its first agent starts. Each phase header shows its exact title and agent count above its member rows. A member row shows its status dot, its task label (the child's label, which the workflow runtime derives from the prompt's first line), and either its live elapsed time or its settled duration. Live runs and members tick once per second; settled records show their durable duration.
+
+The Sidebar also reveals the Workflows page by itself the first time a run is created for the Session on screen, so the user lands on the monitor without finding the guide first. This is one-shot per Session per page load: it opens the page at most once, does not open or refocus a page that is already open, does not reopen it after the user closes it, and does not open for a Session whose stored runs already existed when the Session was first loaded. The opener reads the same `workflowRuns` projection, so it needs no conversation transcript and never changes workflow state; a deployment that hides the page type simply gets no automatic open.
+
+A durable run without an end record can be live or interrupted, and the projection cannot tell those apart. The body therefore treats a durable `running` run as interrupted once the viewed Session is no longer running and no background workflow job of that Session is still running or stopping, and keeps it live while the Session state is still unknown. A background run outlives the turn that started it, so the body watches the Session's job roster through the optional `ctx.jobs` client; a composition without it reads Session state alone. The panel never cancels a run or mutates workflow state.
 
 -----
 
@@ -51,7 +61,11 @@ Ordinary running updates preserve the current choice, the first abnormal edge op
 
 ### Composition
 
-The package registers its Definition, locale dictionary, and `workflow-run` renderer as Cordis effects; removing the client entry retracts all three contributions. The shipped Web bundle includes the plugin after `ui-conversation` and `ui-tool`.
+The package registers its Definition, locale dictionary (English-only copy, registered for every built-in language), and `workflow-run` renderer as Cordis effects; removing the client entry retracts all three contributions. The shipped Web bundle includes the plugin after `ui-conversation` and `ui-tool`. The browser half also requires `ctx.sidebarRight` and `ctx.sessions`: it reads the on-screen Session from the Sidebar's `mounted` source, waits for that Session's retention before reading its projection face, and opens the page type it registered. The first-run opener owns its subscriptions through `ctx.effect`, so unloading the plugin stops the watcher.
+
+### First-run reveal
+
+The opener watches only the Session on screen. It treats the first defined `workflowRuns` value as the baseline (runs there are history), then reacts to the first later non-empty value by opening the registered page kind unless a page of that kind is already open for the Session. Opening marks the Session decided for the rest of the page load, so later runs never reopen a page the user closed. The decision set is in memory and intentionally not persisted: a reload starts a fresh page load, and stored runs still count as history.
 
 </details>
 
@@ -62,9 +76,10 @@ The package registers its Definition, locale dictionary, and `workflow-run` rend
 
 These pages cover the tool seam, the conversation host, and the tool presentation layer.
 
-- [tool-workflow](../../workflow/tool-workflow/README.md) — the tool that owns the four `tool-workflow/*` Session events.
+- [tool-workflow](../../workflow/tool-workflow/README.md) — the tool that owns the four `tool-workflow/*` Session events and the `workflowRuns` projection.
 - [ui-conversation](../ui-conversation/README.md) — the chat surface hosting the `conversation.chat.node` slot.
 - [ui-tool](../ui-tool/README.md) — the tool-call presentation layer this node sits beside.
+- [ui-sidebar-right](../ui-sidebar-right/README.md) — the right Sidebar whose page-type seat hosts the Workflows tab.
 - [Conversation subsystem](../../../docs/subsystems/conversation.md) — how a business-owned feature registers a Conversation node.
 
 -----
@@ -88,6 +103,11 @@ These limits define which runs produce records and what the node exposes; they a
 - **Only top-level calls through `cortex-tool-workflow` produce these records** — nested PTC mode calls and direct `WorkflowEngine` consumers do not.
 - **Navigation is intentionally live-only** — terminal members remain visible for review but never expose a cold-session opener from this node.
 - **The node shows run, phase, member identity, and status only** — scripts, outputs, errors, logs, usage, static topology, and controls remain outside this surface.
+- **The Workflows sidebar is a read-only monitor** — it lists the viewed Session's runs, offers no cancellation, approval, or replay controls, and shows no per-agent transcript, tool calls, or token accounting.
+- **Declared phases come from the durable plan record** — a run recorded before the plan event existed, or without `meta.phases`, shows only phases derived from started members; declared phases never constrain execution.
+- **The first-run reveal is per page load and per Session** — the decision set is in memory, a reload can reveal the page again for a new run, and the opener only understands the on-screen Session, never background Sessions.
+- **The Chat node still reveals phases as members start** — the immediate planned-phase list is a Sidebar monitor feature; the transcript node replays durable records in order.
+- **Sidebar liveness depends on the Session's run state and its workflow jobs** — a durable run without an end record is presented as interrupted only when the Session is known to be inactive and has no live workflow job; a Session whose status is still unknown keeps it live. Liveness is per Session, not per run: while any background workflow job is live, every open run of that Session reads as running.
 
 <a id="dev-note"></a>
 ### Dev Note

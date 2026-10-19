@@ -37,7 +37,7 @@ interface WorkflowStartRequest {
 
 ## The workflow's identity: `WorkflowMeta`
 
-The identity block carried as data on the start request (the tool's `meta` parameter; the field vocabulary matches the Claude Code dynamic-workflows meta block). `phases` is progress vocabulary only: `phase()` calls match titles for observers; no execution structure is implied.
+The identity block carried as data on the start request (the tool's `meta` parameter). `phases` is progress vocabulary only: `phase()` calls match titles for observers; no execution structure is implied. A consumer may record the declared titles, in order, as the run's progress plan so a monitor can show every phase before its agents exist.
 
 ```ts type-equiv
 /**
@@ -120,11 +120,13 @@ The `workflow/*` events (`workflow/start`, `workflow/phase`, `workflow/log`, `wo
 
 ## Durable Chat records
 
-The top-level `cortex-tool-workflow` consumer projects display facts into its calling parent Session without changing execution ownership. It writes `tool-workflow/run-start` after a run is accepted, pairs member start and end by `runId + seq`, and writes `tool-workflow/run-end` only after the result is known and disposal reaches quiescence. Nested transport calls write no record. The first append failure disables later writes for that run, so the log remains empty or a legal continuous prefix and the tool result is unchanged.
+The top-level `cortex-tool-workflow` consumer projects display facts into its calling parent Session without changing execution ownership. It writes `tool-workflow/run-start` after a run is accepted, `tool-workflow/phases-planned` immediately after it when `meta.phases` declares any title (the ordered progress plan), pairs member start and end by `runId + seq`, and writes `tool-workflow/run-end` only after the result is known and disposal reaches quiescence. Nested transport calls write no record. The first append failure disables later writes for that run, so the log remains empty or a legal continuous prefix and the tool result is unchanged.
 
-`cortex-tool-workflow/invariant` validates the same protocol before live commit and when a Session is loaded: one start per run, positive unique member sequences, paired member endings, no run ending with open members, and no updates after the run ending. A missing member ending or run ending at the log tail is valid interruption evidence rather than corruption.
+`cortex-tool-workflow/invariant` validates the same protocol before live commit and when a Session is loaded: one start per run, at most one phase plan per run written before any member starts, positive unique member sequences, paired member endings, no run ending with open members, and no updates after the run ending. A missing member ending or run ending at the log tail is valid interruption evidence rather than corruption.
 
-`cortex-client-ui-workflow-run` folds the four events through the Conversation Node engine into one `workflow-run` Chat node anchored at the run-start sequence, after the original workflow tool node. Phase groups come only from actual member starts and preserve exact strings, including the distinction between an omitted phase and `''`. Closed Locations turn missing terminal facts into interrupted presentation. The [UI package README](../../packages/client/ui-workflow-run/README.md) owns disclosure, status, and same-parent local navigation behavior.
+`cortex-client-ui-workflow-run` folds the records through the Conversation Node engine into one `workflow-run` Chat node anchored at the run-start sequence, after the original workflow tool node. The Chat node's phase groups come only from actual member starts and preserve exact strings, including the distinction between an omitted phase and `''`. Closed Locations turn missing terminal facts into interrupted presentation. The [UI package README](../../packages/client/ui-workflow-run/README.md) owns disclosure, status, and same-parent local navigation behavior.
+
+The `workflowRuns` session projection folds the same records into client-readable run rows — name, settlement status, start/end times, the declared phase plan in order, and each member's sequence, label, exact phase, child Session, status, and times — so the `cortex-client-ui-workflow-run` Workflows sidebar can list the Session's runs and agents without the conversation transcript. The projection serves `running` until an end record arrives; the sidebar derives interruption from the Session's run state and its live background workflow jobs because durable records cannot distinguish a live open run from an interrupted one. The sidebar renders declared phases immediately in plan order, shows a pending count for a phase without started members, and appends member-created phases after them; it also reveals itself once when a Session's first run appears. The [tool package README](../../packages/workflow/tool-workflow/README.md) owns the fold contract and `stateVersion`.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 

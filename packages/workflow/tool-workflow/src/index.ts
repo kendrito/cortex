@@ -7,8 +7,9 @@
  * become tool errors. `run_in_background: true` instead registers the run as an owned `ctx.jobs` job
  * and returns its id immediately — the job's output ring streams live progress, and the run's value
  * arrives with the job's completion notice. Presentation is an args-only generic card
- * titled from `meta.name`. Explicit-ask usage guidance is registered as the tool's own prompt
- * section rather than deployment persona prose.
+ * titled from `meta.name`; the declared phase plan is recorded at run start so client run
+ * monitors show every phase before its agents exist. Explicit-ask usage guidance is
+ * registered as the tool's own prompt section rather than deployment persona prose.
  * @module @cortex/tool-workflow
  */
 
@@ -20,15 +21,17 @@ import type { Agent } from '@cortex/agent'
 import type { ContentBlock } from '@cortex/llm'
 import type { JobId, JobOutcome } from '@cortex/jobs'
 import type { Session, SessionEventMap } from '@cortex/session'
+import type {} from '@cortex/session-projection'
 import type { JsonValue } from '@cortex/util-values'
 import type {
   WorkflowResult, WorkflowRun, WorkflowRunId, WorkflowStopReason,
 } from '@cortex/workflow'
+import { workflowRunsProjection } from './projection.ts'
 import { createWorkflowRecordMirror } from './record.ts'
 import type { WorkflowRecordMirror } from './record.ts'
 import type {
   ToolWorkflowAgentEndData, ToolWorkflowAgentStartData,
-  ToolWorkflowRunEndData, ToolWorkflowRunStartData,
+  ToolWorkflowPhasesPlannedData, ToolWorkflowRunEndData, ToolWorkflowRunStartData,
 } from './types.ts'
 
 declare module '@cortex/jobs' {
@@ -72,6 +75,7 @@ interface WorkflowRecorder {
 
 interface ToolWorkflowRecordEventMap {
   'tool-workflow/run-start': ToolWorkflowRunStartData
+  'tool-workflow/phases-planned': ToolWorkflowPhasesPlannedData
   'tool-workflow/agent-start': ToolWorkflowAgentStartData
   'tool-workflow/agent-end': ToolWorkflowAgentEndData
   'tool-workflow/run-end': ToolWorkflowRunEndData
@@ -137,8 +141,13 @@ function createWorkflowRecorder(ctx: Context): WorkflowRecorder {
 
   return {
     start(session, run) {
-      if (append(session, 'tool-workflow/run-start', { runId: run.id, name: run.meta.name })) {
-        active.set(run.id, session)
+      if (!append(session, 'tool-workflow/run-start', { runId: run.id, name: run.meta.name })) return
+      active.set(run.id, session)
+      // The declared phase plan is recorded before any member starts, so run
+      // monitors can show every phase in order while agents are still absent.
+      const phases = run.meta.phases?.map(phase => phase.title) ?? []
+      if (phases.length > 0 && !append(session, 'tool-workflow/phases-planned', { runId: run.id, phases })) {
+        active.delete(run.id)
       }
     },
     finish(runId, stopReason) {
@@ -318,6 +327,14 @@ export function apply(ctx: Context, config: Config): void {
   const { toolName, maxResultChars, enableRunInBackground } = config as ResolvedConfig
   const recorder = createWorkflowRecorder(ctx)
   const mirror = createWorkflowRecordMirror(ctx)
+  // Carriers read the run tree without replaying records. The registry is
+  // optional: host-only profiles may compose this tool without projections.
+  ctx.inject(['sessionProjections'], (projectionCtx) => {
+    projectionCtx.effect(
+      () => projectionCtx.sessionProjections.register(workflowRunsProjection),
+      'tool-workflow: workflow runs projection',
+    )
+  })
   // Usage policy ships with the tool (the master convention: tool guidance
   // lives in tool plugins as prompt sections, not in the deployment persona).
   ctx.systemPrompt.section({
@@ -346,7 +363,7 @@ export function apply(ctx: Context, config: Config): void {
           whenToUse: { type: 'string', description: 'Optional guidance on when this workflow applies.' },
           phases: {
             type: 'array',
-            description: 'Optional phase declarations matched by phase() calls.',
+            description: 'Optional ordered phase declarations; the order is the run\'s progress plan, recorded before any agent starts. `phase()` calls match titles by exact string. Titles must be unique, with at most 64 phases.',
             items: {
               type: 'object',
               additionalProperties: true,

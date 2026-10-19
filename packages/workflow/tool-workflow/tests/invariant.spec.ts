@@ -24,6 +24,7 @@ describe('durable workflow-record invariants', () => {
     const second = WorkflowRunId('second')
     const third = WorkflowRunId('third')
     session.append('tool-workflow/run-start', { runId: first, name: 'first' })
+    session.append('tool-workflow/phases-planned', { runId: first, phases: ['Recon', 'Implement'] })
     session.append('tool-workflow/run-start', { runId: second, name: 'second' })
     session.append('tool-workflow/agent-start', {
       runId: second, seq: 1, label: '', phase: '', childId: SessionId('child'),
@@ -161,6 +162,38 @@ describe('durable workflow-record invariants', () => {
         runId, seq: 1, label: 'late', childId: SessionId('child'),
       })
     }, /appears after/],
+    ['phase plan after run end', (session, runId) => {
+      session.append('tool-workflow/run-end', { runId, stopReason: 'completed' })
+      session.append('tool-workflow/phases-planned', { runId, phases: ['Recon'] })
+    }, /appears after/],
+    ['phase plan without a run', (session) => {
+      session.append('tool-workflow/phases-planned', { runId: WorkflowRunId('missing'), phases: ['Recon'] })
+    }, /no matching tool-workflow\/run-start/],
+    ['empty phase plan', (session, runId) => {
+      session.append('tool-workflow/phases-planned', { runId, phases: [] })
+    }, /phases must be a non-empty array/],
+    ['non-array phase plan', (session, runId) => {
+      session.append('tool-workflow/phases-planned', { runId, phases: 'Recon' as never })
+    }, /phases must be a non-empty array/],
+    ['empty phase title', (session, runId) => {
+      session.append('tool-workflow/phases-planned', { runId, phases: [''] })
+    }, /phases\[0\] must be a non-empty string/],
+    ['non-string phase title', (session, runId) => {
+      session.append('tool-workflow/phases-planned', { runId, phases: [7 as never] })
+    }, /phases\[0\] must be a non-empty string/],
+    ['repeated phase title', (session, runId) => {
+      session.append('tool-workflow/phases-planned', { runId, phases: ['Recon', 'Recon'] })
+    }, /phases\[1\] repeats the title "Recon"/],
+    ['duplicate phase plan', (session, runId) => {
+      session.append('tool-workflow/phases-planned', { runId, phases: ['Recon'] })
+      session.append('tool-workflow/phases-planned', { runId, phases: ['Implement'] })
+    }, /repeats the plan/],
+    ['phase plan after a member start', (session, runId) => {
+      session.append('tool-workflow/agent-start', {
+        runId, seq: 1, label: 'one', childId: SessionId('child'),
+      })
+      session.append('tool-workflow/phases-planned', { runId, phases: ['Recon'] })
+    }, /follows a member start/],
     ['unknown workflow event', (session, runId) => {
       appendRaw(session, 'tool-workflow/unknown', { runId })
     }, /unknown tool-workflow event type/],

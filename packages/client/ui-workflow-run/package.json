@@ -34,6 +34,7 @@
         "@cortex/client-ui-conversation",
         "@cortex/client-ui-renderer",
         "@cortex/client-ui-session",
+        "@cortex/client-ui-sidebar-right",
         "@cortex/client-ui-workspace"
       ],
       "platform": "web"
@@ -53,6 +54,7 @@
     "@cortex/cordis": "workspace:~"
   },
   "devDependencies": {
+    "@cortex/api-job-controller": "workspace:*",
     "@cortex/api-session-controller": "workspace:*",
     "@cortex/client-locale": "workspace:*",
     "@cortex/client-store": "workspace:*",
@@ -63,6 +65,7 @@
     "@cortex/client-ui-slots": "workspace:*",
     "@cortex/client-ui-renderer": "workspace:*",
     "@cortex/client-ui-session": "workspace:*",
+    "@cortex/client-ui-sidebar-right": "workspace:*",
     "@cortex/client-ui-workspace": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/tool-workflow": "workspace:*",

@@ -1,32 +1,14 @@
-/** `workflowRun` namespace dictionaries. */
+/** `workflowRun` namespace dictionary. */
 
 /** Dictionary namespace owned by this plugin. */
 export const NS = 'workflowRun'
 
-/** Simplified Chinese dictionary (the key-set source of truth). */
-export const zh = {
-  'run.title': '{name}',
-  'run.members.one': '{count} 个成员',
-  'run.members.other': '{count} 个成员',
-  'run.empty': '没有启动成员',
-  'phase.unassigned': '未分阶段',
-  'phase.empty': '空阶段名',
-  'statusCount.running': '运行中 {count}',
-  'statusCount.completed': '已完成 {count}',
-  'statusCount.failed': '失败 {count}',
-  'statusCount.cancelled': '已取消 {count}',
-  'statusCount.interrupted': '已中断 {count}',
-  'member.empty': '空成员名',
-  'member.open': '打开 {name}',
-  'status.running': '运行中',
-  'status.completed': '已完成',
-  'status.failed': '失败',
-  'status.cancelled': '已取消',
-  'status.interrupted': '已中断',
-}
-
-/** English dictionary (same key set). */
-export const en: Record<WorkflowRunKey, string> = {
+/**
+ * The namespace copy. Workflow surfaces ship English-only by product decision:
+ * the plugin registers this one dictionary for every built-in language, so each
+ * language resolves the same key set and no reader sees a bare key.
+ */
+export const dictionary = {
   'run.title': '{name}',
   'run.members.one': '{count} member',
   'run.members.other': '{count} members',
@@ -45,7 +27,24 @@ export const en: Record<WorkflowRunKey, string> = {
   'status.failed': 'Failed',
   'status.cancelled': 'Cancelled',
   'status.interrupted': 'Interrupted',
+  'sidebar.title': 'Workflows',
+  'sidebar.guide': 'Live workflow runs and their agents',
+  'sidebar.runs.active': '{count} running',
+  'sidebar.runs.settled': '{count} runs',
+  'sidebar.runs.empty': 'No runs',
+  'sidebar.empty.title': 'No workflows in this session',
+  'sidebar.empty.body': 'Ask the agent for a workflow on a large fan-out task — its runs and agents appear here live.',
+  'sidebar.agents.one': '{count} agent',
+  'sidebar.agents.other': '{count} agents',
+  'sidebar.elapsed': 'Elapsed {duration}',
+  'sidebar.duration.seconds': '{seconds}s',
+  'sidebar.duration.minutes': '{minutes}m {seconds}s',
+  'sidebar.duration.hours': '{hours}h {minutes}m',
+  'sidebar.selectRun': 'Inspect workflow run {name}',
+  'sidebar.phase.agents.one': '{count} agent',
+  'sidebar.phase.agents.other': '{count} agents',
+  'sidebar.phase.pending': 'Pending',
 }
 
 /** Union of this namespace's dictionary keys. */
-export type WorkflowRunKey = keyof typeof zh
+export type WorkflowRunKey = keyof typeof dictionary

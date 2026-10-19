@@ -9,6 +9,13 @@
 import { WorkflowError } from '@cortex/workflow'
 import type { WorkflowMeta, WorkflowPhase } from '@cortex/workflow'
 
+/**
+ * Ceiling on declared phases in one meta block. The declarations are durable
+ * progress vocabulary replayed by run monitors, not execution structure, so the
+ * bound keeps one run's plan a compact, reviewable list.
+ */
+const MAX_META_PHASES = 64
+
 /** Collect shape violations for a meta value (plain JSON data by the seam contract). */
 function validateMetaShape(meta: unknown): { meta?: WorkflowMeta; violations: string[] } {
   const violations: string[] = []
@@ -24,10 +31,15 @@ function validateMetaShape(meta: unknown): { meta?: WorkflowMeta; violations: st
   if (typeof record.description !== 'string' || record.description.length === 0) violations.push('meta.description must be a non-empty string')
   if (record.whenToUse !== undefined && typeof record.whenToUse !== 'string') violations.push('meta.whenToUse must be a string')
   const phases: WorkflowPhase[] = []
+  /** First declaration index of each accepted title; a repeat rejects by name. */
+  const declaredTitles = new Map<string, number>()
   if (record.phases !== undefined) {
     if (!Array.isArray(record.phases)) {
       violations.push('meta.phases must be an array')
     } else {
+      if (record.phases.length > MAX_META_PHASES) {
+        violations.push(`meta.phases has ${record.phases.length} entries — over the cap (${MAX_META_PHASES})`)
+      }
       record.phases.forEach((phase, index) => {
         if (typeof phase !== 'object' || phase === null || Array.isArray(phase)) {
           violations.push(`meta.phases[${index}] must be an object`)
@@ -37,7 +49,13 @@ function validateMetaShape(meta: unknown): { meta?: WorkflowMeta; violations: st
         for (const key of Object.keys(entry)) {
           if (!['title', 'detail', 'provider', 'model'].includes(key)) violations.push(`meta.phases[${index}].${key} is not a recognized field`)
         }
-        if (typeof entry.title !== 'string' || entry.title.length === 0) violations.push(`meta.phases[${index}].title must be a non-empty string`)
+        if (typeof entry.title !== 'string' || entry.title.length === 0) {
+          violations.push(`meta.phases[${index}].title must be a non-empty string`)
+        } else if (declaredTitles.has(entry.title)) {
+          violations.push(`meta.phases[${index}].title "${entry.title}" duplicates meta.phases[${declaredTitles.get(entry.title)}].title`)
+        } else {
+          declaredTitles.set(entry.title, index)
+        }
         if (entry.detail !== undefined && typeof entry.detail !== 'string') violations.push(`meta.phases[${index}].detail must be a string`)
         if (entry.provider !== undefined && typeof entry.provider !== 'string') violations.push(`meta.phases[${index}].provider must be a string`)
         if (entry.model !== undefined && typeof entry.model !== 'string') violations.push(`meta.phases[${index}].model must be a string`)
@@ -67,7 +85,8 @@ function validateMetaShape(meta: unknown): { meta?: WorkflowMeta; violations: st
 /**
  * Validate a caller-provided meta value against the {@link WorkflowMeta}
  * contract. Throws `META_INVALID` naming every violation (unknown fields,
- * missing/mistyped `name`/`description`, malformed `phases`); the returned
+ * missing/mistyped `name`/`description`, malformed or duplicate `phases`
+ * titles, and more declarations than the fixed phase cap allows); the returned
  * meta is a NORMALIZED copy built from the validated fields, so the engine
  * never aliases the caller's object.
  * @param value - the meta data from the start request (plain JSON by the seam contract).

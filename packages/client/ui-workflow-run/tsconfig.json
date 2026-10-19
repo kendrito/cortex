@@ -15,6 +15,9 @@
       "path": "../locale/tsconfig.client.json"
     },
     {
+      "path": "../../api/job-controller/tsconfig.client.json"
+    },
+    {
       "path": "../../api/session-controller/tsconfig.client.json"
     },
     {
@@ -31,6 +34,9 @@
     },
     {
       "path": "../ui-session"
+    },
+    {
+      "path": "../ui-sidebar-right"
     },
     {
       "path": "../ui-workspace"

@@ -77,6 +77,19 @@ describe('validateMeta', () => {
     expectInvalid({ name: 'x', description: 'd', phases: [{ title: 'Scan', model: 9 }] }, 'meta.phases[0].model must be a string')
   })
 
+  it('rejects a repeated phase title by naming the first declaration', () => {
+    expectInvalid(
+      { name: 'x', description: 'd', phases: [{ title: 'Scan' }, { title: 'Fix' }, { title: 'Scan' }] },
+      'meta.phases[2].title "Scan" duplicates meta.phases[0].title',
+    )
+  })
+
+  it('accepts exactly the phase cap and rejects one declaration beyond it', () => {
+    const phases = (count: number) => Array.from({ length: count }, (_, index) => ({ title: `Phase ${index}` }))
+    expect(validateMeta({ name: 'x', description: 'd', phases: phases(64) }).phases).toHaveLength(64)
+    expectInvalid({ name: 'x', description: 'd', phases: phases(65) }, 'meta.phases has 65 entries — over the cap (64)')
+  })
+
   it('names EVERY violation in one throw, not just the first', () => {
     expectInvalid(
       { description: 7, extra: true, phases: [{ title: 'Scan' }, 'bad'] },

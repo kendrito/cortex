@@ -1,0 +1,78 @@
+# Keyless replay composition for the workflows-effort guidance: the recorded
+# model script is served by replay, the synthetic `workflows` effort is
+# declared on both recorded routes, and a test-only driver selects it through
+# the request waterfall for the whole Session.
+#
+# The composition is deliberately platform-neutral so one fixture replays on
+# every host: both shell stacks and the skill registry are disabled (the
+# Windows ACL sandbox contributes a host-specific skill), and the persona is a
+# static prefix because this checkout composes no `cwd` prompt variable. The
+# committed default headless replay fails the same missing-variable way on its
+# own fixtures.
+- id: llm-deepseek
+  disabled: true
+
+- id: plugin-package-inventory-deepseek
+  disabled: true
+
+- id: session-title-llm
+  disabled: true
+
+- id: bash-sandbox
+  disabled: true
+
+- id: tool-bash
+  disabled: true
+
+- id: pwsh-sandbox
+  disabled: true
+
+- id: tool-pwsh
+  disabled: true
+
+- id: skill
+  disabled: true
+
+- id: skill-filesystem
+  disabled: true
+
+- id: tool-skill
+  disabled: true
+
+- id: permission
+  disabled: true
+
+- id: hooks-claude-code
+  disabled: true
+
+- id: hooks-codex
+  disabled: true
+
+- id: system-prompt
+  name: '@cortex/system-prompt'
+  config:
+    includeRuntimeContext: false
+    personaPrefix: |
+      You are a coding assistant powered by the {{model}} model. Verify your work by running the code or tests. Keep answers brief and factual.
+
+- id: session-persistence-jsonl
+  name: '@cortex/session-persistence-jsonl'
+  config:
+    root: !!js cortexHomePath('sessions')
+    compression: none
+
+- insert:
+    - id: llm-replay
+      name: '@cortex/llm-replay'
+      config:
+        providers:
+          - id: deepseek-official
+            name: DeepSeek
+            models:
+              - id: deepseek-v4-flash
+                reasoningEfforts: ['off', 'low', 'high', 'max', 'workflows']
+              - id: deepseek-v4-pro
+                reasoningEfforts: ['off', 'low', 'high', 'max', 'workflows']
+
+    - id: workflows-effort-driver
+      name: './workflows-effort-driver.mjs'

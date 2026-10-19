@@ -1438,7 +1438,7 @@ export interface Config {
 
 - `inject`: `llm`
 - `refs`: `Api` (`@earendil-works/pi-ai`) · `CacheRetention` (`@earendil-works/pi-ai`) · `Model` (`@earendil-works/pi-ai`) · `ModelThinkingLevel` (`@earendil-works/pi-ai`) · `OpenAICompletionsCompat` (`@earendil-works/pi-ai`) · [`RetryPolicyConfig`](../packages/llm/llm/src/index.ts) · `ThinkingBudgets` (`@earendil-works/pi-ai`) · `Transport` (`@earendil-works/pi-ai`) · `Volatile` (`@cortex/cordis`)
-- `source`: [`packages/llm/llm-pi-ai/src/config.ts:222`](../packages/llm/llm-pi-ai/src/config.ts)
+- `source`: [`packages/llm/llm-pi-ai/src/config.ts:230`](../packages/llm/llm-pi-ai/src/config.ts)
 
 ```ts config-catalog
 /** Plugin configuration: the provider routes this instance owns. */
@@ -1580,6 +1580,14 @@ export interface PiAiModelProfile {
    * declares the offered levels and their wire spellings.
    */
   reasoningEfforts?: false | PiAiReasoningEfforts
+  /**
+   * Display name for one extra selectable effort whose opaque id is
+   * `workflows`. Selecting it dispatches the model's highest offered thinking
+   * level, so the field is refused when empty and on a model that offers no
+   * level above `off`; the extra effort is advertised after the model's own
+   * levels. Omission advertises no extra effort.
+   */
+  workflowEffort?: string
   /** pi-ai wire-compatibility switches for this model, winning over the route's per field; one its protocol does not declare is refused. */
   compat?: PiAiCompatProfile
 }
@@ -3685,7 +3693,7 @@ export interface Config {
 ## `@cortex/tool-workflow`
 
 - `inject`: `tools` · `workflowEngine` · `systemPrompt`
-- `source`: [`packages/workflow/tool-workflow/src/index.ts:44`](../packages/workflow/tool-workflow/src/index.ts)
+- `source`: [`packages/workflow/tool-workflow/src/index.ts:47`](../packages/workflow/tool-workflow/src/index.ts)
 
 ```ts config-catalog
 /** Config: the model-facing tool name plus result rendering caps. */
@@ -3866,6 +3874,28 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@cortex/webhook-github -->
+
+<!-- BEGIN GENERATED config-catalog:@cortex/workflow-effort-guidance -->
+<a id="cortexworkflow-effort-guidance"></a>
+
+## `@cortex/workflow-effort-guidance`
+
+- `inject`: `systemPrompt` · `tools`
+- `source`: [`packages/workflow/workflow-effort-guidance/src/index.ts:45`](../packages/workflow/workflow-effort-guidance/src/index.ts)
+
+```ts config-catalog
+/** Plugin config: the model-facing workflow tool name the guidance refers to. */
+export interface Config {
+  /**
+   * Model-facing workflow tool name (default `workflow`, matching
+   * `@cortex/tool-workflow`'s default). Guidance is absent while this tool is
+   * not visible in the assembly's scope, so a deployment that renames the tool
+   * configures the new name here too.
+   */
+  toolName?: string
+}
+```
+<!-- END GENERATED config-catalog:@cortex/workflow-effort-guidance -->
 
 <!-- BEGIN GENERATED config-catalog:@cortex/workflow-ptc -->
 <a id="cortexworkflow-ptc"></a>

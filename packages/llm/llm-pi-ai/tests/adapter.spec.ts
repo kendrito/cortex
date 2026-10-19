@@ -603,6 +603,81 @@ describe('provider profile lifecycle', () => {
     })
   })
 
+  it('advertises the configured workflow effort last and dispatches the highest thinking level', async () => {
+    vi.stubEnv('PI_TEST_KEY', 'test-key')
+    const server = await mockServer([{ events: textEvents }])
+    const ctx = new Context()
+    await ctx.plugin(LlmRuntime)
+    await ctx.plugin(LlmPiAi, {
+      providers: {
+        'acme-gateway': {
+          apiKeyEnv: 'PI_TEST_KEY',
+          api: 'openai-completions',
+          baseURL: `${server.url}/v1`,
+          models: [{
+            id: 'acme-think',
+            contextWindow: 65_536,
+            maxTokens: 4096,
+            reasoningEfforts: { off: null, low: 'low', high: 'high', max: 'ultra' },
+            workflowEffort: 'Max + Workflows',
+          }],
+        },
+      },
+    })
+
+    // The extra tier follows the model's own escalation so a picker renders it
+    // as the top of the list, under the configured display name.
+    await expect(ctx.llm.resolveModelInfo('acme-gateway', 'acme-think')).resolves.toMatchObject({
+      reasoning: {
+        efforts: [
+          { id: ReasoningEffortId('off'), name: 'Off' },
+          { id: ReasoningEffortId('low'), name: 'Low' },
+          { id: ReasoningEffortId('high'), name: 'High' },
+          { id: ReasoningEffortId('max'), name: 'Max' },
+          { id: ReasoningEffortId('workflows'), name: 'Max + Workflows' },
+        ],
+      },
+    })
+
+    const prepared = await ctx.llm.prepareCall({
+      provider: 'acme-gateway',
+      model: 'acme-think',
+      reasoningEffort: ReasoningEffortId('workflows'),
+    })
+    expect(prepared.config.reasoningEffort).toBe(ReasoningEffortId('workflows'))
+    for await (const _chunk of prepared.stream({ ...prepared.config, messages: [] })) { /* drain */ }
+    // The extra tier sends the highest declared level's wire spelling.
+    expect(server.requests[0]).toMatchObject({ reasoning_effort: 'ultra' })
+  })
+
+  it('refuses the workflow effort on a model whose profile declares none', async () => {
+    const server = await mockServer([])
+    const ctx = new Context()
+    await ctx.plugin(LlmRuntime)
+    await ctx.plugin(LlmPiAi, {
+      providers: {
+        'acme-gateway': {
+          apiKeyEnv: 'PI_TEST_KEY',
+          api: 'openai-completions',
+          baseURL: `${server.url}/v1`,
+          models: [{
+            id: 'acme-think',
+            contextWindow: 65_536,
+            maxTokens: 4096,
+            reasoningEfforts: { off: null, high: 'high' },
+          }],
+        },
+      },
+    })
+
+    await expect(ctx.llm.prepareCall({
+      provider: 'acme-gateway',
+      model: 'acme-think',
+      reasoningEffort: ReasoningEffortId('workflows'),
+    })).rejects.toMatchObject({ code: 'UNSUPPORTED_REASONING_EFFORT' })
+    expect(server.requests).toHaveLength(0)
+  })
+
   it('sends the declared wire spelling and refuses undeclared levels before network I/O', async () => {
     vi.stubEnv('PI_TEST_KEY', 'test-key')
     const server = await mockServer([{ events: textEvents }])

@@ -28,7 +28,7 @@ The `workflow` tool runs a model-authored orchestration script that fans work ou
 
 ### Calling the tool
 
-The model submits three parameters plus one flag: `meta` (required identity data: `name`, `description`, and optional `whenToUse` and `phases`), `script` (required plain JavaScript body — no `export const meta` statement; its parameter description carries the body rules and the tool description carries the hook contract), `args` (optional JSON object exposed to the script as the `args` global; wrap a bare list in a field so the wire schema stays honest), and `run_in_background` (optional; present only while `enableRunInBackground` holds).
+The model submits three parameters plus one flag: `meta` (required identity data: `name`, `description`, optional `whenToUse`, and optional ordered `phases`), `script` (required plain JavaScript body — no `export const meta` statement; its parameter description carries the body rules and the tool description carries the hook contract), `args` (optional JSON object exposed to the script as the `args` global; wrap a bare list in a field so the wire schema stays honest), and `run_in_background` (optional; present only while `enableRunInBackground` holds). Each declared phase carries a `title` plus optional `detail`, `provider`, and `model`. The declared order is the run's progress plan: it is recorded before any agent starts, so client run monitors list every phase up front, and `phase()` calls match titles by exact string. Titles must be unique and a run may declare at most 64 phases; a violation fails the call before the script runs.
 
 A foreground success returns the envelope `{ kind: 'foreground', runId, agentsStarted, result }`, rendered to the model as `workflow "<name>" completed (<count> agent<optional-s>).` followed by `Return value:` and the pretty-printed JSON. A workflow that cannot start — a script parse or meta validation failure — returns an error the model can correct from. Cancellation and execution failures return `Error: workflow run was cancelled` or `Error: workflow run failed: <error>`; partial output is never reported as success.
 
@@ -74,9 +74,15 @@ A background call registers the run through `jobs.start` inside the job starter,
 
 ### Durable session records
 
-For a root transport execution (`exec.parent` absent), the tool projects the run into the calling Agent's Session with four log-only events: run-start after `start()` returns, member starts and endings filtered by `run.id`, then run-end only after the result is available and disposal reaches quiescence. Nested transport calls execute normally but write no record. The first failed Session append disables later recording for that run with one warning, leaving either no record or a legal continuous prefix without changing the tool result or cleanup. The package invariant rejects duplicate starts, unpaired members, terminal events with open members, and updates after run-end on both cold load and live append, while accepting missing terminal suffixes.
+For a root transport execution (`exec.parent` absent), the tool projects the run into the calling Agent's Session with five log-only events: run-start after `start()` returns, the declared phase plan (titles in `meta.phases` order) immediately after run-start when the meta declares any phase, member starts and endings filtered by `run.id`, then run-end only after the result is available and disposal reaches quiescence. Nested transport calls execute normally but write no record. The first failed Session append disables later recording for that run with one warning, leaving either no record or a legal continuous prefix without changing the tool result or cleanup. The package invariant rejects duplicate starts, a repeated or late phase plan, unpaired members, terminal events with open members, and updates after run-end on both cold load and live append, while accepting missing terminal suffixes. A call without `meta.phases` writes exactly the same records as before the plan existed.
 
-The engine's `workflow/phase` and `workflow/log` events have no per-line durable surface from this tool: the session log deliberately records run and member lifecycle only, and the Web transcript derives from those records. A background run's lines reach a human through the job observation record instead, which is transient by design.
+The engine's `workflow/phase` and `workflow/log` events have no per-line durable surface from this tool: the session log deliberately records the run, its declared phase plan, and member lifecycle only, and the Web transcript derives from those records. A background run's lines reach a human through the job observation record instead, which is transient by design.
+
+### The `workflowRuns` client read model
+
+When the composition includes `cortex-session-projection`, the plugin registers the `workflowRuns` projection: it folds the same five durable records into every top-level run of the Session, in start order, with each run's name, settlement status, start/end times, declared phase titles in plan order (`plannedPhases`, empty for a run without `meta.phases`), and its members' sequence, label, exact phase (`null` for an omitted field, preserving an empty title), child Session, status, and start/end times. Registration is optional (`ctx.inject(['sessionProjections'], …)`), so host-only profiles keep the tool without the registry.
+
+A member's `status` is `running` until its end record arrives; a run's is `running` until its end record arrives. The projection cannot distinguish a live open run from an interrupted one — a reader derives interruption from the owning Session's run state and its live background workflow jobs. `stateVersion` is 2: the declared plan fields were added to the run row. Any later change to the fold semantics or fields bumps it. The projection is a read model only and never changes execution or record ownership.
 
 ### Render intent
 
@@ -86,9 +92,10 @@ Decided up front per the [render-intent Agent Note](../../../.agents/notes/imple
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | Plugin entry: tool registration, run lifecycle, background job registration, recorder wiring |
+| [`src/index.ts`](src/index.ts) | Plugin entry: tool registration, run lifecycle, background job registration, recorder wiring, projection registration |
 | [`src/record.ts`](src/record.ts) | Background runs' live-progress mirror into the job's output ring |
-| [`src/types.ts`](src/types.ts) | The four log-only record event payloads and their `SessionEventMap` declaration |
+| [`src/types.ts`](src/types.ts) | The five log-only record event payloads, the `workflowRuns` wire vocabulary, and their Session merges |
+| [`src/projection.ts`](src/projection.ts) | The `workflowRuns` fold, schemas, and `stateVersion` |
 | [`src/invariant.ts`](src/invariant.ts) | Invariant companion: durable workflow-record protocol validation |
 
 </details>
@@ -168,6 +175,7 @@ Append-only; newly visible content follows the reusable request prefix and does 
 These limits define what the tool does not yet support. They are current constraints, not a task backlog.
 
 - **A background run reports no intermediate value to the model** — `job_output` before settlement returns status only; the return value arrives whole at completion, and cancellation still discards partial output.
+- **The declared plan is progress vocabulary, not execution structure** — `phase()` calls and per-call phases may differ from the declared titles, and a client run monitor appends undeclared phases after the declared ones; the plan never constrains which agents start.
 - **`args` must be an object and Native result text is bounded** — callers wrap top-level arrays and scalars in a field; the canonical workflow result stays complete, while JSON beyond `maxResultChars` is truncated in the model-facing projection rather than stored behind a retrieval handle.
 - **Workflow policy is fixed per tool registration** — provider selection, caps, and tool name are deployment config, not model-call arguments.
 - **Durable records are top-level and observational** — nested PTC mode dispatches are not recorded, and a recording failure intentionally degrades to an incomplete prefix rather than changing execution.

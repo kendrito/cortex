@@ -528,6 +528,7 @@
       "@cortex/win32-process": ["./packages/subprocess/win32-process/src"],
       "@cortex/workflow": ["./packages/workflow/workflow/src"],
       "@cortex/workflow/invariant": ["./packages/workflow/workflow/src/invariant.ts"],
+      "@cortex/workflow-effort-guidance": ["./packages/workflow/workflow-effort-guidance/src"],
       "@cortex/workflow-ptc": ["./packages/workflow/workflow-ptc/src"],
       "@cortex/working-directory": ["./packages/session/working-directory/src"],
       "@cortex/workspace": ["./packages/workspace/workspace/src"],

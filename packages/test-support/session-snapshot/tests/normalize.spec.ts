@@ -992,7 +992,7 @@ describe('tokenizeSessionFixtureCwd', () => {
         data: {
           content: [{
             type: 'text',
-            text: `wrote ${reportedCwd}/proof.txt. alias /different/root/acp-snap-cwd-abc123/alias.txt. cwd ${context.cwd}. Next; kept ${context.cwd}-backup, ${context.cwd}.backup, and /tmp/authored.txt`,
+            text: `wrote ${reportedCwd}/proof.txt. alias /different/root/acp-snap-cwd-abc123/alias.txt. cwd ${context.cwd}. at ${JSON.stringify(reportedCwd)}. Next; kept ${context.cwd}-backup, ${context.cwd}.backup, and /tmp/authored.txt`,
           }],
         },
       }),
@@ -1008,7 +1008,7 @@ describe('tokenizeSessionFixtureCwd', () => {
     expect(out).toContain('"cwd":"{{cwd}}"')
     expect(resultText).toContain('wrote {{cwd}}/proof.txt')
     expect(resultText).toContain('alias {{cwd}}/alias.txt')
-    expect(resultText).toContain('cwd {{cwd}}. Next')
+    expect(resultText).toContain('cwd {{cwd}}. at "{{cwd}}". Next')
     expect(resultText).toContain(`${context.cwd}-backup`)
     expect(resultText).toContain(`${context.cwd}.backup`)
     expect(resultText).toContain('/tmp/authored.txt')

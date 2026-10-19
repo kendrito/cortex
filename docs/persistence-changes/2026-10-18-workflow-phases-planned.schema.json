@@ -1,0 +1,85 @@
+{
+  "formatVersion": 2,
+  "roots": [
+    {
+      "key": "event:tool-workflow/phases-planned",
+      "kind": "event",
+      "event": "tool-workflow/phases-planned",
+      "surface": false,
+      "digest": "989804e1cce0b1a123b06a54d5e7168cf980ff829006327c6b33cba9aebd9e2e",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "data",
+                "type": 1,
+                "optional": false
+              },
+              {
+                "name": "ignorable",
+                "type": 4,
+                "optional": true
+              },
+              {
+                "name": "seq",
+                "type": 5,
+                "optional": false
+              },
+              {
+                "name": "time",
+                "type": 5,
+                "optional": false
+              },
+              {
+                "name": "type",
+                "type": 6,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "phases",
+                "type": 2,
+                "optional": false
+              },
+              {
+                "name": "runId",
+                "type": 3,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "array",
+            "element": 3
+          },
+          {
+            "kind": "primitive",
+            "type": "string"
+          },
+          {
+            "kind": "literal",
+            "value": true
+          },
+          {
+            "kind": "primitive",
+            "type": "number"
+          },
+          {
+            "kind": "literal",
+            "value": "tool-workflow/phases-planned"
+          }
+        ]
+      }
+    }
+  ],
+  "types": []
+}

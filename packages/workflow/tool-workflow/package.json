@@ -48,7 +48,10 @@
     "@cortex/workflow": "workspace:*"
   },
   "dependencies": {
-    "@cortex/schemastery": "workspace:~"
+    "@cortex/brand": "workspace:*",
+    "@cortex/util-values": "workspace:*",
+    "@cortex/schemastery": "workspace:~",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@cortex/cordis": "workspace:~",

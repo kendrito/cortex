@@ -102,6 +102,7 @@
     "@cortex/tool-jobs": "workspace:*",
     "@cortex/tool-todo": "workspace:*",
     "@cortex/tool-workflow": "workspace:*",
+    "@cortex/workflow-effort-guidance": "workspace:*",
     "@cortex/tools": "workspace:*",
     "@cortex/typert-loader": "workspace:*",
     "@cortex/typert-registry": "workspace:*",

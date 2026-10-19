@@ -50,6 +50,8 @@
  *               off:
  *               high: high
  *               max: ultra
+ *             # One extra picker tier after those levels, sending max.
+ *             workflowEffort: Max + Workflows
  * ```
  *
  * @module @cortex/llm-pi-ai
@@ -85,6 +87,7 @@ export type {
   PiAiProviderProfile,
   PiAiReasoningEfforts,
   PiAiThinkingFormat,
+  PiAiWorkflowEffort,
   ResolvedPiAiProviderProfile,
 } from './config.ts'
 export { recordKeyFor } from './auth.ts'
