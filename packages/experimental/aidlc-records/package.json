@@ -1,7 +1,7 @@
 {
   "name": "@cortex/experimental-aidlc",
   "description": "Declares the five ignorable AIDLC plugin records and provides ctx.aidlcRecords, the validated writer that appends them",
-  "version": "0.2.0-rc.2.cortex.3",
+  "version": "0.2.0-rc.2.cortex.4",
   "publishConfig": {
     "access": "public"
   },

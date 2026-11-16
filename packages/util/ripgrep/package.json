@@ -1,7 +1,7 @@
 {
   "name": "@cortex/util-ripgrep",
   "description": "Packaged ripgrep resolution and subprocess streaming helpers",
-  "version": "0.2.0-rc.2.cortex.3",
+  "version": "0.2.0-rc.2.cortex.4",
   "publishConfig": {
     "access": "public"
   },
