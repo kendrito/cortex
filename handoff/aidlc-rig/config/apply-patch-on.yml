@@ -1,0 +1,4 @@
+# L13 only: turns the apply_patch tool on for this lane's run (the shipped default is off until L13 passes, A25).
+- id: tool-fs
+  config:
+    applyPatch: true

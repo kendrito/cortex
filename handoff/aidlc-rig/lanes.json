@@ -1,0 +1,22 @@
+{
+  "comment": "The rig's four lanes (RIG.md 'Lanes'). One table read by start.ps1, stop.ps1, lock.ps1, drive.mjs and scenarios/run.mjs. Lanes 1 to 3 run the live scenarios (lane 1 has its folders at the rig root, lanes 2 and 3 under lanes/<n>). Lane 4 (lanes/4, role fix) is for one short targeted check at a time, never a full scenario. No lane may use port 3080: it is reserved for a Cortex a person runs on this machine beside the rig.",
+  "foldersComment": "\"cortex\" (the built Cortex checkout) and \"buildDir\" (where the lane lock files go) are taken against this rig folder when they are not absolute; the environment variables RIG_CORTEX and RIG_LOCK_DIR win. The parity library is read from <cortex>/../cortex-next/parity.",
+  "cortex": "../cortex",
+  "buildDir": "locks",
+  "workspacesComment": "Lane workspaces live OUTSIDE the rig and the Cortex checkout (<workspaces root>/lane<n>/workspaces), so the model of a live run cannot reach RIG.md, a scenario script or a fixture by walking up from its workspace (L4-av1). The root is the RIG_WORKSPACES environment variable, else <temp folder>/cortex-rig; a \"workspaces\" key here (an absolute folder outside both trees) is still read when the variable is not set.",
+  "modelComment": "The model route every lane uses (RIG.md Requirements, 'Another route to the same model'): read by start.ps1 (profile template), faultproxy.mjs (upstream), the replay-compat plugin (through RIG_MODEL_ID and RIG_MODEL_ENDPOINT) and L12 (secondId). The key is read from the environment variable named by apiKeyEnv, never from a file. Never a stronger model: the scenarios are judged on DeepSeek V4.1 Flash 1017.",
+  "model": {
+    "providerId": "openrouter",
+    "displayName": "OpenRouter",
+    "baseURL": "https://openrouter.ai/api/v1",
+    "apiKeyEnv": "OPENROUTER_API_KEY",
+    "id": "deepseek/deepseek-v4.1-flash-1017",
+    "secondId": "deepseek/deepseek-v4.1-flash"
+  },
+  "lanes": {
+    "1": { "port": 3090, "cdp": 9333, "proxy": 4091, "root": ".", "lock": "RIG.lock" },
+    "2": { "port": 3091, "cdp": 9334, "proxy": 4092, "root": "lanes/2", "lock": "RIG-2.lock" },
+    "3": { "port": 3092, "cdp": 9335, "proxy": 4093, "root": "lanes/3", "lock": "RIG-3.lock" },
+    "4": { "port": 3093, "cdp": 9336, "proxy": 4094, "root": "lanes/4", "lock": "RIG-4.lock", "role": "fix" }
+  }
+}

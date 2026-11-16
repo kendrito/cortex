@@ -1,0 +1,4 @@
+# L18 only: the AIDLC integration is not loaded (the records package row of the web bundle stays), the live half of
+# the rollback claim: a session holding plugin:aidlc/* records must still open with its transcript intact.
+- id: aidlc
+  disabled: true
