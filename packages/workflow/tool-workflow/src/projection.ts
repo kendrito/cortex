@@ -149,5 +149,5 @@ export const workflowRunsProjection = {
         return state
     }
   },
-  wire: { viewSchema, view: state => state },
+  wire: { viewSchema, view: state => state, summary: false },
 } satisfies ProjectionDefinition<'workflowRuns', WorkflowRunsProjection>

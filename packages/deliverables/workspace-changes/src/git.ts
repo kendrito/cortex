@@ -10,6 +10,48 @@ const TERMINATE_GRACE_MS = 2_000
 /** Retained stderr tail for diagnostics. */
 const STDERR_TAIL_BYTES = 16 * 1024
 
+/**
+ * A directory no hook can live in: a path below the running executable file never exists, so git finds no
+ * repository hook there whatever the repository configures.
+ */
+const NO_HOOKS_PATH = join(process.execPath, '.cortex-no-git-hooks')
+
+/**
+ * Settings placed in front of every command; the command line outranks the repository, user, and system
+ * files. They switch off the programs a repository can name for git to start on an index refresh: the
+ * file-system monitor hook, the virtual-filesystem hook of some git builds, and every hook directory.
+ */
+const HARDENING_ARGS: readonly string[] = [
+  '-c', 'core.fsmonitor=false',
+  '-c', 'core.untrackedCache=false',
+  '-c', `core.hooksPath=${NO_HOOKS_PATH}`,
+  '-c', 'core.virtualFilesystem=',
+]
+
+/**
+ * Environment every command runs under, applied after the per-command entries so none of them can be replaced.
+ * No transport is allowed and a partial clone never fetches a missing object, so a snapshot stays off the network.
+ */
+const HARDENING_ENV: Readonly<Record<string, string>> = {
+  // The subprocess credential scrub removes ambient GIT_CONFIG_KEY_n entries.
+  GIT_CONFIG_COUNT: '0',
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_OPTIONAL_LOCKS: '0',
+  GIT_NO_LAZY_FETCH: '1',
+  GIT_ALLOW_PROTOCOL: 'cortex-no-transport',
+  LC_ALL: 'C',
+  // Windows otherwise searches the working directory, which the agent writes, for a program git starts by name.
+  ...process.platform === 'win32' ? { NoDefaultCurrentDirectoryInExePath: '1' } : {},
+}
+
+/**
+ * The repository configures a program git would start on the Host during a snapshot, outside the sandbox
+ * the agent commands run in. No snapshot is taken while it does.
+ */
+export class UnsafeRepositoryError extends Error {
+  override readonly name = 'UnsafeRepositoryError'
+}
+
 /** Settled git command facts; a nonzero exit is a result, not an exception. */
 export interface GitRunResult {
   exitCode: number | null
@@ -56,7 +98,7 @@ export class GitRunner {
     const timeout = AbortSignal.timeout(this.limits.timeoutMs)
     const signal = AbortSignal.any([options.signal, timeout])
     const handle = this.subprocess.spawn({
-      argv: [this.executable, ...args],
+      argv: [this.executable, ...HARDENING_ARGS, ...args],
       cwd: options.cwd,
       stdio: {
         stdin: options.stdin === undefined ? 'ignore' : { data: options.stdin },
@@ -65,8 +107,7 @@ export class GitRunner {
       },
       graceMs: TERMINATE_GRACE_MS,
       signal,
-      // The subprocess credential scrub removes ambient GIT_CONFIG_KEY_n entries.
-      env: { GIT_CONFIG_COUNT: '0', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C', ...options.env },
+      env: { ...options.env, ...HARDENING_ENV },
     })
     const outcome = await handle.done
     if (signal.aborted) {
@@ -140,18 +181,91 @@ export async function locateGitWorkspace(
   return { root, gitDir, scratch: directory, env, excludes }
 }
 
+/** One configured content-filter program and the configuration scope that names it. */
+export interface FilterProgram {
+  /** The scope name git reports: `system`, `global`, `local`, `worktree`, or `command`. */
+  scope: string
+  /** Configuration key, `filter.<driver>.clean`, `.smudge`, or `.process`. */
+  key: string
+  /** The command line git would start. */
+  value: string
+}
+
+/** The command lines `git lfs install` writes, in their current and earlier spellings, by configuration key. */
+const STANDARD_LFS_FILTERS: Readonly<Record<string, readonly string[]>> = {
+  'filter.lfs.clean': ['git-lfs clean -- %f', 'git-lfs clean %f'],
+  'filter.lfs.smudge': ['git-lfs smudge -- %f', 'git-lfs smudge %f', 'git-lfs smudge --skip -- %f', 'git-lfs smudge --skip %f'],
+  'filter.lfs.process': ['git-lfs filter-process', 'git-lfs filter-process --skip'],
+}
+
+/** Scopes outside the repository: the Host and user files, and the command line of this runner. */
+const HOST_SCOPES: ReadonlySet<string> = new Set(['system', 'global', 'command'])
+
+/**
+ * Whether a filter program may run during a snapshot: one the Host or the user configured, or the standard
+ * git-lfs command line. Anything else a repository names is a program of the repository's choosing.
+ */
+function isTrustedFilter({ scope, key, value }: FilterProgram): boolean {
+  return HOST_SCOPES.has(scope) || (STANDARD_LFS_FILTERS[key]?.includes(value) ?? false)
+}
+
+/**
+ * The content-filter programs in effect for a repository, with the scope that configures each. `git add`
+ * starts a `clean` or `process` program for every file whose attributes select its driver.
+ * @param git - command runner.
+ * @param workspace - addressed repository.
+ * @param signal - cancellation.
+ * @returns every configured filter program; empty when none is configured.
+ * @throws {@link UnsafeRepositoryError} when this git cannot report scopes (before 2.26) or the listing is incomplete.
+ */
+export async function repositoryFilterPrograms(git: GitRunner, workspace: GitWorkspace, signal: AbortSignal): Promise<FilterProgram[]> {
+  const result = await git.run(
+    ['config', '--show-scope', '--null', '--get-regexp', '^filter[.].*[.](clean|smudge|process)$'],
+    { cwd: workspace.root, env: workspace.env, signal },
+  )
+  // Exit code 1 reports that no key matched.
+  if (result.exitCode === 1) return []
+  // Exit code 129 is the usage error: this git has no `--show-scope`, so a repository entry cannot be told apart.
+  if (result.exitCode === 129) {
+    throw new UnsafeRepositoryError(`git in ${workspace.root} cannot report configuration scopes (git 2.26 or later is required), so its filter programs cannot be checked`)
+  }
+  ok(result, 'git config')
+  if (result.truncated) throw new UnsafeRepositoryError(`the filter configuration of ${workspace.root} exceeded the output cap, so its filter programs cannot be checked`)
+  // Each entry is `<scope> NUL <key> LF <value> NUL`; a key without a value has no line feed.
+  const fields = result.stdout.split(String.fromCharCode(0))
+  const programs: FilterProgram[] = []
+  for (let at = 0; at + 1 < fields.length; at += 2) {
+    const entry = fields[at + 1] as string
+    const feed = entry.indexOf(String.fromCharCode(10))
+    programs.push({
+      scope: fields[at] as string,
+      key: feed < 0 ? entry : entry.slice(0, feed),
+      value: feed < 0 ? '' : entry.slice(feed + 1),
+    })
+  }
+  return programs
+}
+
 /**
  * Write the complete work tree, including untracked and modified files but
  * not ignored ones, as a tree object through a private index seeded from the
  * repository's index. New blobs and the tree land in the private object store;
  * the repository's index, object store, work tree, and refs stay unchanged,
- * and an in-progress merge keeps its unmerged entries.
+ * and an in-progress merge keeps its unmerged entries. A repository that
+ * configures its own content-filter program is refused before git reads a
+ * single file, because `git add` would start that program on the Host.
  * @param git - command runner.
  * @param workspace - addressed repository.
  * @param signal - cancellation.
  * @returns the tree object id.
+ * @throws {@link UnsafeRepositoryError} when the repository configures a filter program other than standard git-lfs.
  */
 export async function snapshotTree(git: GitRunner, workspace: GitWorkspace, signal: AbortSignal): Promise<string> {
+  const untrusted = (await repositoryFilterPrograms(git, workspace, signal)).filter(program => !isTrustedFilter(program))
+  if (untrusted.length > 0) {
+    const keys = [...new Set(untrusted.map(program => program.key))].join(', ')
+    throw new UnsafeRepositoryError(`the repository at ${workspace.root} configures its own filter program (${keys})`)
+  }
   const scratch = await mkdtemp(join(workspace.scratch, 'index-'))
   try {
     const index = join(scratch, 'index')

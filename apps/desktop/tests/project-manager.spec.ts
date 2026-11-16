@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DESKTOP_PACKAGES_DIR, DESKTOP_PACKAGE_SET_FILE } from '../src/core-package-set.ts'
 import { resolveDesktopPaths } from '../src/paths.ts'
-import { DesktopProjectManager } from '../src/project-manager.ts'
+import { createRuntimeProjectMetadata, DesktopProjectManager } from '../src/project-manager.ts'
+import type { DesktopRelease } from '../src/release.ts'
 import { readProfilePlugins } from '@cortex/app-boot'
 import { runtimeFixture } from './runtime-fixture.ts'
 
@@ -148,6 +151,25 @@ describe('desktop external plugin profile', () => {
     await manager.applyRelease()
     expect(readFileSync(join(manager.paths.profile, 'pnpm-workspace.yaml'), 'utf8'))
       .toBe('packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n')
+  })
+
+  it("lists the bundled integrations' install scripts as disabled in the sealed runtime project", () => {
+    const projectDir = temporaryRoot()
+    mkdirSync(join(projectDir, DESKTOP_PACKAGES_DIR))
+    const packages = ['@cortex/cortex', '@cortex/desktop-host'].map((name) => {
+      const file = `${name.slice('@cortex/'.length)}.tgz`
+      const body = Buffer.from(name)
+      writeFileSync(join(projectDir, DESKTOP_PACKAGES_DIR, file), body)
+      return { name, version: '1.2.3', file, bytes: body.byteLength, integrity: `sha512-${createHash('sha512').update(body).digest('base64')}` }
+    })
+    writeFileSync(join(projectDir, DESKTOP_PACKAGE_SET_FILE), JSON.stringify({ schemaVersion: 1, packages }))
+    createRuntimeProjectMetadata(projectDir, { version: '1.2.3' } as DesktopRelease)
+    expect(readFileSync(join(projectDir, 'pnpm-workspace.yaml'), 'utf8')).toBe('packages:\n  - .\n\n'
+      + 'overrides:\n  "@cortex/cortex": "file:./desktop-packages/cortex.tgz"\n  "@cortex/desktop-host": "file:./desktop-packages/desktop-host.tgz"\n'
+      + 'nodeLinker: hoisted\nautoInstallPeers: false\n'
+      + 'allowBuilds:\n  node-pty: true\n  koffi: true\n  fs-ext: true\n  "@cortex/subprocess-local": true\n'
+      + "  '@google/genai': false\n"
+      + '  protobufjs: false\n  node-addon-require-builtin: false\n  onnxruntime-node: false\n  sharp: false\n')
   })
 
   it('opens a linked profile and migrates only the generated pnpm defaults', async () => {

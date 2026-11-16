@@ -1,0 +1,11 @@
+# Test-only ordering gate, applied by driver.ts after cortex-sdk.patch.yml.
+#
+# The configured `main` Agent has no `sessionId`, so the agent-loop constructor
+# creates it at once and reads `ctx.sessionPersistence` a single time
+# (createStoredSession). agent-loop does not inject that service, and the Loader
+# starts every row concurrently, so without this gate the parent can be created
+# before session-persistence-jsonl is mounted: it then runs in memory, the smoke
+# exits 0 and nothing reaches ./.sessions. An entry-level `inject` only adds a
+# required service; the row keeps the config set by the earlier overlay.
+- id: agent-loop
+  inject: [sessionPersistence]

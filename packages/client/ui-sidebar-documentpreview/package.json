@@ -63,6 +63,7 @@
     "@cortex/client-ui-renderer": "workspace:*",
     "@cortex/client-ui-session": "workspace:*",
     "@cortex/client-ui-settings": "workspace:*",
+    "@cortex/client-ui-sidebar-files": "workspace:*",
     "@cortex/client-ui-sidebar-right": "workspace:*",
     "@cortex/client-ui-slots": "workspace:*",
     "@cortex/office-to-pdf": "workspace:*",

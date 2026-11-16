@@ -38,7 +38,7 @@ Start with the subsystem reference for the shared vocabulary, then the capabilit
 
 - [Credentials subsystem reference](../../docs/subsystems/credentials.md) — `CredentialRef` and `CredentialKey`, per-operation resolution, UI-safe `CredentialInfo`, authorization flows, and the generated Cordis surface.
 - [Capability seams](../../docs/capability-seams.md) — the Service Definition / Service Provider / Consumer split this family follows.
-- [Generated configuration catalog](../../docs/config-catalog.md#deepseek-aicortex-credentials-local) — every accepted field of the local store.
+- [Generated configuration catalog](../../docs/config-catalog.md#cortexcredentials-local) — every accepted field of the local store.
 
 <a id="dev-note"></a>
 ## Dev Note

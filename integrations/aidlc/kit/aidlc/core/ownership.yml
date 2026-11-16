@@ -1,0 +1,42 @@
+# File ownership manifest — drives `aidlc upgrade`.
+#
+# Paths are relative to the aidlc/ directory. `aidlc upgrade` replaces
+# KIT-OWNED files with the installed kit's versions and NEVER touches
+# PROJECT-OWNED files, so a consumer can pull kit improvements without
+# losing their tasks, plans, tracker, config, or prompt history.
+#
+# A prefix ending in `/` matches everything beneath it. project_owned
+# wins over kit_owned when both would match.
+
+kit_owned:
+  - agents/defaults/
+  - workflows/defaults/
+  - README.md
+  - process-flow.md
+  - standards.md
+  - profiles.md
+  - templates/
+  - core/
+  - cli/
+  - adapters/
+  # The reference stack `aidlc init` installs (Task 95): the kit's code and
+  # tests, refreshed on upgrade, and never judged as the adopter's tests.
+  - examples/
+
+project_owned:
+  # The agent registry, capability packs, and evaluation corpus are the
+  # project's own configuration. `agents/defaults/` above is the one
+  # exception: it ships with the kit and is refreshed on upgrade.
+  - agents/
+  - workflows/
+  - packs/
+  - evals/
+  - schemas/
+  - aidlc.config.toml
+  - task-tracker.md
+  - team.json
+  - tasks/
+  - plans/
+  - prompt/
+  - agent-handoffs/
+  - reviews/

@@ -1,0 +1,16 @@
+#!/bin/sh
+# AIDLC-managed hook — installed by `aidlc hooks install`.
+# Runs the full gate check before pushing. Remove with
+# `aidlc hooks uninstall`. Set hooks.pre_commit_validation to "off" in
+# aidlc/aidlc.config.toml to make this a no-op without uninstalling.
+if command -v python >/dev/null 2>&1; then
+  PY=python
+elif command -v python3 >/dev/null 2>&1; then
+  PY=python3
+else
+  echo "aidlc pre-push: no python interpreter found; refusing the push "\
+       "without the gate check (install Python 3.11+, or run "\
+       "'aidlc hooks uninstall' to remove the hook)" >&2
+  exit 1
+fi
+exec "$PY" aidlc/cli hooks run --stage pre-push

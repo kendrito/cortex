@@ -1,4 +1,5 @@
 /** Node child execution over an inherited control channel; no Harness services run here. */
+import { syncBuiltinESMExports } from 'node:module'
 import type { Duplex } from 'node:stream'
 import { JsonChannel } from './channel.ts'
 import { runProgram } from './bootstrap.ts'
@@ -28,6 +29,8 @@ export async function runNodeMain(stream: Duplex, maxMessageBytes: number, proce
   }
   // Windows native process creation still needs SystemRoot in the OS environment.
   processState.env = Object.create(null) as NodeJS.ProcessEnv
+  // Preloaded `import { env } from 'node:process'` bindings would otherwise keep the old object.
+  syncBuiltinESMExports()
   const boot = Promise.withResolvers<ProgramBootData>()
   const listeners: Array<(message: ReplyMessage) => void> = []
   let started = false

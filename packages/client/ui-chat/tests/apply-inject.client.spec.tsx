@@ -228,6 +228,25 @@ describe('Chat inject API', () => {
     await b.runtime.dispose()
   })
 
+  it('resolves relative file paths against the Session\'s current working directory', async () => {
+    const b = await bench()
+    const { injected } = b.chatViewApi(b.rootReference)
+    await b.runtime.sessions.setProjection(ROOT, 'workingDirectory', '/proj/.agents/worktrees/w')
+    await injected.openFile('src/a.ts')
+    expect(b.sidebarRight.openResource).toHaveBeenLastCalledWith('cortex-resource://file/session/root-1/.agents/worktrees/w/src/a.ts')
+    // A leading `./` names the same file, so the Sidebar reuses its tab.
+    await injected.openFile('./src/a.ts')
+    expect(b.sidebarRight.openResource).toHaveBeenLastCalledWith('cortex-resource://file/session/root-1/.agents/worktrees/w/src/a.ts')
+    await injected.openFile('/proj/src/a.ts')
+    expect(b.sidebarRight.openResource).toHaveBeenLastCalledWith('cortex-resource://file/session/root-1/src/a.ts')
+
+    // Outside the workspace, the address carries the absolute path after the Session id.
+    await b.runtime.sessions.setProjection(ROOT, 'workingDirectory', '/elsewhere')
+    await injected.openFile('src/a.ts')
+    expect(b.sidebarRight.openResource).toHaveBeenLastCalledWith('cortex-resource://file/session/root-1//elsewhere/src/a.ts')
+    await b.runtime.dispose()
+  })
+
   it('opens message HTTP(S) links in Sidebar Browser tabs', async () => {
     const b = await bench()
     const { injected } = b.chatViewApi(b.rootReference)
@@ -391,6 +410,38 @@ describe('Chat inject API', () => {
     await b.runtime.dispose()
   })
 
+  it('reads the running-clock connection state lazily from the optional Connection service', async () => {
+    const b = await bench()
+    try {
+      const { injected } = b.chatViewApi(b.rootReference)
+      const connectionState = injected.hooks.connectionState
+      // No Connection service: reads as unknown (the clock keeps running) and
+      // a subscription is a callable no-op.
+      expect(connectionState.getSnapshot()).toBeUndefined()
+      const early = vi.fn()
+      const unsubscribeEarly = connectionState.subscribe(early)
+      expect(typeof unsubscribeEarly).toBe('function')
+      expect(() => { unsubscribeEarly() }).not.toThrow()
+
+      const state = createSnapshotStore<string | undefined>('connected')
+      b.runtime.ctx.provide('connection', { state } as never)
+      expect(connectionState.getSnapshot()).toBe('connected')
+      const listener = vi.fn()
+      const unsubscribe = connectionState.subscribe(listener)
+      state.set('disconnected')
+      expect(listener).toHaveBeenCalledOnce()
+      expect(connectionState.getSnapshot()).toBe('disconnected')
+      unsubscribe()
+      state.set('connected')
+      expect(listener).toHaveBeenCalledOnce()
+      expect(connectionState.getSnapshot()).toBe('connected')
+      // The early no-op subscription never attached to the later service.
+      expect(early).not.toHaveBeenCalled()
+    } finally {
+      await b.runtime.dispose()
+    }
+  })
+
   it('fails loud when a Chat View inject resolves no Session', async () => {
     const b = await bench()
     const entry = b.runtime.slots.entries('conversation.view')[0]!
@@ -427,7 +478,7 @@ describe('Chat inject API', () => {
 
     const loaded = await injected.loadImage(ATTACHMENT)
     expect(loaded).toEqual(expect.any(String))
-    expect(b.session.readAttachment).toHaveBeenCalledWith(ATTACHMENT.attachmentId)
+    expect(b.session.readAttachment).toHaveBeenCalledWith(ATTACHMENT)
     expect(injected.loadImage.peek?.(ATTACHMENT)).toBe(loaded)
     await b.runtime.dispose()
   })

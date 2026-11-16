@@ -1,0 +1,16 @@
+# Task 73: a capability tier and a reasoning effort. Both are optional, both
+# are portable, and neither is a model name — config maps the tier to a model
+# per harness. A declared tier also sets the default context budget.
+schema_version: 1
+id: "fast-analyst"
+name: "Fast analyst"
+version: "1.0.0"
+role: "analyst"
+model_tier: "fast"
+effort: "low"
+summary: "Classifies a failure cheaply."
+capabilities:
+  - "analysis"
+permissions:
+  tools:
+    - "read"

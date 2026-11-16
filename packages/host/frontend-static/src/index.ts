@@ -6,12 +6,16 @@
  * unknown extensions ship as octet-stream, and non-GET/HEAD is 405. Every
  * index response first passes Connection's browser authentication, then the
  * webserver's index render (structured injection rows, then raw taps).
- * Non-index assets stay public. The dist location is workspace knowledge of
+ * Non-index assets stay public; every file other than the index carries a
+ * weak ETag with `cache-control: no-cache` and answers a matching
+ * `If-None-Match` with 304, while the index carries no cache headers.
+ * The dist location is workspace knowledge of
  * the composing application, so `distIndex` is typically supplied through a
  * `!!js` expression, never hardcoded by a deployment.
  * @module @cortex/host-frontend-static
  */
 
+import { createHash } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
@@ -42,6 +46,8 @@ const MIME: Record<string, string> = {
   '.html': HTML_MIME,
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  // Launchers and image surfaces need an image Content-Type, not octet-stream.
+  '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.json': 'application/json',
   '.map': 'application/json',
@@ -67,11 +73,16 @@ const STATIC_MISS_CODES: ReadonlySet<string | undefined> = new Set([
  * @param authorizeIndex - authenticates an index response before its bytes are read.
  * @param renderIndex - produces the index.html body (structured injection
  * rendering) for the dist root and configured index path.
+ * @param ifNoneMatch - the request's `If-None-Match` header, if any. A file
+ * other than the index carries `cache-control: no-cache` and a weak ETag from a
+ * SHA-1 of its bytes; a request whose `If-None-Match` equals that ETag receives
+ * an empty 304. The rendered index carries no cache headers.
  */
 export async function serveStatic(
   pathname: string, res: ServerResponse, distRoot: string, distIndex: string,
   authorizeIndex: () => boolean,
   renderIndex: () => Promise<string>,
+  ifNoneMatch?: string,
 ): Promise<void> {
   const target = resolve(normalize(join(distRoot, pathname)))
   // Traversal rejection: the target must be distRoot itself (`/`) or stay under
@@ -83,15 +94,22 @@ export async function serveStatic(
     return
   }
   let body: string | Buffer
-  let type: string
+  let headers: Record<string, string>
   try {
     if (target === distRoot || target === distIndex) {
       if (!authorizeIndex()) return
       body = await renderIndex()
-      type = HTML_MIME
+      headers = { 'content-type': HTML_MIME }
     } else {
       body = await readFile(target)
-      type = MIME[extname(target)] ?? 'application/octet-stream'
+      // Weak: gzip changes the transferred bytes.
+      const cache = { 'cache-control': 'no-cache', etag: `W/"${createHash('sha1').update(body).digest('base64url')}"` }
+      if (ifNoneMatch === cache.etag) {
+        res.writeHead(304, cache)
+        res.end()
+        return
+      }
+      headers = { 'content-type': MIME[extname(target)] ?? 'application/octet-stream', ...cache }
     }
   } catch (error) {
     // Only absent or non-file targets are 404; other filesystem failures reach
@@ -101,7 +119,7 @@ export async function serveStatic(
     res.end()
     return
   }
-  res.writeHead(200, { 'content-type': type })
+  res.writeHead(200, headers)
   res.end(body)
 }
 
@@ -135,6 +153,7 @@ export function apply(ctx: Context, config: Config): void {
       distIndex,
       () => ctx.connection.authorizeIndex(req, res),
       renderIndex,
+      req.headers['if-none-match'],
     )
   }), 'frontend-static: fallback seat')
 }

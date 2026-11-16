@@ -48,7 +48,7 @@ While the script runs, the parent turn waits: the tool starts the run, awaits it
 | `maxResultChars` | `50000` | Rendered-result ceiling; longer JSON is truncated with a notice. |
 | `enableRunInBackground` | `true` | Expose `run_in_background`; disabled calls are also rejected. |
 
-The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aicortex-tool-workflow) is the exhaustive source for every accepted field.
+The generated [configuration catalog](../../../docs/config-catalog.md#cortextool-workflow) is the exhaustive source for every accepted field.
 
 -----
 
@@ -80,7 +80,7 @@ The engine's `workflow/phase` and `workflow/log` events have no per-line durable
 
 ### The `workflowRuns` client read model
 
-When the composition includes `cortex-session-projection`, the plugin registers the `workflowRuns` projection: it folds the same five durable records into every top-level run of the Session, in start order, with each run's name, settlement status, start/end times, declared phase titles in plan order (`plannedPhases`, empty for a run without `meta.phases`), and its members' sequence, label, exact phase (`null` for an omitted field, preserving an empty title), child Session, status, and start/end times. Registration is optional (`ctx.inject(['sessionProjections'], …)`), so host-only profiles keep the tool without the registry.
+When the composition includes `cortex-session-projection`, the plugin registers the `workflowRuns` projection: it folds the same five durable records into every top-level run of the Session, in start order, with each run's name, settlement status, start/end times, declared phase titles in plan order (`plannedPhases`, empty for a run without `meta.phases`), and its members' sequence, label, exact phase (`null` for an omitted field, preserving an empty title), child Session, status, and start/end times. Registration is optional (`ctx.inject(['sessionProjections'], …)`), so host-only profiles keep the tool without the registry; when the registry is present, plugin activation awaits the registration. The unit declares `summary: false`: Session list rows never carry the run tree, which grows with every member, while an opened Session receives it in full.
 
 A member's `status` is `running` until its end record arrives; a run's is `running` until its end record arrives. The projection cannot distinguish a live open run from an interrupted one — a reader derives interruption from the owning Session's run state and its live background workflow jobs. `stateVersion` is 2: the declared plan fields were added to the run row. Any later change to the fold semantics or fields bumps it. The projection is a read model only and never changes execution or record ownership.
 

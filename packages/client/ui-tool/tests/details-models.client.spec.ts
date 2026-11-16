@@ -66,6 +66,17 @@ describe('control detail adapters', () => {
     const agents = details('list_agents', 'a1 [running] — Build\na2 [ready] parent=a1 depth=1 — Review', { scope: 'descendants' })
     expect(agents?.summary).toBe('2 agents')
     expect(details('list_agents', '(no subagents)')?.empty).toBe('No results')
+    expect(agents?.compact).toBe(true)
+    expect(agents?.items[0]).toEqual({ title: 'Build', subtitle: 'a1', badge: { label: 'Running', tone: 'info' }, fields: [] })
+    expect(details('list_agents', 'old-id [idle]')?.items).toEqual([
+      { title: 'old-id', badge: { label: 'Idle', tone: 'neutral' }, fields: [] },
+    ])
+    const structured = details('list_agents', JSON.stringify([{ name: 'lead', status: 'running', description: 'root agent' }, { name: 'reviewer', status: 'inactive' }]))
+    expect(structured?.compact).toBe(true)
+    expect(structured?.items).toEqual([
+      { title: 'root agent', subtitle: 'lead', badge: { label: 'Running', tone: 'info' }, fields: [] },
+      { title: 'reviewer', badge: { label: 'Inactive', tone: 'warning' }, fields: [] },
+    ])
     expect(details('job_list', 'j1 [bash] running — Build')?.items[0]?.fields).toContainEqual({ label: 'Type', value: 'bash' })
     expect(details('job_list', '(no background jobs)')?.empty).toBe('No results')
     expect(details('terminal_list', renderList([], 1000))?.empty).toBe('No results')

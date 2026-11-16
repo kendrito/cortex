@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "_comment": "Rename this file to settings.json (drop the .example) when installing into a project. The UserPromptSubmit/Stop log hooks wire prompt logging. The Stop review-guard blocks ending a session while a hard reviewable gate lacks a passing review; the PreToolUse guard denies git push / gh pr merge until the integration review passes. Both guards are no-ops on minimal/standard (review not hard) and honor ## Review Waiver:. The second PreToolUse group (`review guard`, light, no run state) is the always-on human-approval guard (Task 112, ADR-008 decision 4); the rendered policy hook applies the same rule: in every session it denies the agent the commands that create or seal a human approval (review approve / attest / init --human / finalize of a human record, run approve, run answer) and any write under aidlc/reviews/ \u2014 the human runs those with ! or in their own terminal. The SessionStart and PreCompact hooks print `aidlc resume --brief` (Task 114): where the work is and the next commands, put in the agent's context at session start, after /clear, and around a compaction; the rendered policy hooks (below) add their own SessionStart and PreCompact groups that print the same view, so drop these two groups once those are rendered, or the view appears twice. The orchestration policy/ledger hooks are deliberately not wired here: they are added only when the claude-code engine is set up, by `python aidlc/cli hooks render --harness claude-code --apply` (Harness LLD \u00a72.8.5). Adjust the python path if your layout differs.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python aidlc/cli log prompt"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python aidlc/cli log response"
+          },
+          {
+            "type": "command",
+            "command": "python aidlc/cli review stop-guard"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python aidlc/cli review push-guard || exit 2"
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python aidlc/cli review guard || exit 2"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python aidlc/cli resume --brief"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python aidlc/cli resume --brief"
+          }
+        ]
+      }
+    ]
+  }
+}

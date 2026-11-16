@@ -47,16 +47,18 @@ import { existsSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Win32Error } from '@cortex/win32-process'
 
-import { grantWrite, revokeWrite } from './acl.ts'
+import { grantWrite, guardPath, revokeWrite } from './acl.ts'
+import type { GuardKind } from './acl.ts'
 import { allocPtrSlot, decodePtr, isNullPtr, throwLastError, win32 } from './ffi.ts'
 import type { NativePtr, Win32Bindings } from './ffi.ts'
-import { assertPrivateTempDisjoint } from './path-boundary.ts'
+import { assertPrivateTempDisjoint, isInsideWritableDirs } from './path-boundary.ts'
 import { drainPipe, spawnSandboxed, spawnSandboxedInherited, waitForExit } from './spawn.ts'
-import { createRestrictedToken, findLogonSid, makeWellKnownSid, openCurrentProcessToken, restrictTokenIntegrity, setTokenDefaultDaclGrant } from './token.ts'
+import { createRestrictedToken, findLogonSid, isUnfilteredAdministratorToken, makeWellKnownSid, openCurrentProcessToken, restrictTokenIntegrity, setTokenDefaultDaclGrant } from './token.ts'
 import * as abi from './win32-abi.ts'
 
 export { AclWriteGrant } from './grant.ts'
-export { assertTempRootOutsideWorkspace } from './path-boundary.ts'
+export type { GuardKind } from './acl.ts'
+export { assertTempRootOutsideWorkspace, isTempRootInsideWorkspace } from './path-boundary.ts'
 export { tempWriteSid, workspaceWriteSid } from './workspace-sid.ts'
 export { ACL_DIAGNOSIS_SKILL, registerAclDiagnosisSkill } from './acl-skill.ts'
 /** Construction options: the workspace/temp allowlists and their distinct SID identities. */
@@ -99,6 +101,14 @@ export interface AclSandboxOptions {
    * the caller holds the grants for its own lifetime and revokes them.
    */
   manageDacls?: boolean
+  /**
+   * Repository-metadata guard paths (existing, non-link paths inside a
+   * writable directory, parents first) to protect from the workspace write
+   * SID during init(): standing deny ACEs plus Medium labels (an anchor:
+   * a rename and delete deny only), see the `acl` module's `guardPath`. Only with workspace-write and managed DACLs; the
+   * seam applies its own guards when it owns the DACLs.
+   */
+  guards?: ReadonlyArray<{ path: string; kind: GuardKind }>
 }
 
 /** Per-spawn options: the program, its argv/cwd, and the stdio shape. */
@@ -171,6 +181,7 @@ export class AclSandbox {
   readonly mode: 'read-only' | 'workspace-write'
   private readonly tempDirOption: string | null | undefined
   private readonly manageDacls: boolean
+  private readonly guards: ReadonlyArray<{ path: string; kind: GuardKind }>
   private tempDirResolved: string | null | undefined
   private api: Win32Bindings | undefined
   private token: NativePtr | undefined
@@ -213,6 +224,16 @@ export class AclSandbox {
     }
     if (this.writeSid !== undefined && this.tempWriteSid === this.writeSid) {
       throw new Error('AclSandbox workspace and temp write SIDs must be distinct')
+    }
+    this.guards = (options.guards ?? []).map(guard => ({ path: resolve(guard.path), kind: guard.kind }))
+    if (this.guards.length > 0 && (this.mode !== 'workspace-write' || !this.manageDacls)) {
+      throw new Error('AclSandbox guards require workspace-write with managed DACLs')
+    }
+    for (const guard of this.guards) {
+      if (!existsSync(guard.path)) throw new Error(`AclSandbox guard path does not exist: ${guard.path}`)
+      if (!isInsideWritableDirs(this.writableDirs, guard.path)) {
+        throw new Error(`AclSandbox guard path is outside the writable directories: ${guard.path}`)
+      }
     }
   }
 
@@ -270,6 +291,13 @@ export class AclSandbox {
           for (const path of this.writableDirs) {
             grantWrite(api, path, this.writeSidPtr, lowLabelSid, worldSid)
           }
+          // The repository-metadata guard: standing, like the workspace ACE,
+          // and applied after it so the root's inheritance never hides it.
+          if (this.guards.length > 0) {
+            const mediumLabelSid = makeWellKnownSid(api, abi.WinMediumLabelSid)
+            this.sidAllocations.push(mediumLabelSid)
+            for (const guard of this.guards) guardPath(api, guard.path, guard.kind, this.writeSidPtr, mediumLabelSid)
+          }
           if (tempDir !== null && this.tempWriteSidPtr !== undefined) {
             // Record BEFORE granting: grantWrite can throw after a successful
             // apply (a LocalFree failure), and the fail-closed catch must still
@@ -282,10 +310,15 @@ export class AclSandbox {
       const logonSid = findLogonSid(api, currentToken)
       this.sidAllocations.push(logonSid)
       const writeSids = [this.writeSidPtr, this.tempWriteSidPtr].filter((sid): sid is NativePtr => sid !== undefined)
+      // LUA filtering stays on unless the caller is an unfiltered administrator
+      // (built-in Administrator, Windows Sandbox), whose LUA-filtered token
+      // cannot start any process; write confinement is unchanged either way.
+      const luaFilter = !isUnfilteredAdministratorToken(api, currentToken)
       restrictedToken = createRestrictedToken(
         api, currentToken, logonSid, writeSids,
         { world: worldSid },
         this.mode,
+        { luaFilter },
       )
       restrictTokenIntegrity(api, restrictedToken, lowLabelSid)
       this.token = restrictedToken

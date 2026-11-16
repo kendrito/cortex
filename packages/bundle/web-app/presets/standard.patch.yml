@@ -24,6 +24,9 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@cortex/tool-fs'
+            config:
+              # Set true to add the apply_patch tool beside edit.
+              applyPatch: false
           - id: tool-fs-search
             name: '@cortex/tool-fs-search'
             config:
@@ -91,7 +94,8 @@
                 config:
                   provider: spawn
                   toolName: subagent
-                  modelSelectionSettings: true
+                  modelSelection: true
+                  modelDiscovery: true
               - id: tool-subagent-fork
                 name: '@cortex/tool-subagent'
                 config:

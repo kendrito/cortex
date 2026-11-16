@@ -51,6 +51,42 @@ export const IconSearchOutlineMedium = (props: IconProps) => (
   <IconSearchOutlineArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
 )
 
+const IconEyeOutlineArtwork = ({ size = 16, className, strokeWidth }: WeightedIconProps) => (
+  <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" strokeWidth={strokeWidth}>
+    <path d="M1.5 8C3.36 4.41 5.52 2.63 8 2.63C10.48 2.63 12.64 4.41 14.5 8C12.64 11.59 10.48 13.37 8 13.37C5.52 13.37 3.36 11.59 1.5 8Z" stroke="currentColor" />
+    <circle cx="8" cy="8" r="2.25" stroke="currentColor" />
+  </svg>
+)
+
+/** Regular one-pixel IconEyeOutline artwork. */
+export const IconEyeOutlineRegular = (props: IconProps) => (
+  <IconEyeOutlineArtwork {...props} strokeWidth={ICON_REGULAR_STROKE} />
+)
+
+/** Medium IconEyeOutline artwork with a 1.3px stroke. */
+export const IconEyeOutlineMedium = (props: IconProps) => (
+  <IconEyeOutlineArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
+)
+
+const IconEyeOffOutlineArtwork = ({ size = 16, className, strokeWidth }: WeightedIconProps) => (
+  <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" strokeWidth={strokeWidth}>
+    <path d="M2.25 2.25L13.75 13.75" stroke="currentColor" />
+    <path d="M6.35 3.03C6.88 2.76 7.42 2.63 8 2.63C10.48 2.63 12.64 4.41 14.5 8C13.75 9.48 12.95 10.6 12.08 11.36" stroke="currentColor" />
+    <path d="M10.28 12.81C9.54 13.19 8.78 13.37 8 13.37C5.52 13.37 3.36 11.59 1.5 8C2.26 6.49 3.08 5.36 3.97 4.6" stroke="currentColor" />
+    <path d="M6.55 6.55A2.05 2.05 0 0 0 9.45 9.45" stroke="currentColor" />
+  </svg>
+)
+
+/** Regular one-pixel IconEyeOffOutline artwork. */
+export const IconEyeOffOutlineRegular = (props: IconProps) => (
+  <IconEyeOffOutlineArtwork {...props} strokeWidth={ICON_REGULAR_STROKE} />
+)
+
+/** Medium IconEyeOffOutline artwork with a 1.3px stroke. */
+export const IconEyeOffOutlineMedium = (props: IconProps) => (
+  <IconEyeOffOutlineArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
+)
+
 /** Regular one-pixel IconGlobeOutline artwork. */
 export const IconGlobeOutlineRegular = (props: IconProps) => (
   <GlobeOutlineArtwork {...props} strokeWidth={ICON_REGULAR_STROKE} />
@@ -1569,6 +1605,23 @@ export const IconChevronsUpDownOutlineRegular = (props: IconProps) => (
 /** Medium IconChevronsUpDownOutline artwork with a 1.3px stroke. */
 export const IconChevronsUpDownOutlineMedium = (props: IconProps) => (
   <IconChevronsUpDownOutlineArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
+)
+
+const IconDragHandleOutlineArtwork = ({ size = 16, className, strokeWidth }: WeightedIconProps) => (
+  <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none"
+    stroke="currentColor" strokeLinecap="round" aria-hidden="true" strokeWidth={strokeWidth}>
+    <path d="M4 5h8M4 8h8M4 11h8" />
+  </svg>
+)
+
+/** Regular one-pixel IconDragHandleOutline artwork. */
+export const IconDragHandleOutlineRegular = (props: IconProps) => (
+  <IconDragHandleOutlineArtwork {...props} strokeWidth={ICON_REGULAR_STROKE} />
+)
+
+/** Medium IconDragHandleOutline artwork with a 1.3px stroke. */
+export const IconDragHandleOutlineMedium = (props: IconProps) => (
+  <IconDragHandleOutlineArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
 )
 
 const IconArchiveOffOutlineArtwork = ({ size = 16, className, strokeWidth }: WeightedIconProps) => {

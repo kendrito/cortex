@@ -1,3 +1,4 @@
+import AgentRegistry from '@cortex/agent'
 import { createUserMessage } from '@cortex/llm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@cortex/cordis'
@@ -34,6 +35,7 @@ describe.skipIf(!baseURL || !model)('first-prompt title provider with an explici
     } } })
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(AgentRegistry)
     await ctx.plugin(SessionTitleService, {
       fallbackMaxWords: 5,
       fallbackMaxBytes: 40,

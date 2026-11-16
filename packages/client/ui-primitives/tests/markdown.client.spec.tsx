@@ -61,6 +61,16 @@ describe('MarkdownText', () => {
     expect(screen.getByRole('link', { name: 'https://deepseek.com' })).toBeTruthy()
   })
 
+  it('keeps single tildes literal and strikes only double-tilde runs', () => {
+    const source = 'About 10~20 minutes, or 30~40 minutes, ~~removed~~'
+    for (const streaming of [false, true]) {
+      const rendered = render(<MarkdownText text={source} streaming={streaming} />)
+      expect([...rendered.container.querySelectorAll('del')].map(node => node.textContent)).toEqual(['removed'])
+      expect(rendered.container.textContent).toContain('About 10~20 minutes, or 30~40 minutes')
+      rendered.unmount()
+    }
+  })
+
   it('closes punctuation-terminated strong emphasis before adjacent CJK text', () => {
     const cases = [
       ['**注意：**内容', '注意：'],

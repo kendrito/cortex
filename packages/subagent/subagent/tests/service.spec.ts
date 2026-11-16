@@ -70,13 +70,12 @@ const contexts = new WeakMap<SubagentRuntime, Context>()
 
 async function service(withAgents = true): Promise<{ ctx: Context; subagents: SubagentRuntime }> {
   const ctx = new Context()
-  // The registry is a required injection of SubagentRuntime (its projection
-  // units register in the constructor).
   if (withAgents) {
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(AgentLoop, { agents: [] })
   } else {
     await ctx.plugin(SessionProjectionRegistry)
+
   }
   await mountWorkingDirectoryFixture(ctx)
   await ctx.plugin(SubagentRuntime)
@@ -106,6 +105,7 @@ describe('SubagentRuntime', () => {
   it('releases its catalog projection binding with the service fiber', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionProjectionRegistry)
+
     await mountWorkingDirectoryFixture(ctx)
     const fiber = await ctx.plugin(SubagentRuntime)
     const parent = Session.create(SessionId('catalog-parent'))
@@ -119,7 +119,7 @@ describe('SubagentRuntime', () => {
 
     await fiber.dispose()
 
-    expect(ctx.sessionProjections.stateOf(parent, 'subagentCatalog')).toBeUndefined()
+    expect(ctx.sessionProjections.snapshot(parent).values.subagentCatalog).toBeUndefined()
   })
 
   it('registers, lists, looks up, starts, and removes providers', async () => {
@@ -177,6 +177,22 @@ describe('SubagentRuntime', () => {
     expectTypeOf<Parameters<SubagentRuntime['startActivation']>[0]>().toEqualTypeOf<SubagentActivationSpec>()
     expect('resume' in subagents).toBe(false)
     expect('resume' in provider).toBe(false)
+  })
+
+  it('drops an explicit undefined effort before an external backend starts', async () => {
+    const { subagents } = await service()
+    const provider = new StubProvider('routed')
+    subagents.registerProvider(provider)
+    await start(subagents, 'routed', baseRequest({
+      agentOptions: { provider: 'p', model: 'm', reasoningEffort: undefined },
+    }))
+    expect(provider.lastRequest?.agentOptions).toEqual({ provider: 'p', model: 'm' })
+    expect(Object.hasOwn(provider.lastRequest!.agentOptions!, 'reasoningEffort')).toBe(false)
+    await start(subagents, 'routed', baseRequest({
+      parent: fakeParent('parent-2'),
+      agentOptions: { provider: 'p', model: 'm', reasoningEffort: ReasoningEffortId('high') },
+    }))
+    expect(provider.lastRequest?.agentOptions).toEqual({ provider: 'p', model: 'm', reasoningEffort: 'high' })
   })
 
   it('does not expose manager teardown and treats public drains as no-ops when no manager was bound', async () => {

@@ -37,8 +37,10 @@ async function loadComposition(): Promise<Context> {
   const distIndex = join(dist, 'index.html')
   await writeFile(distIndex, '<head></head><body>shell</body>')
   await writeFile(join(dist, 'app.js'), 'export {}')
+  await writeFile(join(dist, 'preview.html'), '<body>preview</body>')
   await writeFile(join(dist, 'blob.bin'), 'BLOB')
   await writeFile(join(dist, 'manifest.webmanifest'), '{}')
+  await writeFile(join(dist, 'icon-192.png'), 'PNG')
   await mkdir(join(dist, 'empty'))
   const configPath = join(root, 'cordis.yml')
   await writeFile(configPath, [
@@ -128,6 +130,8 @@ describe('real Loader composition', () => {
       type: 'application/manifest+json',
       body: '{}',
     })
+    // PNG assets are images; a launcher must not receive them as octet-stream.
+    expect(await request(port, '/icon-192.png')).toMatchObject({ status: 200, type: 'image/png', body: 'PNG' })
     expect(await request(port, '/app.js', { method: 'HEAD' })).toEqual({
       status: 200,
       type: 'text/javascript; charset=utf-8',
@@ -215,5 +219,39 @@ describe('real Loader composition', () => {
     await frontendEntry!.fiber?.dispose()
     expect((await request(port, '/no/such/route')).status).toBe(404)
     expect(() => server.registerFallback(() => {})).not.toThrow()
+  })
+
+  it('lets browsers revalidate every file except the index', { timeout: 60_000 }, async () => {
+    const loaded = await loadComposition()
+    const base = `http://127.0.0.1:${String(loaded.webServer.port)}`
+    const first = await fetch(`${base}/app.js`)
+    const etag = first.headers.get('etag')
+    if (etag === null) throw new Error('a dist file carried no ETag')
+    expect(etag).toMatch(/^W\/"[A-Za-z0-9_-]+"$/)
+    expect(first.headers.get('cache-control')).toBe('no-cache')
+    expect(await first.text()).toBe('export {}')
+
+    const revalidated = await fetch(`${base}/app.js`, { headers: { 'if-none-match': etag } })
+    expect([revalidated.status, revalidated.headers.get('etag'), revalidated.headers.get('cache-control')]).toEqual([304, etag, 'no-cache'])
+    expect(await revalidated.text()).toBe('')
+
+    // New content under the same name changes the ETag, so the stale copy is replaced.
+    await writeFile(join(root!, 'dist', 'app.js'), 'export const rebuilt = true')
+    const rebuilt = await fetch(`${base}/app.js`, { headers: { 'if-none-match': etag } })
+    expect(rebuilt.status).toBe(200)
+    expect(rebuilt.headers.get('etag')).not.toBe(etag)
+    expect(await rebuilt.text()).toBe('export const rebuilt = true')
+
+    // Only the rendered index carries no cache headers; another HTML file revalidates.
+    const html = await fetch(`${base}/preview.html`)
+    expect([html.status, html.headers.get('cache-control')]).toEqual([200, 'no-cache'])
+    expect(html.headers.get('etag')).toMatch(/^W\//)
+    expect(await html.text()).toBe('<body>preview</body>')
+    const exchange = await fetch(loaded.connection.authenticatedUrl(base), { redirect: 'manual' })
+    const cookie = exchange.headers.get('set-cookie')?.split(';', 1)[0]
+    if (cookie === undefined) throw new Error('authenticated frontend did not set a cookie')
+    const index = await fetch(`${base}/`, { headers: { cookie } })
+    expect([index.status, index.headers.get('cache-control'), index.headers.get('etag')]).toEqual([200, null, null])
+    await index.text()
   })
 })

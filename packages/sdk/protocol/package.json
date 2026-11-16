@@ -29,12 +29,14 @@
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/subagent": "workspace:*",
-    "@cortex/cordis": "workspace:~"
+    "@cortex/cordis": "workspace:~",
+    "@cortex/user-questions": "workspace:*"
   },
   "devDependencies": {
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/subagent": "workspace:*",
-    "@cortex/cordis": "workspace:~"
+    "@cortex/cordis": "workspace:~",
+    "@cortex/user-questions": "workspace:*"
   }
 }

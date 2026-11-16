@@ -1,0 +1,99 @@
+# Independent quality review with fan-out and reconciliation.
+#
+# Three reviewers examine the same change from different angles and cannot see
+# each other's findings: they all consume `candidate`, none consumes another's
+# output. That is what "independent" means structurally — a reviewer who reads
+# a peer's verdict first anchors on it, and three anchored reviewers are one
+# reviewer with extra cost.
+#
+# The reconciler consumes all three. It deduplicates and ranks; it does not
+# review, and it does not vote — one reviewer noticing a data-loss bug
+# outweighs three who did not.
+#
+# Each reviewer requires the `review` tool (Task 85), so a review is done by
+# an agent that can produce a review record, and the human decision at the
+# end is a gate: no agent runs it.
+
+schema_version: 1
+id: "independent-qa"
+version: "1.1.0"
+summary: "Fan out to independent reviewers, then reconcile into one result."
+
+budgets:
+  max_attempts_per_node: 2
+  max_concurrent_nodes: 3
+  max_wall_clock_seconds: 1800
+
+nodes:
+  - id: "prepare"
+    capability: "integration"
+    summary: "Freeze the candidate revision every reviewer will examine."
+    inputs: []
+    outputs:
+      - "candidate"
+    write_scope: []
+
+  - id: "correctness-review"
+    capability: "review"
+    summary: "Defects the tests would not catch, each with a failure scenario."
+    requires_tools:
+      - "review"
+    inputs:
+      - "candidate"
+    outputs:
+      - "correctness-findings"
+    write_scope: []
+
+  - id: "security-review"
+    capability: "security"
+    summary: "How this change makes the system less safe, and for whom."
+    requires_tools:
+      - "review"
+    inputs:
+      - "candidate"
+    outputs:
+      - "security-findings"
+    write_scope: []
+
+  # `testing` and `review`: the test reviewer, not the test author or the
+  # tester — this node judges tests, it neither writes nor runs them.
+  - id: "test-review"
+    capability: "testing"
+    summary: "Would these tests fail if the code were wrong?"
+    requires_tools:
+      - "review"
+    inputs:
+      - "candidate"
+    outputs:
+      - "test-findings"
+    write_scope: []
+
+  # Pinned (Task 76), and the pin breaks a genuine tie (Task 85): by
+  # capability and tools the reconciler and the correctness reviewer score
+  # the same for a read-only `review` node, so without the pin the agent id
+  # would decide. The reconciler's guidance is about keeping reviewers'
+  # disagreements visible, which is this node's job; a `requires_tools`
+  # cannot express that, because reconciling needs no tool the reviewer
+  # lacks. The pin is still checked against the registry, never trusted.
+  - id: "reconcile"
+    capability: "review"
+    agent: "reconciler"
+    summary: "Deduplicate by cause, rank by severity, keep disagreements visible."
+    inputs:
+      - "correctness-findings"
+      - "security-findings"
+      - "test-findings"
+    outputs:
+      - "review-result"
+    write_scope: []
+
+  # A gate (Task 85): the human decision is the node. No agent is dispatched
+  # before or after it; `aidlc run approve` completes it.
+  - id: "approve"
+    kind: "gate"
+    approval: "human"
+    summary: "Human decision on the reconciled result."
+    inputs:
+      - "review-result"
+    outputs:
+      - "approval"

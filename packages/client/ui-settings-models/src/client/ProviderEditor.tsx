@@ -5,12 +5,15 @@
  * under the profile's reference, deriving `<ROUTE>_API_KEY` when the profile
  * has none. The pi-ai profile records that derivation as `apiKeyEnv` only when
  * a key is entered; a blank key materializes a reference-free profile for
- * provider-native authentication);
- * the collapsed 自定义设置 area carries the per-family extras (`baseURL` for
- * both families, DeepSeek's id/name/context-window model catalog, and the
- * display name and wire protocol of a pi-ai route the adapter does not ship —
- * the two fields the create card asked that route for, editable here for the
- * same reason).
+ * provider-native authentication). A key saved in the credential store shows a
+ * fixed-length mask that carries nothing of the key: it cannot be copied, cut
+ * or revealed, typing replaces it whole, and Backspace or Delete stages its
+ * removal until Apply;
+ * the collapsed custom settings area carries the per-family extras (`baseURL` and
+ * `retryPolicy` for both families, DeepSeek's id/name/context-window model
+ * catalog, and the display name and wire protocol of a pi-ai route the
+ * adapter does not ship — the two fields the create card asked that route
+ * for, editable here for the same reason).
  * Reasoning effort is deliberately absent: it is a per-MODEL capability, and
  * the models under one provider disagree about it, so a provider-scoped
  * control can only be set to a value some of them reject. The composer's
@@ -39,10 +42,17 @@ import { protocolLabel } from './protocol-label.ts'
 import type { ModelsOperations } from './operations.ts'
 import type { SettingsSchemaOperations } from './schema-operations.ts'
 import type { en } from './locales.ts'
+import { RetryPolicyEditor, retryPolicyDefaults, retryPolicyFailure } from './RetryPolicyEditor.tsx'
 import styles from './ModelsSection.module.css'
 
 /** Per-adapter-family curated field sets (unknown namespaces get the hint alone). */
 type EditorLayout = 'deepseek' | 'pi-ai' | 'unknown'
+
+/**
+ * The placeholder a saved key shows. Constant on purpose: a mask derived from
+ * the key would carry its characters or its length to the browser.
+ */
+export const SAVED_KEY_MASK = '\u2022'.repeat(16)
 
 
 
@@ -109,11 +119,17 @@ function draftAt(
   return structuredClone(subtree) as Record<string, unknown>
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /**
  * The minimal path ops carrying `after` over `before`, both as the card sees
  * them. Only keys the card observed are named; fields absent from both sides
  * produce no op, which is why edits are path-addressed rather than a rebuilt
- * section.
+ * section. Objects are diffed field by field, so an omitted field keeps the
+ * value an unset restores from the inherited layer instead of a whole-object
+ * set discarding it.
  * @param base - path of the edited subtree inside the user section.
  * @param before - the subtree as loaded, or undefined when it is new.
  * @param after - the subtree as edited.
@@ -124,13 +140,13 @@ export function pathOps(
   before: unknown,
   after: Record<string, unknown>,
 ): SettingsPathOpView[] {
-  const previous = typeof before === 'object' && before !== null && !Array.isArray(before)
-    ? before as Record<string, unknown>
-    : {}
+  const previous = isRecord(before) ? before : {}
   const ops: SettingsPathOpView[] = []
   for (const [key, value] of Object.entries(after)) {
-    if (JSON.stringify(previous[key]) === JSON.stringify(value)) continue
-    ops.push({ op: 'set', path: [...base, key], value: value as JsonValue })
+    const prior = previous[key]
+    if (JSON.stringify(prior) === JSON.stringify(value)) continue
+    if (isRecord(value) && (prior === undefined || isRecord(prior))) ops.push(...pathOps([...base, key], prior, value))
+    else ops.push({ op: 'set', path: [...base, key], value: value as JsonValue })
   }
   for (const key of Object.keys(previous)) {
     if (!(key in after)) ops.push({ op: 'unset', path: [...base, key] })
@@ -166,14 +182,31 @@ function refFor(
  */
 export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   const { namespace, schema, settingsPath, operations, t } = props
-  const [draft, setDraft] = useState<Record<string, unknown>>(() => draftAt(schema, namespace, settingsPath))
-  const [keyDraft, setKeyDraft] = useState('')
+  const [draft, setDraft] = useState<Record<string, unknown>>(() => {
+    const loaded = draftAt(schema, namespace, settingsPath)
+    const policy = loaded['retryPolicy']
+    // A stored retry policy without a mode edits under the mode it inherits;
+    // the draft names it so a saved policy always carries one.
+    if (!isRecord(policy) || policy['mode'] !== undefined) return loaded
+    const path = [...settingsPath, 'retryPolicy']
+    const node = schema.nodeAtPath(schema.rehydrate(namespace.schema), path)
+    /* v8 ignore next -- a stored retryPolicy implies the schema declares one */
+    if (node === undefined) return loaded
+    const { mode } = retryPolicyDefaults(schema, node, schema.getPath(namespace.base, path))
+    return { ...loaded, retryPolicy: { ...policy, mode } }
+  })
+  // Undefined is untouched; a string holds new input and a reference stages
+  // removal of the saved key (`removed` once the store has deleted it).
+  const [keyDraft, setKeyDraft] = useState<string | { readonly ref: string; readonly removed?: true }>()
+  const keyText = typeof keyDraft === 'string' ? keyDraft : ''
+  const keyRemoval = typeof keyDraft === 'object' ? keyDraft : undefined
   const [keyState, setKeyState] = useState<CredentialInfo | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [listBusy, setListBusy] = useState(false)
   const { onBusyChange } = props
   useEffect(() => { onBusyChange?.(busy || listBusy) }, [busy, listBusy, onBusyChange])
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const [customizedOpen, setCustomizedOpen] = useState(false)
   // A settings success advances both retry baselines immediately. Keeping the
   // derived fields in the draft prevents a pushed namespace refresh from
   // turning them into deletions when the following credential write is retried.
@@ -229,14 +262,24 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   // The model list is validated by the same per-row checker for both families,
   // so a bad row is named by its position rather than by a blanket message.
   const modelFailure = validateDeepSeekModels(schema.getPath(draft, ['models']))
-  const keyFailure = apiKeyFailure(keyDraft)
+  const retryNode = useMemo(
+    () => layout === 'unknown' ? undefined : schema.nodeAtPath(root, [...settingsPath, 'retryPolicy']),
+    [layout, root, schema, settingsPath],
+  )
+  const retryDefaults = retryNode === undefined
+    ? undefined
+    : retryPolicyDefaults(schema, retryNode, schema.getPath(namespace.base, [...settingsPath, 'retryPolicy']))
+  const retryFailure = retryNode === undefined || retryDefaults === undefined || props.credentialOnly === true
+    ? undefined
+    : retryPolicyFailure(schema, retryNode, schema.getPath(draft, ['retryPolicy']), retryDefaults, t)
+  const keyFailure = apiKeyFailure(keyText)
   // What a probe or a write must carry: the typed key with paste whitespace
   // removed. A blank field yields an empty string, which both call sites read
   // as "no key supplied" rather than as a key — that is how a card whose
   // provider already has a stored key is edited without re-entering it.
-  const keyValue = keyDraft.trim()
+  const keyValue = keyText.trim()
   const credentialRequiredFailure = props.credentialRequired === true
-    && keyDraft.length > 0 && keyValue.length === 0
+    && keyText.length > 0 && keyValue.length === 0
     ? 'keyRequired' as const
     : undefined
   const shownKeyFailure = credentialRequiredFailure ?? keyFailure
@@ -296,6 +339,12 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       : materializesNativeProfile
         ? [{ op: 'set', path: [...settingsPath], value: {} }]
         : pathOps(settingsPath, committedOriginal, next)
+    if (keyRemoval !== undefined && keyRemoval.removed !== true) {
+      const removed = await operations.removeCredential(keyRemoval.ref)
+      if (removed !== undefined) return removed
+      // A later settings failure cannot restore a secret that was deleted.
+      setKeyDraft({ ...keyRemoval, removed: true })
+    }
     if (ops.length > 0) {
       const written = await operations.writeSettings(ns, ops, expectedRevision)
       if (written.kind !== 'written') return written.kind === 'conflict' ? t('conflict') : written.message
@@ -307,7 +356,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       const stored = await operations.storeCredential(keyRef, keyValue)
       if (stored !== undefined) return stored
     }
-    setKeyDraft('')
+    setKeyDraft(undefined)
     return undefined
   }
 
@@ -333,6 +382,23 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   }
 
   const keyLocked = keyState?.writable === false
+  // A key the credential store holds for this reference. The card never reads
+  // it: the mask is a constant, so it reveals neither characters nor length.
+  const savedKey = keyState?.configured === true && keyState.source === 'file'
+    && props.credentialRequired !== true
+  const savedKeyShown = savedKey && keyDraft === undefined
+  // A key the card resolves from somewhere other than the store (the user's
+  // .env fallback, say) is working but not the store's to mask or clear:
+  // the card only says one is configured, as it did before saved keys.
+  const otherKeyConfigured = keyState?.configured === true && !savedKey && !keyLocked
+    && props.credentialRequired !== true
+  const credentialHint = props.credentialRequired === true
+    ? undefined
+    : keyText.length > 0
+      ? savedKey ? t('keyReplacePending') : undefined
+      : keyRemoval !== undefined
+        ? t(keyRemoval.removed === true ? 'keyRemoveApplied' : 'keyRemovePending')
+        : savedKey ? t('keySaved') : undefined
 
   /**
    * The catalog beneath the user layer: what the composition entry pinned, or
@@ -364,9 +430,11 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     const defaultInput = schema.getPath(fallback, ['defaultInput'])
     const keyPlaceholder = keyLocked
       ? t('keyEnvLocked')
-      : keyState?.configured === true && props.credentialRequired !== true
-        ? t('keyStored')
-        : family === 'pi-ai' ? t('keyPlaceholderNative') : t('keyPlaceholder')
+      : savedKeyShown
+        ? SAVED_KEY_MASK
+        : otherKeyConfigured
+          ? t('keyStored')
+          : family === 'pi-ai' ? t('keyPlaceholderNative') : t('keyPlaceholder')
     /** What both family editors take: the rows, whose layer owns them, and the two writes. */
     const catalogProps = {
       models,
@@ -383,24 +451,55 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       defaultMaxTokens={typeof defaultMaxTokens === 'number' ? defaultMaxTokens : undefined} />
     return (
       <>
-        <div className={styles['field']}>
+        <div className={`${styles['field']} ${savedKeyShown ? styles['savedKeyInput'] : ''}`}>
           <span className={styles['fieldLabel']}>{t('keyInput')}</span>
           <input
             className={styles['input']}
             type="password"
             autoComplete="new-password"
-            value={keyDraft}
+            value={keyText}
             placeholder={keyPlaceholder}
             aria-label={t('keyInput')}
             aria-invalid={shownKeyFailure !== undefined}
+            aria-describedby={credentialHint === undefined ? undefined : `${props.provider}-credential-hint`}
             required={props.credentialRequired === true}
             autoFocus={props.autoFocusCredential === true}
-            disabled={disabled || keyLocked}
-            onChange={(event) => { setKeyDraft(event.target.value) }}
+            disabled={disabled || keyLocked || keyRemoval?.removed === true}
+            // The saved key is never in the field, so there is nothing to copy;
+            // blocking the gestures keeps the mask from reading as a value.
+            onCopy={(event) => { if (savedKeyShown) event.preventDefault() }}
+            onCut={(event) => { if (savedKeyShown) event.preventDefault() }}
+            onKeyDown={(event) => {
+              if (!savedKeyShown || (event.key !== 'Backspace' && event.key !== 'Delete')) return
+              event.preventDefault()
+              if (keyState?.writable !== true) return
+              setKeyDraft({ ref: keyRef })
+              setFailure(undefined)
+            }}
+            onChange={(event) => {
+              // Emptying a replacement stages removal of the saved key again.
+              setKeyDraft(event.target.value === '' && savedKey
+                ? keyState?.writable === true ? { ref: keyRef } : undefined
+                : event.target.value)
+              setFailure(undefined)
+            }}
           />
+          {credentialHint === undefined
+            ? null
+            : (
+              <p
+                id={`${props.provider}-credential-hint`}
+                className={styles[keyRemoval !== undefined ? 'notice' : keyText.length > 0 ? 'advancedHint' : 'savedNotice']}
+              >
+                {credentialHint}
+              </p>
+            )}
           {shownKeyFailure === undefined ? null : <p className={styles['error']}>{t(shownKeyFailure)}</p>}
         </div>
-        {props.credentialOnly === true ? null : <details className={styles['customized']}>
+        {props.credentialOnly === true ? null : <details
+          className={styles['customized']}
+          onToggle={(event) => { setCustomizedOpen(event.currentTarget.open) }}
+        >
           <summary className={styles['customizedSummary']}>{t('customized')}</summary>
           <div className={styles['customizedBody']}>
             {/* The name and the protocol are the create card's two remaining
@@ -473,6 +572,24 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                 </div>
               )
               : null}
+            {retryDefaults === undefined
+              ? null
+              : (
+                <RetryPolicyEditor
+                  policy={schema.getPath(draft, ['retryPolicy'])}
+                  defaults={retryDefaults}
+                  failure={retryFailure}
+                  failureId={`${props.provider}-retry-failure`}
+                  showFailure={customizedOpen}
+                  t={t}
+                  disabled={disabled}
+                  onChange={(next) => {
+                    setDraft(current => next === undefined
+                      ? schema.deletePath(current, ['retryPolicy'])
+                      : schema.setPath(current, ['retryPolicy'], next))
+                  }}
+                />
+              )}
             {/* Both families edit the same rows through the same contract; only
                 the extras differ — DeepSeek's inherited capacities, pi-ai's
                 endpoint interrogation. */}
@@ -492,7 +609,9 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                   catalogProvider={props.declared === true ? undefined : props.provider}
                   defaultInput={Array.isArray(defaultInput) ? defaultInput : undefined}
                   probe={probe}
-                  probeBlocked={endpointBlocked || protocolBlocked ? 'lockedEndpoint' : keyFailure}
+                  probeBlocked={endpointBlocked || protocolBlocked
+                    ? 'lockedEndpoint'
+                    : keyRemoval !== undefined ? 'keyRemovePending' : keyFailure}
                   operations={operations}
                   onBusyChange={setListBusy}
                 />
@@ -527,16 +646,21 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
             {`${t('model')} ${String(modelFailure.index + 1)}: ${t(modelFailure.key)}`}
           </p>
         )}
+      {/* A closed fold hides the fields, so a refused stored policy still explains a disabled Apply. */}
+      {retryFailure === undefined || customizedOpen
+        ? null
+        : <p id={`${props.provider}-retry-failure`} className={styles['error']}>{retryFailure.message}</p>}
       <EditorFooter
         t={t}
         busy={busy}
         submitDisabled={disabled || endpointBlocked || protocolBlocked || layout === 'unknown'
           || (props.credentialOnly !== true && modelFailure !== undefined)
+          || retryFailure !== undefined
           || shownKeyFailure !== undefined
           || (props.credentialRequired === true && keyValue.length === 0)}
         submitLabelKey={props.submitLabelKey ?? 'apply'}
         submitBusyLabelKey={props.submitBusyLabelKey ?? 'applying'}
-        {...props.cancelLabelKey === undefined ? {} : { cancelLabelKey: props.cancelLabelKey }}
+        cancelLabelKey={keyRemoval?.removed === true ? 'close' : props.cancelLabelKey ?? 'cancel'}
         onCancel={() => { props.onClose(false) }}
         onSubmit={() => { props.onSubmitCredential?.(); void apply() }}
       />

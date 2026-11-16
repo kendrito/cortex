@@ -11,7 +11,7 @@ import {
   installConnection,
   type ConnectionHandle,
 } from '@cortex/client-connection/client'
-import { bootClient } from '@cortex/client-web/src/boot-client.ts'
+import { assertEntriesActive, bootClient } from '@cortex/client-web/src/boot-client.ts'
 import { mountClient } from '@cortex/client-web/src/mount.ts'
 import type { RemoteMock } from '@cortex/remote-mock'
 import { act } from '@testing-library/react'
@@ -30,6 +30,12 @@ export interface TestClientOptions {
   readonly awaitConnected?: boolean
   /** Readiness budget in milliseconds before `start` rejects with the mock log summary. Default 5000. */
   readonly connectTimeoutMs?: number
+  /**
+   * Tolerate inactive roster entries outside the Web client's required list, as the product boot does. Default
+   * false: every roster entry must activate, so a plugin that fails to import or activate, or waits on a missing
+   * service, rejects `start` with its audit reason.
+   */
+  readonly allowInactiveEntries?: boolean
 }
 
 /**
@@ -67,10 +73,15 @@ const DEFAULT_CONNECT_TIMEOUT_MS = 5_000
 
 /**
  * Browser globals jsdom lacks that roster plugins touch at apply or mount:
- * client-hmr opens an `EventSource`; layout components observe size and font loading.
+ * client-hmr opens an `EventSource`; layout components observe size, media queries, and font loading.
  * Inert stand-ins, installed only where the global is absent.
  */
 const JSDOM_SHIMS: Readonly<Record<string, unknown>> = {
+  matchMedia: (media: string): MediaQueryList => Object.assign(new EventTarget(), {
+    media, matches: false, onchange: null,
+    addListener() {},
+    removeListener() {},
+  }),
   EventSource: class {
     addEventListener(): void {}
     close(): void {}
@@ -182,12 +193,14 @@ export class TestClient {
    * `lib/`, and the `remote.<ns>` services the roster injects (plus the
    * namespaces the mock has rules for at this point) are provided as
    * contract-free proxies over the same Connection instead; a `provide` entry
-   * for that row is refused. On any failure the context is disposed, an owned
+   * for that row is refused. Unless `allowInactiveEntries` is set, every roster
+   * entry must activate, stricter than the product boot, which only warns about
+   * entries outside its required list. On any failure the context is disposed, an owned
    * mount removed, and this client's hold on the shims released before the
    * original error is rethrown.
    * @param plan - roster and annotations.
    * @param mock - Remote mock answering every Gateway call.
-   * @param options - mount and readiness options.
+   * @param options - mount, readiness, and strictness options.
    * @returns the booted client.
    */
   static async start(
@@ -231,6 +244,11 @@ export class TestClient {
       const system = createInProcessModules(graphFromRoster(roster.rows), modules)
       ctx.plugin(remoteProxiesPlugin(remoteNamespacesOf(modules.values(), mock), mock) as Plugin)
       await bootClient({ ctx, modules: system, manifest: system.manifest })
+      if (options.allowInactiveEntries !== true) {
+        await assertEntriesActive(ctx, system, (report) => {
+          throw new Error(`client-test-runtime: every roster entry must activate; pass allowInactiveEntries to tolerate it\n${report}`)
+        })
+      }
       if (mountPoint.element !== undefined) {
         if (ctx.get('uiRenderer') === undefined) {
           throw new Error('client-test-runtime: mount requested, but the roster provides no `uiRenderer`')

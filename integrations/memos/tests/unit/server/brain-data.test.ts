@@ -116,7 +116,7 @@ describe("Brain stored learning projection", () => {
 
   it("bounds turn payloads without losing the raw trace count or evidence continuation", () => {
     task("ep-1");
-    db.raw.transaction(() => { for (let i = 0; i < 1_500; i++) trace(`tr-${String(i).padStart(4, "0")}`, "ep-1", 1, "project-a", "A".repeat(5_000)); })();
+    db.tx(() => { for (let i = 0; i < 1_500; i++) trace(`tr-${String(i).padStart(4, "0")}`, "ep-1", 1, "project-a", "A".repeat(5_000)); });
     policy("po-1", "project-a", Array.from({ length: 31 }, (_, i) => `tr-${String(i).padStart(4, "0")}`));
     const memories = brain.page({ kind: "memory" });
     expect(memories.nodes).toHaveLength(1);
@@ -132,7 +132,7 @@ describe("Brain stored learning projection", () => {
   });
 
   it("reaches every skill beyond the old export limit with stable keyset pages", () => {
-    db.raw.transaction(() => { for (let i = 0; i < 5_003; i++) skill(`sk-${String(i).padStart(5, "0")}`); })();
+    db.tx(() => { for (let i = 0; i < 5_003; i++) skill(`sk-${String(i).padStart(5, "0")}`); });
     let cursor: string | undefined;
     const ids = new Set<string>();
     do {
@@ -159,7 +159,7 @@ describe("Brain stored learning projection", () => {
   });
 
   it("paginates namespace discovery and keeps exact filtered counts", () => {
-    db.raw.transaction(() => { for (let i = 0; i < 105; i++) skill(`sk-${i}`, [], [], [], `project-${i}`); })();
+    db.tx(() => { for (let i = 0; i < 105; i++) skill(`sk-${i}`, [], [], [], `project-${i}`); });
     const first = brain.summary();
     expect(first.namespaces).toHaveLength(100);
     const rest = brain.summary({ namespaceCursor: first.namespacesNextCursor! });
@@ -204,7 +204,7 @@ describe("Brain stored learning projection", () => {
   it("executes with SQLite query-only and no fetch while omitting raw tool data and native thinking", () => {
     task("ep-1"); trace("tr-1"); policy("po-1", "project-a", ["tr-1"]);
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => { throw new Error("Network forbidden"); });
-    db.raw.pragma("query_only=ON");
+    db.exec("PRAGMA query_only=ON");
     const before = db.raw.prepare("SELECT total_changes() AS n").get();
     brain.summary();
     for (const kind of ["memory", "episode", "policy", "world", "skill"] satisfies BrainKind[]) {

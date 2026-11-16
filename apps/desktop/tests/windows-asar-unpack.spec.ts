@@ -24,6 +24,11 @@ vi.mock('../scripts/windows-runtime-signature.mjs', async importOriginal => ({
   ...await importOriginal<typeof import('../scripts/windows-runtime-signature.mjs')>(),
   signWindowsCode: async () => {},
 }))
+// The hook's kit check has its own tests (aidlc-kit-unpack.spec.ts); these fixtures carry no integration.
+vi.mock('../scripts/aidlc-kit-unpack.mjs', async importOriginal => ({
+  ...await importOriginal<typeof import('../scripts/aidlc-kit-unpack.mjs')>(),
+  verifyAidlcKitUnpack: async () => [],
+}))
 // Vite's root-relative IDs also resolve mocked build outputs on a clean checkout.
 vi.mock('/apps/desktop/lib/types/runtime-tree.js', () => ({ verifyDesktopRuntime: async () => {} }))
 vi.mock('/apps/desktop/lib/types/mandatory-update-policy.js', async () => import('../src/mandatory-update-policy.ts'))

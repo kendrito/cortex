@@ -7,7 +7,7 @@
  * @module @cortex/sandbox-windows-acl/token
  */
 
-import { allocBytes, allocPtrSlot, allocUint32, decodePtr, decodePtrAt, decodeUint32, encodeUint32, isNullPtr, ptrAddress, throwLastError, throwWin32 } from './ffi.ts'
+import { allocBytes, allocPtrSlot, allocUint32, decodePtr, decodePtrAt, decodeUint8At, decodeUint32, decodeUint32At, encodeUint32, isNullPtr, ptrAddress, throwLastError, throwWin32 } from './ffi.ts'
 import type { NativePtr, Win32Bindings } from './ffi.ts'
 import { buildExplicitAccess } from './acl.ts'
 import * as abi from './win32-abi.ts'
@@ -42,14 +42,14 @@ export function openCurrentProcessToken(api: Win32Bindings): NativePtr {
 }
 
 /**
- * Find and copy the token's logon session SID (S-1-5-5-x-y, attribute
- * SE_GROUP_LOGON_ID). The restricted token needs it for WinSta0/desktop and
- * other per-logon objects; the POC extracts it the same way.
+ * Read the token's TOKEN_GROUPS record: a size probe, then the checked read.
+ * The returned buffer owns the group SIDs its entries point at, so callers
+ * keep it alive while they read those SIDs.
  * @param api - the binding table.
- * @param token - the token whose groups are scanned.
- * @returns a copied logon SID (thrown when the token carries none).
+ * @param token - the token whose groups are read (requires TOKEN_QUERY).
+ * @returns the TOKEN_GROUPS buffer (count at 0, entries from TOKEN_GROUPS_OFFSET).
  */
-export function findLogonSid(api: Win32Bindings, token: NativePtr): NativePtr {
+function readTokenGroups(api: Win32Bindings, token: NativePtr): Buffer {
   const neededSlot = allocUint32()
   api.getTokenInformation(token, abi.TokenGroups, null, 0, neededSlot) // expected to fail with ERROR_INSUFFICIENT_BUFFER
   const needed = decodeUint32(neededSlot)
@@ -60,6 +60,77 @@ export function findLogonSid(api: Win32Bindings, token: NativePtr): NativePtr {
   if (api.getTokenInformation(token, abi.TokenGroups, groups, groups.length, neededSlot) === 0) {
     throwLastError(api, 'GetTokenInformation', 'TokenGroups')
   }
+  return groups
+}
+
+/**
+ * Whether the SID at `sid` is BUILTIN\Administrators (S-1-5-32-544):
+ * revision 1, two sub-authorities, NT authority 5, then 32 and 544.
+ * @param sid - a SID inside a live TOKEN_GROUPS buffer.
+ * @returns whether it is the Administrators alias.
+ */
+function isAdministratorsSid(sid: NativePtr): boolean {
+  if (decodeUint8At(sid, 0) !== 1 || decodeUint8At(sid, 1) !== 2) return false
+  for (let index = 0; index < 6; index += 1) {
+    if (decodeUint8At(sid, 2 + index) !== (index === 5 ? 5 : 0)) return false
+  }
+  return decodeUint32At(sid, 8) === 32 && decodeUint32At(sid, 12) === 544
+}
+
+/**
+ * Whether the caller holds an UNFILTERED administrator token: elevation type
+ * `TokenElevationTypeDefault` (no linked token, so no UAC split) with the
+ * BUILTIN\Administrators group enabled. That is the built-in Administrator
+ * account with Admin Approval Mode off and the Windows Sandbox account, the
+ * callers for which a `LUA_TOKEN` restricted token cannot start any process.
+ * Every other caller keeps the LUA filter: a standard user has nothing to
+ * filter, a UAC-filtered admin token is already limited, and a UAC-elevated
+ * (`TokenElevationTypeFull`) caller still launches through a filtered token,
+ * so its confined children never gain administrator read access.
+ * Fails closed: a failed query throws before any token is created.
+ * @param api - the binding table.
+ * @param token - the caller's process token (requires TOKEN_QUERY).
+ * @returns whether the LUA filter must be omitted for this caller.
+ */
+export function isUnfilteredAdministratorToken(api: Win32Bindings, token: NativePtr): boolean {
+  // TOKEN_ELEVATION_TYPE is a DWORD; the 8-byte buffer only adds slack.
+  const elevation = Buffer.alloc(8)
+  if (api.getTokenInformation(token, abi.TokenElevationType, elevation, elevation.length, allocUint32()) === 0) {
+    throwLastError(api, 'GetTokenInformation', 'TokenElevationType')
+  }
+  if (elevation.readUInt32LE(0) !== abi.TokenElevationTypeDefault) return false
+  const groups = readTokenGroups(api, token)
+  const groupCount = groups.readUInt32LE(0)
+  for (let index = 0; index < groupCount; index++) {
+    const sidPtr = decodePtrAt(groups, abi.TOKEN_GROUPS_OFFSET + index * abi.SID_AND_ATTRIBUTES_SIZE)
+    const attributes = groups.readUInt32LE(abi.TOKEN_GROUPS_OFFSET + index * abi.SID_AND_ATTRIBUTES_SIZE + 8)
+    if (sidPtr === null) continue
+    if ((attributes & abi.SE_GROUP_ENABLED) === 0 || (attributes & abi.SE_GROUP_USE_FOR_DENY_ONLY) !== 0) continue
+    if (isAdministratorsSid(sidPtr)) return true
+  }
+  return false
+}
+
+/** Options for {@link createRestrictedToken}. */
+export interface RestrictedTokenOptions {
+  /**
+   * Pass `LUA_TOKEN` (default true). Only an unfiltered administrator caller
+   * ({@link isUnfilteredAdministratorToken}) turns it off, because such a
+   * token cannot launch a LUA-filtered child at all.
+   */
+  luaFilter?: boolean
+}
+
+/**
+ * Find and copy the token's logon session SID (S-1-5-5-x-y, attribute
+ * SE_GROUP_LOGON_ID). The restricted token needs it for WinSta0/desktop and
+ * other per-logon objects; the POC extracts it the same way.
+ * @param api - the binding table.
+ * @param token - the token whose groups are scanned.
+ * @returns a copied logon SID (thrown when the token carries none).
+ */
+export function findLogonSid(api: Win32Bindings, token: NativePtr): NativePtr {
+  const groups = readTokenGroups(api, token)
   const groupCount = groups.readUInt32LE(0)
   for (let index = 0; index < groupCount; index++) {
     const sidPtr = decodePtrAt(groups, abi.TOKEN_GROUPS_OFFSET + index * abi.SID_AND_ATTRIBUTES_SIZE)
@@ -211,6 +282,7 @@ export interface RestrictingSidSet {
  * optional temp allowlists (workspace-write only; empty under read-only).
  * @param known - the well-known SIDs entering the restricting list.
  * @param mode - selects the restricting list (workspace-write adds the capability SIDs).
+ * @param options - `luaFilter: false` omits `LUA_TOKEN` (unfiltered administrator callers only).
  * @returns the restricted token handle.
  */
 export function createRestrictedToken(
@@ -220,6 +292,7 @@ export function createRestrictedToken(
   writeSids: readonly NativePtr[],
   known: RestrictingSidSet,
   mode: 'read-only' | 'workspace-write',
+  options: RestrictedTokenOptions = {},
 ): NativePtr {
   const restrictingSids = buildRestrictingSids(mode === 'read-only'
     ? [logonSid, known.world]
@@ -229,7 +302,7 @@ export function createRestrictedToken(
   const tokenSlot = allocPtrSlot()
   const created = api.createRestrictedToken(
     currentToken,
-    abi.DISABLE_MAX_PRIVILEGE | abi.LUA_TOKEN | abi.WRITE_RESTRICTED,
+    abi.DISABLE_MAX_PRIVILEGE | (options.luaFilter === false ? 0 : abi.LUA_TOKEN) | abi.WRITE_RESTRICTED,
     0, null, // no SIDs disabled
     0, null, // no privileges deleted
     restrictingSids.length / abi.SID_AND_ATTRIBUTES_SIZE,

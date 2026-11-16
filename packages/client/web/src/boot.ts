@@ -2,7 +2,7 @@
  * Web boot kernel. It owns only the module system, Cordis loader, and a
  * framework-free boot page; plugin composition and the renderer handoff are
  * `bootClient` and `mountClient`. The dynamic UI renderer receives the mount
- * point after every client entry activates.
+ * point after the activation audit accepts the client tree.
  * @module @cortex/client-web/src/boot
  */
 import { Context } from '@cortex/cordis'
@@ -10,6 +10,7 @@ import type {
   BootManifest, ClientModuleCreateOptions, ClientModuleSystem, CortexWindow,
 } from '@cortex/client-modules/client'
 import { bootClient } from './boot-client.ts'
+import { BootNotice } from './boot-notice.ts'
 import { BootPage } from './boot-page.ts'
 import { mountClient } from './mount.ts'
 import { getStaticModules } from './seed.ts'
@@ -26,6 +27,7 @@ export class AppWebEntry {
   private readonly page: BootPage
   private ctx: Context | undefined
   private stopDragRecall: (() => void) | undefined
+  private notice: BootNotice | undefined
   private modules!: ClientModuleSystem
   private manifest!: BootManifest
 
@@ -41,8 +43,10 @@ export class AppWebEntry {
   }
 
   /**
-   * Load and activate every client entry, then hand the mount point to the
-   * UI renderer. Plugin failures remain visible on the boot page.
+   * Load and activate every client entry, audit activation, then hand the
+   * mount point to the UI renderer. A required-entry failure remains visible
+   * on the boot page; the application mounts without failed optional entries,
+   * which the console and a dismissible notice over the application report.
    * @param onFailure - Optional carrier-owned fatal presentation; keeps the boot page visible.
    * @returns Resolves after application mount or failure reporting.
    */
@@ -81,12 +85,13 @@ export class AppWebEntry {
       this.ctx = ctx
       this.page.setTotal(this.manifest.plugins.length)
       await prefetching
-      await bootClient({
+      const inactive = await bootClient({
         ctx,
         modules: this.modules,
         manifest: this.manifest,
+        // A failed entry may be optional; only the audit decides whether the boot page reports a failure.
         onEntryState: (name, state) => {
-          if (onFailure === undefined || state !== 'failed') this.page.setState(name, state)
+          if (state !== 'failed') this.page.setState(name, state)
         },
       })
       // The shell owns the one watcher that keeps Electron's window drag rects in
@@ -95,6 +100,8 @@ export class AppWebEntry {
       // renderer draws is the one the first frame measures.
       this.stopDragRecall = installWindowDragRecall({ document: this.container.ownerDocument })
       await mountClient(ctx, this.container)
+      // Cortex: a missing optional plugin must not pass for a working one.
+      if (inactive.length > 0) this.notice = new BootNotice(this.container.ownerDocument, inactive)
     } catch (reason) {
       console.error(reason)
       if (onFailure !== undefined) onFailure(reason)
@@ -106,6 +113,8 @@ export class AppWebEntry {
   async dispose(): Promise<void> {
     this.stopDragRecall?.()
     this.stopDragRecall = undefined
+    this.notice?.dispose()
+    this.notice = undefined
     const ctx = this.ctx
     this.ctx = undefined
     if (ctx !== undefined) await ctx.fiber.dispose()

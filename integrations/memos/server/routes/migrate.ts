@@ -49,6 +49,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { rootLogger } from "../../core/logger/index.js";
+import { openSqlite, type SqliteConnection } from "../../core/storage/sqlite.js";
 import type { ServerDeps, ServerOptions } from "../types.js";
 import { writeError, type Routes, type RouteContext } from "./registry.js";
 import type { TraceDTO, SkillDTO } from "../../agent-contract/dto.js";
@@ -133,8 +134,7 @@ async function scanFor(agent: LegacyAgent): Promise<ScanResult> {
     return { found: false, agent, path };
   }
   try {
-    const { default: Sqlite } = await import("better-sqlite3");
-    const db = new Sqlite(path, { readonly: true });
+    const db = openSqlite(path, { readonly: true });
     try {
       const counts = countLegacyRows(db);
       return { found: true, agent, path, candidates: counts };
@@ -164,8 +164,7 @@ async function runFor(
     return;
   }
   try {
-    const { default: Sqlite } = await import("better-sqlite3");
-    const db = new Sqlite(path, { readonly: true });
+    const db = openSqlite(path, { readonly: true });
     try {
       const legacyChunks = readLegacyChunks(db);
       const legacySkills = readLegacySkills(db);
@@ -248,7 +247,7 @@ async function runFor(
 
 // ─── Legacy row shape helpers ─────────────────────────────────────────────
 
-function countLegacyRows(db: import("better-sqlite3").Database): {
+function countLegacyRows(db: SqliteConnection): {
   traces: number;
   skills: number;
   tasks: number;
@@ -260,7 +259,7 @@ function countLegacyRows(db: import("better-sqlite3").Database): {
   };
 }
 
-function countTable(db: import("better-sqlite3").Database, table: string): number {
+function countTable(db: SqliteConnection, table: string): number {
   try {
     const row = db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n?: number };
     return row?.n ?? 0;
@@ -299,7 +298,7 @@ interface LegacyTask {
   ended_at?: number | null;
 }
 
-function readLegacyChunks(db: import("better-sqlite3").Database): LegacyChunk[] {
+function readLegacyChunks(db: SqliteConnection): LegacyChunk[] {
   try {
     return db
       .prepare(
@@ -314,7 +313,7 @@ function readLegacyChunks(db: import("better-sqlite3").Database): LegacyChunk[] 
   }
 }
 
-function readLegacySkills(db: import("better-sqlite3").Database): LegacySkill[] {
+function readLegacySkills(db: SqliteConnection): LegacySkill[] {
   try {
     return db
       .prepare(
@@ -328,7 +327,7 @@ function readLegacySkills(db: import("better-sqlite3").Database): LegacySkill[] 
   }
 }
 
-function readLegacyTasks(db: import("better-sqlite3").Database): LegacyTask[] {
+function readLegacyTasks(db: SqliteConnection): LegacyTask[] {
   try {
     return db
       .prepare(

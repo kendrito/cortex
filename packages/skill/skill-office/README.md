@@ -49,6 +49,8 @@ The shared Python checker reads DOCX, PPTX, or XLSX without modifying the source
 
 Excel data and formula tasks skip visual inspection; formatting, layout, chart appearance, printing, or known display problems require checking relevant regions. Basic styling does not itself trigger inspection, and formula recalculation and requested exports remain independent operations. Blank or transparent previews do not pass visual inspection. A failed preview ends visual checking without diagnostic workbooks, PDF conversion, or unrequested print-setting changes; the usable workbook is delivered with the inspection limitation.
 
+Ordinary Word text edits inspect the target runs and formatting, run the shared checker, then reopen the saved document to verify the edit. Successful checks end validation; package and metadata investigation requires a concrete problem or an explicit request.
+
 -----
 
 <a id="understand-the-implementation"></a>

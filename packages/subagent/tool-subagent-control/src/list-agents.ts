@@ -98,6 +98,8 @@ export function apply(ctx: Context): void {
           + 'descendants lists the whole tree below you with each entry\'s parent session id and depth; entries deeper than 1 accept only interrupt_agent.',
       },
     },
+    // Catalog observations are read-only and release their Session handles.
+    isConcurrencySafe: () => true,
     output: {
       schema: {
         type: 'array',

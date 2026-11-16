@@ -321,7 +321,13 @@ function startBackgroundRun(
   return { kind: 'background' as const, jobId, runId: run.id }
 }
 
-export function apply(ctx: Context, config: Config): void {
+/**
+ * Install the workflow tool, its prompt section and its run read model.
+ * @param ctx - plugin context that owns the registrations.
+ * @param config - validated {@link Config}.
+ * @returns when the tool and, when the registry is composed, its projection are ready.
+ */
+export async function apply(ctx: Context, config: Config): Promise<void> {
   // schemastery (the exported Config schema) has already filled the defaulted
   // fields; the assertion records that resolution, not a hidden fallback.
   const { toolName, maxResultChars, enableRunInBackground } = config as ResolvedConfig
@@ -329,11 +335,10 @@ export function apply(ctx: Context, config: Config): void {
   const mirror = createWorkflowRecordMirror(ctx)
   // Carriers read the run tree without replaying records. The registry is
   // optional: host-only profiles may compose this tool without projections.
-  ctx.inject(['sessionProjections'], (projectionCtx) => {
-    projectionCtx.effect(
-      () => projectionCtx.sessionProjections.register(workflowRunsProjection),
-      'tool-workflow: workflow runs projection',
-    )
+  // The registration belongs to the injected child fiber, which releases it
+  // on unload; activation awaits it when the registry is already present.
+  const projectionBinding = ctx.inject(['sessionProjections'], async (projectionCtx) => {
+    await projectionCtx.sessionProjections.register(workflowRunsProjection)
   })
   // Usage policy ships with the tool (the master convention: tool guidance
   // lives in tool plugins as prompt sections, not in the deployment persona).
@@ -498,4 +503,5 @@ export function apply(ctx: Context, config: Config): void {
     presentCall: args => presentWorkflowCall(args),
     presentResult: (args, result) => presentWorkflowResult(args, result),
   }))
+  if (ctx.get('sessionProjections') !== undefined) await projectionBinding
 }

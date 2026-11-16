@@ -4,9 +4,9 @@
 // Mounted on 'conversation.composer.dock' so it sticks with the composer in the
 // active conversation scrollport (see ConversationRoot data-conversation-scroll).
 
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { IconDatabaseOutlineRegular, IconGaugeOutlineRegular } from '@cortex/client-ui-primitives'
+import { IconDatabaseOutlineRegular, IconGaugeOutlineRegular, Tooltip } from '@cortex/client-ui-primitives'
 import type { UseProjection } from '@cortex/api-session-controller/client'
 import type { InjectFace, SnapshotSelectorHook } from '@cortex/client-ui-slots'
 // Type-only: merges the sessionStats key into SessionProjectionMap for useProjection.
@@ -134,6 +134,23 @@ function exactCount(value: number, t: ChatViewSlotProps['t']): string {
 /** External open state one pill's dialog reads and writes (the row's exclusive slot). */
 type PillDialog = Pick<ReturnType<typeof useStatDialog>, 'open' | 'setOpen'>
 
+/** The full reading above a pill, only while an ellipsis cuts its label; the delay matches the dock's context meter. */
+const FULL_READING_TOOLTIP = { side: 'top', portal: true, delayMs: 200, onlyWhenClipped: true } as const
+
+/** A static Compact reading; no dialog carries it, so a tap also pins the full text. */
+function PlainPill({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <span className={css.anchor}>
+      <Tooltip label={text} {...FULL_READING_TOOLTIP} openOnClick>
+        <span className={css.pill}>
+          {icon}
+          <span className={css.label}>{text}</span>
+        </span>
+      </Tooltip>
+    </span>
+  )
+}
+
 function TimePill({ stats, t, dialog }: {
   stats: WindowStats
   t: ChatViewSlotProps['t']
@@ -146,6 +163,8 @@ function TimePill({ stats, t, dialog }: {
       tps: formatTokensPerSecond(stats.decodeTokens / (stats.decodeMs / 1_000)),
     })
     : null
+  // The full reading as plain text: the accessible name and the tooltip shown while the label is cut off.
+  const text = tps === null ? counts : `${counts} · ${tps}`
   const label = (
     <span className={css.label}>
       {counts}
@@ -162,26 +181,32 @@ function TimePill({ stats, t, dialog }: {
   if (stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && stats.decodeMs <= 0) {
     return (
       <span className={css.anchor}>
-        <span className={css.pill}>
-          <IconGaugeOutlineRegular />
-          {label}
-        </span>
+        {/* No dialog carries a static reading, so a tap also pins the full text. */}
+        <Tooltip label={text} {...FULL_READING_TOOLTIP} openOnClick>
+          <span className={css.pill}>
+            <IconGaugeOutlineRegular />
+            {label}
+          </span>
+        </Tooltip>
       </span>
     )
   }
   return (
     <span ref={rootRef} className={css.anchor}>
-      <button
-        type="button"
-        className={css.pill}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={tps === null ? counts : `${counts} · ${tps}`}
-        onClick={() => { setOpen(!open) }}
-      >
-        <IconGaugeOutlineRegular />
-        {label}
-      </button>
+      {/* The open dialog already shows every figure; a tooltip would cover it. */}
+      <Tooltip label={text} {...FULL_READING_TOOLTIP} disabled={open}>
+        <button
+          type="button"
+          className={css.pill}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={text}
+          onClick={() => { setOpen(!open) }}
+        >
+          <IconGaugeOutlineRegular />
+          {label}
+        </button>
+      </Tooltip>
       {open && createPortal(
         <div
           ref={panelRef}
@@ -195,6 +220,8 @@ function TimePill({ stats, t, dialog }: {
               <IconGaugeOutlineRegular />
               {t('stats.dialog.title')}
             </span>
+            {/* The counts head the dialog, so a cut-off reading stays complete once the dialog opens. */}
+            <span className={dialogCss.titleValue}>{counts}</span>
           </div>
           <div className={dialogCss.titleRule} aria-hidden />
           <dl className={dialogCss.details} data-session-stats-details>
@@ -243,27 +270,30 @@ function UsagePill({ usage, t, dialog }: {
   const totalText = t('message.turnUsage.count', { count: formatTokens(total, t) })
   const cacheHit = cacheHitPercent(usage)
   const cacheHitText = cacheHit !== null ? t('stats.cacheHit', { percent: cacheHit }) : null
+  const text = cacheHitText === null ? totalText : `${totalText} · ${cacheHitText}`
   return (
     <span ref={rootRef} className={css.anchor}>
-      <button
-        type="button"
-        className={css.pill}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={cacheHitText === null ? totalText : `${totalText} · ${cacheHitText}`}
-        onClick={() => { setOpen(!open) }}
-      >
-        <IconDatabaseOutlineRegular />
-        <span className={css.label}>
-          {totalText}
-          {cacheHitText !== null && (
-            <>
-              <span className={css.sep} aria-hidden>·</span>
-              {cacheHitText}
-            </>
-          )}
-        </span>
-      </button>
+      <Tooltip label={text} {...FULL_READING_TOOLTIP} disabled={open}>
+        <button
+          type="button"
+          className={css.pill}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={text}
+          onClick={() => { setOpen(!open) }}
+        >
+          <IconDatabaseOutlineRegular />
+          <span className={css.label}>
+            {totalText}
+            {cacheHitText !== null && (
+              <>
+                <span className={css.sep} aria-hidden>·</span>
+                {cacheHitText}
+              </>
+            )}
+          </span>
+        </button>
+      </Tooltip>
       {open && createPortal(
         <div
           ref={panelRef}
@@ -337,9 +367,9 @@ export const StatsPills = memo(function StatsPills({ useChat, useProjection, use
     if (speed === null && cacheHit === null) return null
     return (
       <div className={css.root} data-composer-stats>
-        {speed !== null && <span className={css.pill}><IconGaugeOutlineRegular />{speed}</span>}
+        {speed !== null && <PlainPill icon={<IconGaugeOutlineRegular />} text={speed} />}
         {cacheHit !== null && (
-          <span className={css.pill}><IconDatabaseOutlineRegular />{t('stats.cacheHit', { percent: cacheHit })}</span>
+          <PlainPill icon={<IconDatabaseOutlineRegular />} text={t('stats.cacheHit', { percent: cacheHit })} />
         )}
       </div>
     )

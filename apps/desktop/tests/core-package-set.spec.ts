@@ -47,7 +47,7 @@ function packageSetProject(): {
   writeFileSync(join(packageDir, host.file), hostBody)
   writeFileSync(join(root, DESKTOP_PACKAGE_SET_FILE), `${JSON.stringify({
     schemaVersion: 1,
-    packages: [cortex, base, host],
+    packages: [base, cortex, host],
   })}\n`)
   return { root, cortex, base, host }
 }
@@ -73,9 +73,9 @@ describe('desktop core package set', () => {
     expect(() => verifyDesktopCorePackageSet(root, '2.0.0')).toThrow(/does not match Desktop/u)
     expect(() => parseDesktopCorePackageSet({
       schemaVersion: 1,
-      packages: [cortex, base, { ...host, version: '2.0.0' }],
-    }, '1.2.3')).toThrow(/cortex-desktop-host@2\.0\.0 does not match Desktop 1\.2\.3/u)
-    expect(() => parseDesktopCorePackageSet({ schemaVersion: 1, packages: [base, cortex, host] }))
+      packages: [base, cortex, { ...host, version: '2.0.0' }],
+    }, '1.2.3')).toThrow(/@cortex\/desktop-host@2\.0\.0 does not match Desktop 1\.2\.3/u)
+    expect(() => parseDesktopCorePackageSet({ schemaVersion: 1, packages: [cortex, base, host] }))
       .toThrow(/sorted by name/u)
     writeFileSync(join(root, DESKTOP_PACKAGES_DIR, cortex.file), 'changed')
     expect(() => verifyDesktopCorePackageSet(root, '1.2.3')).toThrow(/integrity check failed/u)

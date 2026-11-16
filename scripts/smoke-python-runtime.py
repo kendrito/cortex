@@ -74,14 +74,19 @@ SPAWN_NODE_COMMAND = (
 )
 LEGACY_CUSTOM_DISABLED_ROWS = (
     "agent-instructions",
+    "deliverable-file-references",
+    "file-reference-local",
     "goal",
     "goal-round-driver",
     "command-goal",
     "plan-mode",
+    "present",
     "skill",
     "skill-filesystem",
     "skill-office",
     "workspace-dependencies",
+    "time-context",
+    "tool-ask-user",
     "tool-fs",
     "tool-fs-search",
     "tool-goal",
@@ -869,7 +874,7 @@ def main() -> None:
 
 def smoke_sdk_authoring(base_url: str, executable: Path, update_snapshots: bool) -> None:
     """Query the bundled Python and switch skills without replacing that environment."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     resources = executable.with_name(executable.name.removeprefix("cortex-sdk-runtime-").removesuffix(".exe"))
     manifest = json.loads((resources / "primary-runtime/runtime.json").read_text())
@@ -882,9 +887,18 @@ def smoke_sdk_authoring(base_url: str, executable: Path, update_snapshots: bool)
                 skill.parent.mkdir(parents=True)
                 skill.write_text("---\nname: office-docx\ndescription: CUSTOM_OFFICE_DOCX\n---\nUse the bundled Python for custom document work.\n")
             patch = root / "skills.patch.yml"
-            patch.write_text(json.dumps([{"id": "skill-office", "disabled": True}] if mode == "disabled" else []))
+            # Fix the model-visible clock in this child only; native timers stay live.
+            patch_rows = [
+                {"insert": [{"id": "authoring-clock", "name": (
+                    Path(__file__).resolve().parent / "fixtures/python-sdk-authoring-clock.mjs"
+                ).as_uri()}]},
+                {"id": "time-context", "config": {"timeZone": "UTC"}},
+            ]
+            if mode == "disabled":
+                patch_rows.append({"id": "skill-office", "disabled": True})
+            patch.write_text(json.dumps(patch_rows))
             first = len(MockModelHandler.requests)
-            with DeepSeekHarness(
+            with CortexHarness(
                 provider="deepseek-official", model="smoke-model", cwd=str(root),
                 cortex_bin=str(executable), cortex_home=str(home), patches=(str(patch),),
                 api_key="sk-keyless-smoke", base_url=base_url,
@@ -930,7 +944,7 @@ def smoke_sdk_authoring(base_url: str, executable: Path, update_snapshots: bool)
 
 def smoke_sdk_office(executable: Path) -> None:
     """Relocate the wheel payload and convert a real DOCX with the target platform engine."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-office-") as temporary:
         root = Path(temporary).resolve()
@@ -973,7 +987,7 @@ def smoke_sdk_office(executable: Path) -> None:
             "name": plugin.as_uri(),
             "config": {"input": str(document), "output": str(output), "result": str(result_path)},
         }]}]))
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1053,14 +1067,14 @@ def assert_installed_wheel_environment() -> Path:
 
 def smoke_sdk_live() -> None:
     """Run a real-model, tool-using two-turn task through installed wheels."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
-    api_key = os.environ.get("DEEPSEEK_API_KEY")
-    base_url = os.environ.get("DEEPSEEK_BASE_URL")
+    api_key = os.environ.get("CORTEX_API_KEY")
+    base_url = os.environ.get("CORTEX_BASE_URL")
     if not api_key:
-        raise AssertionError("sdk-live requires DEEPSEEK_API_KEY")
+        raise AssertionError("sdk-live requires CORTEX_API_KEY")
     if not base_url:
-        raise AssertionError("sdk-live requires an explicit DEEPSEEK_BASE_URL")
+        raise AssertionError("sdk-live requires an explicit CORTEX_BASE_URL")
 
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-live-") as temporary:
         root = Path(temporary).resolve()
@@ -1074,7 +1088,7 @@ def smoke_sdk_live() -> None:
             f"content {LIVE_API_SENTINEL}, with no newline or byte-order mark. "
             f"Then reply with exactly {LIVE_API_SENTINEL}.\n{marker}"
         )
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="deepseek-v4-flash",
             cwd=str(root),
@@ -1172,7 +1186,7 @@ def smoke_sdk_default(base_url: str) -> None:
         root = Path(temporary).resolve()
         cortex_home = root / "home"
         sessions = cortex_home / "sessions"
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1202,7 +1216,7 @@ def smoke_sdk_custom(base_url: str, executable: Path) -> None:
         cortex_home = root / "home"
         sessions = cortex_home / "sessions"
         patch = write_advanced_profile_patch(root, "custom.patch.yml", sessions)
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1230,7 +1244,7 @@ def smoke_sdk_minimal(
     base_url: str, executable: Path, update_snapshots: bool, *, in_history: bool = False,
 ) -> None:
     """Exercise the shipped standalone minimal profile through the packaged executable."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     # One mock model serves every scenario of a run, so the snapshot takes this turn's slice.
     first_request = len(MockModelHandler.requests)
@@ -1251,7 +1265,7 @@ def smoke_sdk_minimal(
                 }]},
             ]))
             patches = (str(patch),)
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1286,7 +1300,7 @@ def smoke_sdk_minimal(
 
 def smoke_sdk_dynamic_tools(base_url: str, executable: Path, update_snapshots: bool) -> None:
     """Observe native tool changes through the shipped SDK profile and its durable log."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     first_request = len(MockModelHandler.requests)
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-dynamic-tools-") as temporary:
@@ -1307,7 +1321,7 @@ def smoke_sdk_dynamic_tools(base_url: str, executable: Path, update_snapshots: b
                 "name": (Path(__file__).resolve().parent / "fixtures/python-sdk-dynamic-tools.mjs").as_uri(),
             }]},
         ])
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official", model="smoke-model", cwd=str(root),
             cortex_bin=str(executable), cortex_home=str(cortex_home), patches=(str(patch),),
             env={"CORTEX_PERMISSION_MODE": "danger-full-access", "CORTEX_TELEMETRY_DISABLED": "1"},
@@ -1328,7 +1342,7 @@ def smoke_sdk_dynamic_tools(base_url: str, executable: Path, update_snapshots: b
 
 def smoke_sdk_fs_search(base_url: str, executable: Path) -> None:
     """Exercise real grep and glob spawns through the packaged executable."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-fs-search-") as temporary:
         root = Path(temporary).resolve()
@@ -1339,7 +1353,7 @@ def smoke_sdk_fs_search(base_url: str, executable: Path) -> None:
             {"id": "skill-filesystem", "disabled": True},
             {"id": "tool-fs-search", "config": {"sampleOverCapGlobResults": False}},
         ])
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1362,14 +1376,14 @@ def smoke_sdk_fs_search(base_url: str, executable: Path) -> None:
 
 def smoke_sdk_spawn_node(base_url: str, executable: Path) -> None:
     """A shell command starting with `node` must reach the machine's Node, not the executable."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-spawn-node-") as temporary:
         root = Path(temporary).resolve()
         cortex_home = root / "home"
         sessions = cortex_home / "sessions"
         patch = write_profile_patch(root, "spawn-node.patch.yml", sessions, [])
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1392,7 +1406,7 @@ def smoke_sdk_spawn_node(base_url: str, executable: Path) -> None:
 
 def smoke_sdk_mcp(base_url: str, executable: Path | None) -> None:
     """Discover and call an external stdio MCP tool through the packaged client."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-mcp-") as temporary:
         root = Path(temporary).resolve()
@@ -1402,7 +1416,7 @@ def smoke_sdk_mcp(base_url: str, executable: Path | None) -> None:
         server_script.write_text(MCP_SERVER_SCRIPT)
         patch = write_mcp_patch(root, sessions, server_script)
         discovery_log = server_script.with_suffix(".log")
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1432,7 +1446,7 @@ def smoke_sdk_mcp(base_url: str, executable: Path | None) -> None:
 
 def smoke_sdk_profile_plugin(base_url: str) -> None:
     """Install an external bundle through Python's cortex command and load it in the SDK."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-profile-plugin-") as temporary:
         root = Path(temporary).resolve()
@@ -1487,7 +1501,7 @@ def smoke_sdk_profile_plugin(base_url: str) -> None:
         if "cortex-python-blackbox-plugin" not in manifest["cortex"]["profile"]["bundles"]:
             raise AssertionError(f"cortex plugin did not activate the external bundle: {manifest}")
 
-        harness = DeepSeekHarness(
+        harness = CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1545,7 +1559,7 @@ def smoke_sdk_snapshot(base_url: str, executable: Path, update_snapshots: bool) 
                 "name": str(Path(__file__).resolve().parents[1] / "packages/core/agent-loop/tests/fixtures/serial-created.mjs"),
             }]},
         ])
-        with DeepSeekHarness(
+        with CortexHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -1613,7 +1627,7 @@ def smoke_sdk_snapshot(base_url: str, executable: Path, update_snapshots: bool) 
 
 def smoke_sdk_restart_snapshot(base_url: str, executable: Path, update_snapshots: bool) -> None:
     """Snapshot two isolated sessions across complete SDK runtime restarts."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-restart-") as temporary:
         root = Path(temporary).resolve()
@@ -1623,7 +1637,7 @@ def smoke_sdk_restart_snapshot(base_url: str, executable: Path, update_snapshots
         first_request = len(MockModelHandler.requests)
 
         def run(prompt: str, session_id: str) -> "RunResult":
-            with DeepSeekHarness(
+            with CortexHarness(
                 provider="deepseek-official",
                 model="smoke-model",
                 cwd=str(root),
@@ -1680,7 +1694,7 @@ def smoke_sdk_restart_snapshot(base_url: str, executable: Path, update_snapshots
 
 def smoke_sdk_scheduler_recovery(base_url: str, executable: Path, update_snapshots: bool) -> None:
     """Keep a failed tool turn usable through the real Messages serializer and SDK."""
-    from cortex_harness import DeepSeekHarness
+    from cortex_harness import CortexHarness
 
     first_request = len(MockModelHandler.requests)
     with tempfile.TemporaryDirectory(prefix="cortex-sdk-scheduler-recovery-") as temporary:
@@ -1701,8 +1715,8 @@ def smoke_sdk_scheduler_recovery(base_url: str, executable: Path, update_snapsho
             }]},
         ])
 
-        def connect() -> DeepSeekHarness:
-            return DeepSeekHarness(
+        def connect() -> CortexHarness:
+            return CortexHarness(
                 provider="deepseek-official", model="smoke-model", cwd=str(root),
                 cortex_bin=str(executable), cortex_home=str(cortex_home),
                 patches=(str(base_patch), str(patch)),

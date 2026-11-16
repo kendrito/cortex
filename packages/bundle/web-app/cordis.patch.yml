@@ -76,9 +76,15 @@
     # Skills Manager in Settings: local skills, repositories, backups and Trash.
     - id: skills-manager
       name: '@michengai/dsh-skills-manager'
-    # AIDLC lifecycle for chosen sessions. It always loads (protected) but stays
-    # idle until the person switches it on from its Plugins card; its settings
-    # (kit path, profile, mode) live in this row's volatile config namespace.
+    # The five AIDLC plugin records and the validated writer ctx.aidlcRecords. It
+    # only declares record types, so it loads before the AIDLC plugin that injects it.
+    - id: aidlc-records
+      name: '@cortex/experimental-aidlc'
+
+    # AIDLC lifecycle. Core: it always loads (protected) and is on by default; it
+    # starts by itself when a request needs a plan or with /aidlc on, and its
+    # Plugins card switches it. Its settings (kit path, profile, mode) live in
+    # this row's volatile config namespace.
     - id: aidlc
       name: '@cortex/aidlc'
 
@@ -181,6 +187,14 @@
 
     - id: settings-controller
       name: '@cortex/api-settings-controller'
+
+    # One shared MCP server fleet: servers the owner configures in Settings
+    # plus servers that installed plugins register, with status and recovery
+    # over Remote. Credential templates resolve through the credentials
+    # provider, so the manager starts after it.
+    - id: mcp-manager
+      name: '@cortex/mcp-manager'
+      inject: [credentials]
 
     # Workspace commands and reconnect-safe projection over Typert Remote.
     - id: workspace-controller
@@ -366,6 +380,9 @@
 
     - id: ui-cordis
       name: '@cortex/client-ui-cordis'
+
+    - id: deliverable-file-references
+      name: '@cortex/deliverable-file-references'
 
     # Turn tail: the changed-files card and delivery cards under each closing
     # assistant message. Remove this entry to turn the surface off; the tail

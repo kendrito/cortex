@@ -17,6 +17,7 @@ import {
   readDesktopCorePackageSet,
   verifyDesktopCoreLockfile,
 } from '../src/core-package-set.ts'
+import { PnpmExit, runPnpmWithAbortRetry } from './pnpm-abort-retry.ts'
 import { smokePrimaryRuntime } from './prepare-primary-runtime.ts'
 import { smokePreparedRuntime } from './smoke-prepared-runtime.ts'
 import { prepareRuntimeManifests } from './prepare-runtime-manifests.ts'
@@ -31,7 +32,9 @@ import {
 } from './macos-runtime.ts'
 import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { desktopRuntimeFileExclusion } from './runtime-file-policy.ts'
+import { verifyDesktopIntegrationTree } from './prepare-package-set.ts'
 import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
+import { installElectronNativeBinaries, runtimeNodeRunner } from './electron-native-binaries.ts'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const BUILD_PATHS = resolveDesktopTargetBuildPaths()
@@ -66,7 +69,22 @@ function desktopRelease(): DesktopRelease {
   })
 }
 
+/** The parent environment without settings that would redirect Node or the package manager. */
+function buildToolEnvironment(): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(process.env).filter(([name]) => (
+    name !== 'NODE_OPTIONS' && name !== 'NODE_PATH' && !/^CORTEX_DESKTOP_/u.test(name) && !/^(?:npm|pnpm|corepack)_/iu.test(name)
+  )))
+}
+
+/** Electron as Node with this build's environment: the ABI the packaged Host loads native modules with. */
+const runRuntimeNode = runtimeNodeRunner(NODE, desktopNodeEnvironment(NODE, undefined, buildToolEnvironment()))
+
+/** Run pnpm, once more when it aborts on Windows while exiting (`pnpm-abort-retry.ts`); both commands used here are repeat-safe. */
 function runPnpm(args: readonly string[]): Promise<void> {
+  return runPnpmWithAbortRetry(args, runPnpmOnce)
+}
+
+function runPnpmOnce(args: readonly string[]): Promise<void> {
   return new Promise((resolvePromise, reject) => {
     const [command, ...commandArgs] = args
     if (command === undefined) throw new Error('desktop runtime: pnpm command is required')
@@ -87,9 +105,7 @@ function runPnpm(args: readonly string[]): Promise<void> {
     ], {
       cwd: BUILD_ROOT,
       env: {
-        ...Object.fromEntries(Object.entries(process.env).filter(([name]) => (
-          name !== 'NODE_OPTIONS' && name !== 'NODE_PATH' && !/^CORTEX_DESKTOP_/u.test(name) && !/^(?:npm|pnpm|corepack)_/iu.test(name)
-        ))),
+        ...buildToolEnvironment(),
         NPM_CONFIG_REGISTRY: registry,
         NPM_CONFIG_STORE_DIR: STORE_ROOT,
         NPM_CONFIG_USERCONFIG: userConfig,
@@ -104,7 +120,7 @@ function runPnpm(args: readonly string[]): Promise<void> {
     child.once('error', reject)
     child.once('close', (code, signal) => {
       if (code === 0) resolvePromise()
-      else reject(new Error(`desktop runtime: pnpm exited with ${String(code ?? signal)}`))
+      else reject(new PnpmExit(code, signal))
     })
   })
 }
@@ -153,6 +169,12 @@ async function main(): Promise<void> {
     if (!existsSync(join(CORTEX_OUTPUT_ROOT, 'node_modules', '@deepseek-ai', `libreoffice-kit-${officeEngine}`, 'prebuilds.json'))) {
       throw new Error(`desktop runtime: missing required LibreOffice engine ${officeEngine}`)
     }
+    // Built-in integrations arrive as sealed tarballs (prepare-package-set); the kit must be real, complete files.
+    await packagingStep(process.env.CORTEX_DESKTOP_PACKAGING_RUN_DIR, 'runtime:integrations', async () => {
+      verifyDesktopIntegrationTree(CORTEX_OUTPUT_ROOT, packageSet.packages)
+    })
+    // Before signing and sealing: the binaries written here are part of the inventory.
+    await packagingStep(process.env.CORTEX_DESKTOP_PACKAGING_RUN_DIR, 'runtime:electron-native', () => installElectronNativeBinaries(CORTEX_OUTPUT_ROOT, target, runRuntimeNode))
     if (process.platform === 'darwin') {
       await packagingStep(process.env.CORTEX_DESKTOP_PACKAGING_RUN_DIR, 'sign:cortex-native', () => signMacOSRuntime(CORTEX_OUTPUT_ROOT, resolveDesktopAppId(process.env), resolveMacOSSigningEnvironment(process.env), target.arch, join(BUILD_PATHS.root, 'signature-cache')))
       await packagingStep(process.env.CORTEX_DESKTOP_PACKAGING_RUN_DIR, 'sign:primary-native', () => signMacOSRuntime(join(RUNTIME_ROOT, 'primary-runtime'), resolveDesktopAppId(process.env), resolveMacOSSigningEnvironment(process.env), target.arch, join(BUILD_PATHS.root, 'signature-cache')))

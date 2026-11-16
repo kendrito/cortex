@@ -99,6 +99,7 @@ export const en = {
   welcomeContinueFailed: 'Could not open the workspace. Please try again.',
   checkUpdatesMenu: 'Check for Updates…',
   reloadPageMenu: 'Reload Page',
+  toggleDevToolsMenu: 'Developer tools',
   restartAppHostMenu: 'Restart App and Host',
   updateCheckFailedTitle: 'Update Check Failed',
   updateCheckFailed: 'Could not check for updates. Please try again later.',
@@ -270,6 +271,8 @@ export const zh = {
   welcomeContinueFailed: '无法打开工作区，请重试。',
   checkUpdatesMenu: '检查更新…',
   reloadPageMenu: '刷新页面',
+  // English text: backported rows add no new translations.
+  toggleDevToolsMenu: 'Developer tools',
   restartAppHostMenu: '重启应用与 Host',
   updateCheckFailedTitle: '更新检查失败',
   updateCheckFailed: '检查更新失败，请稍后重试。',

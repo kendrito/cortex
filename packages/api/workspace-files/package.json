@@ -55,7 +55,8 @@
     "@cortex/deque": "workspace:*",
     "@cortex/typert-protocol": "workspace:*",
     "@cortex/schemastery": "workspace:~",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "@cortex/util-ripgrep": "workspace:*"
   },
   "peerDependencies": {
     "@cortex/cordis": "workspace:~"
@@ -71,7 +72,9 @@
     "@cortex/sandbox-policy": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/session-persistence": "workspace:*",
-    "@cortex/util-workspace-path": "workspace:*"
+    "@cortex/util-workspace-path": "workspace:*",
+    "@cortex/subprocess": "workspace:*",
+    "@cortex/subprocess-local": "workspace:*"
   },
   "files": [
     "lib/index.js",

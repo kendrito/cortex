@@ -110,14 +110,19 @@ describe('todo snapshot invariants', () => {
     ] })).toThrow(/outside any open turn/)
   })
 
-  it('tracks events committed before a prepared session is announced', async () => {
+  it('tracks the seeded open turn of a prepared session when it is announced', async () => {
     const ctx = await setup()
-    const session = ctx.sessions.prepare(SessionId('todo-prepared'))
+    const session = ctx.sessions.prepare(SessionId('todo-prepared'), { seed: [
+      { type: 'turn/start', seq: SessionSeq(0), time: 1, data: { turn: 1 } },
+    ] })
     const detach = ctx.sessions.enter(session)
     try {
-      session.append('turn/start', { turn: 1 })
-      expect(() => session.append('todo/write', { todos: [] })).not.toThrow()
+      // Store-owned Sessions refuse appends until session/created completes, so
+      // the seed is the only way events precede the announcement.
+      expect(() => session.append('turn/end', { turn: 1, reason: { kind: 'completed' } }))
+        .toThrow(/cannot append before session\/created completes/)
       ctx.sessions.announce(session)
+      expect(() => session.append('todo/write', { todos: [] })).not.toThrow()
       session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
       expect(() => session.append('todo/write', { todos: [] })).toThrow(/outside any open turn/)
     } finally {

@@ -1,0 +1,9 @@
+# A capability pack's metadata. `applies_to` powers discovery; it does not
+# auto-select the pack — selection stays explicit in the AgentSpec.
+schema_version: 1
+id: "python/idioms"
+version: "1.0.0"
+summary: "Python conventions this project expects."
+applies_to:
+  - "python"
+budget_hint_bytes: 8000

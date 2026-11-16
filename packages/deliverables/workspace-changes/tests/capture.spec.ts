@@ -2,7 +2,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { captureFile, mutationPath, sameCapture } from '../src/capture.ts'
+import { captureFile, mutationPath, mutationPaths, sameCapture } from '../src/capture.ts'
 import { scratchDir } from './support.ts'
 
 const cleanups: Array<() => Promise<unknown>> = []
@@ -62,5 +62,34 @@ describe('mutationPath', () => {
     expect(mutationPath('edit', { file_path: 'a.txt', old_string: 'x' })).toBeUndefined()
     expect(mutationPath('str_replace_editor', { command: 'view', path: 'b.txt' })).toBeUndefined()
     expect(mutationPath('str_replace_editor', { command: 'create', path: '' })).toBeUndefined()
+  })
+})
+
+describe('mutationPaths', () => {
+  const patch = (...lines: string[]) => ['*** Begin Patch', ...lines, '*** End Patch'].join('\n')
+
+  it('names the single path of write, edit, and mutating editor calls', () => {
+    expect(mutationPaths('write', { file_path: 'a.txt', content: 'x' })).toEqual(['a.txt'])
+    expect(mutationPaths('str_replace_editor', { command: 'insert', path: 'b.txt', insert_line: 1, new_str: 'i' })).toEqual(['b.txt'])
+    expect(mutationPaths('read', { file_path: 'a.txt' })).toEqual([])
+  })
+
+  it('names every file an apply_patch call adds, updates, deletes, or moves, once each', () => {
+    expect(mutationPaths('apply_patch', { input: patch(
+      '*** Add File: new.txt', '+n',
+      '*** Update File: a.txt', '@@', '-x', '+y',
+      '*** Delete File: gone.txt',
+      '*** Update File: src/old.ts', '*** Move to: src/new.ts', '@@', '-p', '+q',
+      '*** Update File: a.txt', '@@', '-y', '+z',
+    ) })).toEqual(['new.txt', 'a.txt', 'gone.txt', 'src/old.ts', 'src/new.ts'])
+  })
+
+  it('names nothing for a patch the tool would reject or arguments without patch text', () => {
+    expect(mutationPaths('apply_patch', { input: 'not a patch' })).toEqual([])
+    // A Move to after a hunk is hunk content the parser rejects.
+    expect(mutationPaths('apply_patch', { input: patch('*** Update File: a.txt', '@@', '-x', '+y', '*** Move to: b.txt') })).toEqual([])
+    expect(mutationPaths('apply_patch', { input: 3 })).toEqual([])
+    expect(mutationPaths('apply_patch', undefined)).toEqual([])
+    expect(mutationPaths('apply_patch', ['*** Begin Patch'])).toEqual([])
   })
 })

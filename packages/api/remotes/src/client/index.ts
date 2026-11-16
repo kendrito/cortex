@@ -11,6 +11,8 @@ import scheduleRemote from '@cortex/schedule/remote'
 import llmRemote from '@cortex/llm/remote'
 import dynamicRemote from '@cortex/cordis-host-runner/remote'
 import pluginManagerRemote from '@cortex/plugin-manager/remote'
+import mcpManagerRemote from '@cortex/mcp-manager/remote'
+import toolResultsRemote from '@cortex/client-ui-trajectory/remote'
 import pluginRegistryProbeRemote from '@cortex/client-ui-plugin-manager/remote'
 import pluginInventoryRemote from '@cortex/host-plugin-inventory/remote'
 import messageFeedbackRemote from '@cortex/message-feedback/remote'
@@ -33,8 +35,11 @@ export type {
   PluginChange, PluginEntryId, PluginInfo, PluginInspectProblem, PluginInstallCancellation, PluginInstallFailureKind,
   PluginInstallLogChunk, PluginInstallProgress, PluginInstallRequestId, PluginRegistries, PluginSpecInspection, ReadOnlyReason, Registry,
 } from '@cortex/plugin-manager/types'
+export type { McpManagedServerStatus, McpManagedServerView } from '@cortex/mcp-manager/types'
 export type {} from '@cortex/plugin-manager/remote'
+export type {} from '@cortex/mcp-manager/remote'
 export type {} from '@cortex/client-ui-plugin-manager/remote'
+export type {} from '@cortex/client-ui-trajectory/remote'
 export type { PluginInventorySnapshot } from '@cortex/host-plugin-inventory/types'
 export type {} from '@cortex/agent-preset-registry/remote'
 export type {} from '@cortex/user-questions/remote'
@@ -177,7 +182,8 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
     for (const contribution of [
       agentPresetsRemote, commandsRemote, settingsControllerRemote,
       goalsRemote, llmRemote, dynamicRemote, scheduleRemote,
-      pluginInventoryRemote, pluginManagerRemote, pluginRegistryProbeRemote, messageFeedbackRemote, sessionFeedbackRemote,
+      pluginInventoryRemote, pluginManagerRemote, mcpManagerRemote, pluginRegistryProbeRemote,
+      toolResultsRemote, messageFeedbackRemote, sessionFeedbackRemote,
       fileUploadsRemote, sessionReferencesRemote,
       permissionPresetsRemote, subagentsRemote, sessionRemote, jobRemote, workspaceRemote, workspaceFilesRemote, terminalRemote,
       officeToPdfRemote, userQuestionsRemote,

@@ -1,5 +1,10 @@
+import SessionProjectionRegistry from '@cortex/session-projection'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { provideWorkingDirectoryFixture, unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox } from '@cortex/agent-loop-testkit'
 import { Context } from '@cortex/cordis'
 import { ToolCallId } from '@cortex/llm'
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '@cortex/session'
@@ -42,6 +47,7 @@ async function agent(ctx: Context, cwd: string | undefined): Promise<Agent> {
     id,
     options: {},
     session,
+    model: unsupportedModel(),
     inbox: unsupportedInbox(),
     status: 'idle',
     ctx: scope.ctx,
@@ -111,6 +117,8 @@ class StubPtySession implements TerminalBackendSession {
   closed: string[] = []
   mode: StubMode
   sends = 0
+  /** Every text the tool typed into this shell, in order. */
+  texts: string[] = []
   pendingText = ''
   historyTruncated = false
   throwOnSend = false
@@ -122,6 +130,7 @@ class StubPtySession implements TerminalBackendSession {
 
   startSend(request: TerminalSendRequest): TerminalSendOperation {
     this.sends += 1
+    this.texts.push(request.text)
     if (request.text.startsWith('stty -echo')) {
       if (this.mode === 'init-exit') {
         this.statusValue = { kind: 'exited', exitCode: 1, signal: null }
@@ -307,6 +316,7 @@ async function setup(
   contexts.push(ctx)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(TerminalSessionService)
   const stub = stubBackend(initialMode)
@@ -688,7 +698,10 @@ describe('tool-bash-persistent', () => {
     'fails initialization and closes the unusable shell for %s',
     async (mode) => {
       const { ctx, owner, stub } = await setup({ backendType: 'stub' }, mode)
-      expect((await call(ctx, owner, 'pwd')).isError).toBe(true)
+      expect(await call(ctx, owner, 'pwd')).toMatchObject({
+        isError: true,
+        error: { info: { name: 'TerminalError', code: 'INIT_REJECTED' } },
+      })
       expect(stub.sessions[0]?.closed).toContain('persistent bash initialization failed')
     },
   )
@@ -715,6 +728,7 @@ describe('tool-bash-persistent', () => {
     contexts.push(ctx)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(TerminalSessionService)
     const spawnStarted = Promise.withResolvers<undefined>()
@@ -744,8 +758,13 @@ describe('tool-bash-persistent', () => {
 
   it('rejects invalid config and invalid calls', async () => {
     const { ctx, owner, stub } = await setup()
-    expect((await call(ctx, undefined, 'pwd')).isError).toBe(true)
-    expect(text(await call(ctx, owner, ' '))).toContain('command must be a non-empty string')
+    expect(await call(ctx, undefined, 'pwd')).toMatchObject({
+      isError: true,
+      error: { info: { name: 'ToolContextUnavailableError', code: 'TOOL_CONTEXT_UNAVAILABLE' } },
+    })
+    const blank = await call(ctx, owner, ' ')
+    expect(text(blank)).toContain('command must be a non-empty string')
+    expect(blank).toMatchObject({ isError: true, error: { info: { name: 'ToolArgsError', code: 'INVALID_ARGS' } } })
 
     const controller = new AbortController()
     controller.abort(new Error('caller stopped'))
@@ -765,4 +784,78 @@ describe('tool-bash-persistent', () => {
       ToolBashPersistent.apply(new Context(), { description: ' ' })
     }).toThrow('description must be non-empty')
   })
+
+  it('disables input echo and history expansion before the first command', async () => {
+    const { ctx, owner, stub } = await setup()
+    await call(ctx, owner, 'echo hi!!')
+    expect(stub.sessions[0]?.texts[0]).toBe('stty -echo; set +H')
+  })
+})
+
+/**
+ * A real bash for the history-expansion cases. `CORTEX_TEST_BASH` wins; on
+ * Windows the MSYS bash of Git for Windows is used (System32\bash.exe is the
+ * WSL launcher and is never picked). Undefined skips those cases.
+ */
+function realBash(): string | undefined {
+  const configured = process.env.CORTEX_TEST_BASH
+  if (configured !== undefined && configured !== '') return configured
+  if (process.platform !== 'win32') return ['/bin/bash', '/usr/bin/bash'].find(path => existsSync(path))
+  const execPath = spawnSync('git', ['--exec-path'], { encoding: 'utf8' })
+  const roots = [
+    ...execPath.status === 0 ? [join(execPath.stdout.trim(), '..', '..', '..')] : [],
+    ...process.env.ProgramFiles === undefined ? [] : [join(process.env.ProgramFiles, 'Git')],
+  ]
+  return roots.map(root => join(root, 'usr', 'bin', 'bash.exe')).find(path => existsSync(path))
+}
+
+const bash = realBash()
+
+/**
+ * Types `lines` into an interactive bash (history expansion is on by default
+ * there, as in the PTY the tool drives) and returns its stdout. Prompts and
+ * diagnostics go to stderr. HOME and HISTFILE point into `cwd`, so the
+ * history file bash writes on exit stays in the throwaway directory.
+ */
+function interactiveBash(shell: string, lines: readonly string[], cwd: string): string {
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: cwd, HISTFILE: join(cwd, '.bash_history') }
+  const pathKey = Object.keys(env).find(key => key.toUpperCase() === 'PATH') ?? 'PATH'
+  env[pathKey] = `${dirname(shell)}${delimiter}${env[pathKey] ?? ''}`
+  const result = spawnSync(shell, ['--norc', '--noprofile', '-i'], {
+    cwd,
+    env,
+    input: `${lines.join('\n')}\nexit\n`,
+    encoding: 'utf8',
+    timeout: 20_000,
+  })
+  if (result.error !== undefined) throw result.error
+  return result.stdout.replaceAll('\r\n', '\n')
+}
+
+describe.skipIf(bash === undefined)('tool-bash-persistent lines in a real interactive bash', () => {
+  it('keeps `!` sequences intact through the setup and wrapper lines', async () => {
+    const shell = bash ?? ''
+    const { ctx, owner, stub } = await setup()
+    await call(ctx, owner, "echo '<!doctype html>' > page.html; cat page.html; echo 'it'; echo hi!!")
+    const [setupLine = '', wrapped = ''] = stub.sessions[0]?.texts ?? []
+    expect(setupLine).toBe('stty -echo; set +H')
+    const start = /__CORTEX_PERSISTENT_BASH_START_[^_]+(?:-[^_]+)*__/.exec(wrapped)?.[0]
+    const end = /__CORTEX_PERSISTENT_BASH_END_[^:]+:/.exec(wrapped)?.[0]
+    expect(start).toBeDefined()
+    expect(end).toBeDefined()
+
+    const cwd = mkdtempSync(join(tmpdir(), 'cortex-persistent-bash-'))
+    try {
+      // The exact lines the tool types: the command runs once, unchanged.
+      expect(interactiveBash(shell, [setupLine, wrapped], cwd))
+        .toContain(`${start ?? ''}\n<!doctype html>\nit\nhi!!\n${end ?? ''}0\n`)
+      // The setup line itself switches expansion off for raw input too.
+      expect(interactiveBash(shell, [setupLine, 'echo one', 'echo hi!!'], cwd)).toBe('one\nhi!!\n')
+      // Control: the old setup line leaves expansion on, and `!!` is rewritten
+      // to the previous command. This proves the bash above really expands.
+      expect(interactiveBash(shell, ['stty -echo', 'echo one', 'echo hi!!'], cwd)).toBe('one\nhiecho one\n')
+    } finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
+  }, 60_000)
 })

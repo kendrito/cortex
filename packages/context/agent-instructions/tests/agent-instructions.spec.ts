@@ -5,14 +5,15 @@ import { tmpdir } from 'node:os'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { Context } from '@cortex/cordis'
 import Loader from '@cortex/cordis-plugin-loader'
+import type { Config as AgentInstructionsConfig } from '@cortex/agent-instructions'
 import * as AgentInstructions from '@cortex/agent-instructions'
 import LlmRuntime, { createUserMessage, ToolCallId, type Message, type MessageSource, type StreamChunk } from '@cortex/llm'
 import type { ContextFormed } from '@cortex/llm'
 import SessionStore, { SessionId, SessionSeq, type SessionEvent, type SurfaceIntent, type UserMessage } from '@cortex/session'
 import SessionProjectionRegistry from '@cortex/session-projection'
 import AgentRegistry, { agentEvents, type Agent } from '@cortex/agent'
-import AgentLoop, { turnBoundaryProjectionDefinition } from '@cortex/agent-loop'
-import { FileSystem, FsTargetKey, FsVersion } from '@cortex/fs'
+import AgentLoop from '@cortex/agent-loop'
+import { FileSystem, FsError, FsTargetKey, FsVersion } from '@cortex/fs'
 import type {
   FsDirEntry,
   FsEditOutcome,
@@ -43,7 +44,14 @@ import {
   type InstructionVersionCache,
 } from '../src/state.ts'
 import { resolveConfig } from '../src/config.ts'
-import { candidateScopeKey, renderInstructionChanges, renderAgentInstructionSet, USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE } from '../src/render.ts'
+import {
+  candidateScopeKey,
+  renderInstructionChanges,
+  renderAgentInstructionSet,
+  USER_GLOBAL_DIRECTORY,
+  USER_GLOBAL_FILE,
+  type ChangeRenderItem,
+} from '../src/render.ts'
 import { MockAdapter, textResponse, toolCallResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 import {
   mountAgentLoopTestDependencies,
@@ -67,6 +75,52 @@ function checkpointSource(compactionId: string): CheckpointSource {
 
 /** Per-candidate reconciliation scope key: directory paired with the file name. */
 const sk = (directory: string, candidateName: string): string => candidateScopeKey(directory, candidateName)
+
+/** Intro of a baseline rendered with the full workspace-instruction guidance. */
+const baselineIntro = 'The following workspace instructions may be relevant to your work. '
+  + 'Use them as guidance when applicable. More specific instructions take precedence over broader ones. '
+  + 'They do not override system, developer, or direct user instructions.'
+
+/** Guidance that follows the applicability sentence of every additional-instructions section. */
+const additionalGuidance = 'Use them as guidance when relevant; more specific instructions take precedence. '
+  + 'They do not override system, developer, or direct user instructions.'
+
+/** Applicability sentence of an additional-instructions section for the user-global file. */
+const userGlobalApplies = `These instructions apply to work under \`${USER_GLOBAL_DIRECTORY}\`. ${additionalGuidance}`
+
+/** Model-facing path and fixture absolute path of the default user-global instruction file. */
+const userGlobalPath = '~/.cortex/AGENTS.md'
+const userGlobalAbsolute = '/home/user/.cortex/AGENTS.md'
+
+/** Five 5,000-byte project files from the root down four 10-character directories, with a long budget marker. */
+const deepProjectFiles = [
+  'AGENTS.md',
+  'aaaaaaaaaa/AGENTS.md',
+  'aaaaaaaaaa/bbbbbbbbbb/AGENTS.md',
+  'aaaaaaaaaa/bbbbbbbbbb/cccccccccc/AGENTS.md',
+  'aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddd/AGENTS.md',
+].map(displayPath => ({ absolutePath: `/repo/${displayPath}`, displayPath, content: 'p'.repeat(5000) }))
+
+/** Budget marker of {@link deepProjectFiles} rendered alone under a `maxBytes` too small to keep any of their content. */
+function deepProjectMarker(maxBytes: number): string {
+  return `Workspace instruction budget ${String(maxBytes)} bytes: omitted AGENTS.md, aaaaaaaaaa/AGENTS.md, `
+    + 'aaaaaaaaaa/bbbbbbbbbb/AGENTS.md, aaaaaaaaaa/bbbbbbbbbb/cccccccccc/AGENTS.md; '
+    + 'truncated aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddd/AGENTS.md from 5000 to 0 bytes'
+}
+
+/** A plain ASCII instruction file of `kib` KiB at a `~/` user-global or project display path. */
+function kibInstruction(displayPath: string, kib: number): { absolutePath: string; displayPath: string; content: string } {
+  return {
+    absolutePath: displayPath.startsWith('~/') ? `/home/user/${displayPath.slice(2)}` : `/repo/${displayPath}`,
+    displayPath,
+    content: 'x'.repeat(kib * 1024),
+  }
+}
+
+/** One user-global instruction fixture with the given content. */
+function userGlobalFile(content: string): { absolutePath: string; displayPath: string; content: string } {
+  return { absolutePath: userGlobalAbsolute, displayPath: userGlobalPath, content }
+}
 
 const testToolSignal = new AbortController().signal
 const isolatedInboxCtx = new Context()
@@ -94,6 +148,10 @@ async function write(path: string, content: string): Promise<void> {
 }
 
 class RecordingFileSystem extends FileSystem {
+  override async patchText(): Promise<never> { throw new FsError('patch unsupported by test provider', 'FS_IO_ERROR') }
+  override async deleteFile(): Promise<never> { throw new FsError('delete unsupported by test provider', 'FS_IO_ERROR') }
+  override async moveFile(): Promise<never> { throw new FsError('move unsupported by test provider', 'FS_IO_ERROR') }
+
   override watch(): never { throw new Error('Fixture does not support watching') }
   entries = new Map<string, { type: FsInfo['type']; content?: string; version?: FsVersion }>()
   missingOnResolve = new Set<string>()
@@ -212,19 +270,19 @@ class BlockingReadFileSystem extends RecordingFileSystem {
   }
 }
 
-async function mountAgentInstructionsPlugin(ctx: Context, config: AgentInstructions.Config): Promise<Awaited<ReturnType<Context['plugin']>>> {
+async function mountAgentInstructionsPlugin(ctx: Context, config: AgentInstructionsConfig): Promise<Awaited<ReturnType<Context['plugin']>>> {
   if (ctx.get('workingDirectory') === undefined) provideWorkingDirectoryFixture(ctx)
-  if (ctx.get('sessionProjections') === undefined) await ctx.plugin(SessionProjectionRegistry)
-  ctx.sessionProjections.register(turnBoundaryProjectionDefinition)
+  if (ctx.get('sessionProjections') === undefined) if (ctx.get('sessionProjections') === undefined) await ctx.plugin(SessionProjectionRegistry)
+  if (ctx.get('agents') === undefined) await ctx.plugin(AgentRegistry)
   return ctx.plugin(AgentInstructions, config)
 }
 
-async function mountAgentInstructions(ctx: Context, config: AgentInstructions.Config): Promise<Awaited<ReturnType<Context['plugin']>>> {
+async function mountAgentInstructions(ctx: Context, config: AgentInstructionsConfig): Promise<Awaited<ReturnType<Context['plugin']>>> {
   await ctx.plugin(LocalFileSystem, { cwd: '/' })
   return mountAgentInstructionsPlugin(ctx, config)
 }
 
-async function mountFileToolsAndAgentInstructions(ctx: Context, config: AgentInstructions.Config): Promise<Awaited<ReturnType<Context['plugin']>>> {
+async function mountFileToolsAndAgentInstructions(ctx: Context, config: AgentInstructionsConfig): Promise<Awaited<ReturnType<Context['plugin']>>> {
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(LocalFileSystem, { cwd: '/' })
@@ -286,7 +344,7 @@ async function agentInstructionsOf(agent: Agent): Promise<UserMessage> {
 
 async function syncAgentInstructions(ctx: Context, agent: Agent): Promise<void> {
   await agentEvents(ctx, agent).waterfall(
-    'agent/pre-step', { messages: [], turn: 1, step: 1, signal: testToolSignal },
+    'agent/pre-step', { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal: testToolSignal },
     async () => ({ kind: 'enter' as const, messages: [] }),
   )
 }
@@ -321,13 +379,13 @@ async function composeBaselinePrefix(ctx: Context, agent: TestAgent): Promise<Me
   const signal = new AbortController().signal
   await agentEvents(ctx, agent).waterfall(
     'agent/pre-step',
-    { messages: [], turn: 1, step: 1, signal },
+    { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal },
     () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
   )
   const claimed = claimInbox(agent, 'next-step')
   const decision = await agentEvents(ctx, agent).waterfall(
     'agent/pre-step',
-    { messages: claimed, turn: 1, step: 2, signal },
+    { modelSelection: { provider: 'mock', model: 'mock' }, messages: claimed, turn: 1, step: 2, signal },
     () => Promise.resolve({ kind: 'enter' as const, messages: claimed }),
   )
   const entered = decision.kind === 'enter' ? decision.messages : []
@@ -1037,6 +1095,524 @@ describe('workspace context rendering', () => {
 
     expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(51)
   })
+
+  it('renders a user-global file and project files that fit one budget as one unmarked chain', () => {
+    const rendered = renderAgentInstructions([
+      userGlobalFile('Prefer pnpm.'),
+      { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root rules' },
+      { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'package rules' },
+    ], { maxBytes: 65536 })
+
+    expect(rendered).toEqual({
+      text: [
+        '<system-reminder>',
+        baselineIntro,
+        '',
+        `Instructions from: ${userGlobalPath}`,
+        '',
+        'Prefer pnpm.',
+        '',
+        'Instructions from: AGENTS.md',
+        '',
+        'root rules',
+        '',
+        'Instructions from: pkg/AGENTS.md',
+        '',
+        'package rules',
+        '</system-reminder>',
+      ].join('\n'),
+      omitted: [],
+      truncated: [],
+    })
+  })
+
+  it.each([
+    {
+      layout: '20/30/20 KiB',
+      files: [kibInstruction(userGlobalPath, 20), kibInstruction('AGENTS.md', 30), kibInstruction('pkg/AGENTS.md', 20)],
+    },
+    { layout: '40/30 KiB', files: [kibInstruction(userGlobalPath, 40), kibInstruction('AGENTS.md', 30)] },
+    { layout: '63.5/8 KiB', files: [kibInstruction(userGlobalPath, 63.5), kibInstruction('AGENTS.md', 8)] },
+  ])('keeps every file of the $layout layout when each chain fits its own budget', ({ files }) => {
+    const { rendered, included } = renderAgentInstructionSet(files, { maxBytes: 65536 })
+
+    expect(rendered.omitted).toEqual([])
+    expect(rendered.truncated).toEqual([])
+    expect(included).toEqual(files)
+    expect(rendered.text).toBe(renderAgentInstructions(files, { maxBytes: 1_048_576 }).text)
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeGreaterThan(65536)
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 65536)
+  })
+
+  it('truncates an oversized user-global file within its own budget while the project chain renders whole', () => {
+    const userGlobal = kibInstruction(userGlobalPath, 70)
+    const files = [
+      userGlobal,
+      { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root rule' },
+      { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'package rule' },
+    ]
+    const truncated = [{ displayPath: userGlobalPath, originalBytes: 71680, includedBytes: 65123 }]
+
+    const { rendered, included } = renderAgentInstructionSet(files, { maxBytes: 65536 })
+
+    expect(rendered).toEqual({
+      text: [
+        '<system-reminder>',
+        `Workspace instruction budget 65536 bytes: truncated ${userGlobalPath} from 71680 to 65123 bytes`,
+        '',
+        baselineIntro,
+        '',
+        `Instructions from: ${userGlobalPath}`,
+        '',
+        userGlobal.content.slice(0, 65123),
+        '',
+        'Instructions from: AGENTS.md',
+        '',
+        'root rule',
+        '',
+        'Instructions from: pkg/AGENTS.md',
+        '',
+        'package rule',
+        '</system-reminder>',
+      ].join('\n'),
+      omitted: [],
+      truncated,
+    })
+    expect(included).toEqual(files)
+    expect(renderAgentInstructions([userGlobal], { maxBytes: 65536 }).truncated).toEqual(truncated)
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 65536)
+  })
+
+  it('records the same omission and truncation for an over-budget project chain as rendering it alone', () => {
+    const project = [
+      { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root '.repeat(200) },
+      { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'leaf '.repeat(100) },
+    ]
+    const projectAlone = renderAgentInstructions(project, { maxBytes: 600 })
+
+    const rendered = renderAgentInstructions([userGlobalFile('Prefer pnpm.'), ...project], { maxBytes: 600 })
+
+    expect(projectAlone.omitted.map(file => file.displayPath)).toEqual(['AGENTS.md'])
+    expect(rendered.omitted).toEqual(projectAlone.omitted)
+    expect(rendered.truncated).toEqual(projectAlone.truncated)
+    expect(rendered.text).toBe([
+      '<system-reminder>',
+      'Workspace instruction budget 600 bytes: omitted AGENTS.md; truncated pkg/AGENTS.md from 500 to 186 bytes',
+      '',
+      baselineIntro,
+      '',
+      `Instructions from: ${userGlobalPath}`,
+      '',
+      'Prefer pnpm.',
+      '',
+      'Instructions from: pkg/AGENTS.md',
+      '',
+      'leaf '.repeat(100).slice(0, 186),
+      '</system-reminder>',
+    ].join('\n'))
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 600)
+  })
+
+  it('keeps a user-global file that fills its budget exactly while the project chain fits only its notice and empty heading', () => {
+    const userGlobal = userGlobalFile('No npm')
+    const project = [
+      { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'r'.repeat(1000) },
+      { absolutePath: '/repo/packages/app/AGENTS.md', displayPath: 'packages/app/AGENTS.md', content: 'a'.repeat(1000) },
+      {
+        absolutePath: '/repo/packages/app/src/feature/AGENTS.md',
+        displayPath: 'packages/app/src/feature/AGENTS.md',
+        content: 'f'.repeat(1000),
+      },
+    ]
+    expect(Buffer.byteLength(renderAgentInstructions([userGlobal], { maxBytes: 320 }).text, 'utf8')).toBe(320)
+    expect(renderAgentInstructions(project, { maxBytes: 320 }).text).toMatch(/^Workspace instruction budget 320 bytes: /)
+
+    const { rendered, included } = renderAgentInstructionSet([userGlobal, ...project], { maxBytes: 320 })
+
+    expect(rendered.text).toBe([
+      '<system-reminder>',
+      'Workspace instruction budget 320 bytes: omitted AGENTS.md, packages/app/AGENTS.md; '
+      + 'truncated packages/app/src/feature/AGENTS.md from 1000 to 0 bytes',
+      '',
+      baselineIntro,
+      '',
+      `Instructions from: ${userGlobalPath}`,
+      '',
+      'No npm',
+      '',
+      'Instructions from: packages/app/src/feature/AGENTS.md',
+      '',
+      '',
+      '</system-reminder>',
+    ].join('\n'))
+    expect(rendered.text.split(baselineIntro)).toHaveLength(2)
+    expect(included).toEqual([userGlobal])
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 320)
+  })
+
+  it('keeps a user-global file that fills its budget exactly while the project chain fits only its bare notice', () => {
+    const userGlobal = userGlobalFile('g'.repeat(2))
+    expect(Buffer.byteLength(renderAgentInstructions([userGlobal], { maxBytes: 316 }).text, 'utf8')).toBe(316)
+    expect(renderAgentInstructions(deepProjectFiles, { maxBytes: 316 }).text).toBe(deepProjectMarker(316))
+
+    const { rendered, included } = renderAgentInstructionSet([userGlobal, ...deepProjectFiles], { maxBytes: 316 })
+
+    expect(rendered.text).toBe([
+      '<system-reminder>',
+      deepProjectMarker(316),
+      '',
+      baselineIntro,
+      '',
+      `Instructions from: ${userGlobalPath}`,
+      '',
+      'g'.repeat(2),
+      '</system-reminder>',
+    ].join('\n'))
+    expect(included).toEqual([userGlobal])
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 316)
+  })
+
+  it('merges a frameless project chain at exactly twice the budget and falls back to one budget one byte above', () => {
+    const userGlobal = (bytes: number): { absolutePath: string; displayPath: string; content: string } => userGlobalFile('g'.repeat(bytes))
+    const deepestHeading = 'Instructions from: aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddd/AGENTS.md'
+    expect(renderAgentInstructions(deepProjectFiles, { maxBytes: 318 }).text).toBe(`${deepProjectMarker(318)}\n\n${deepestHeading}\n\n`)
+    expect(renderAgentInstructions([userGlobal(3)], { maxBytes: 318 })).toMatchObject({ omitted: [], truncated: [] })
+
+    const atBound = renderAgentInstructionSet([userGlobal(2), ...deepProjectFiles], { maxBytes: 318 })
+    const overBound = renderAgentInstructionSet([userGlobal(3), ...deepProjectFiles], { maxBytes: 318 })
+
+    expect(atBound.rendered.text).toBe([
+      '<system-reminder>',
+      deepProjectMarker(318),
+      '',
+      baselineIntro,
+      '',
+      `Instructions from: ${userGlobalPath}`,
+      '',
+      'g'.repeat(2),
+      '',
+      deepestHeading,
+      '',
+      '',
+      '</system-reminder>',
+    ].join('\n'))
+    expect(Buffer.byteLength(atBound.rendered.text, 'utf8')).toBe(2 * 318)
+    expect(atBound.included).toEqual([userGlobal(2)])
+    expect(overBound.rendered.text).toBe(`Workspace instruction budget 318 bytes: omitted ${userGlobalPath}, AGENTS.md, aaaaaaaaaa/AGENTS.md, `
+      + 'aaaaaaaaaa/bbbbbbbbbb/AGENTS.md, aaaaaaaaaa/bbbbbbbbbb/cccccccccc/AGENTS.md; '
+      + 'truncated aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddd/AGENTS.md from 5000 to 0 bytes')
+    expect(overBound.rendered.omitted[0]).toEqual({ absolutePath: userGlobalAbsolute, displayPath: userGlobalPath })
+    expect(overBound.included).toEqual([])
+  })
+
+  it('keeps both chains whole when each fills its budget exactly and truncates both one byte lower', () => {
+    const files = [
+      userGlobalFile('g'.repeat(286)),
+      { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'p'.repeat(296) },
+    ]
+    for (const file of files) {
+      expect(Buffer.byteLength(renderAgentInstructions([file], { maxBytes: 600 }).text, 'utf8')).toBe(600)
+    }
+
+    const exact = renderAgentInstructionSet(files, { maxBytes: 600 })
+    const below = renderAgentInstructionSet(files, { maxBytes: 599 })
+
+    expect(exact.rendered).toEqual({ text: renderAgentInstructions(files, { maxBytes: 928 }).text, omitted: [], truncated: [] })
+    expect(Buffer.byteLength(exact.rendered.text, 'utf8')).toBe(928)
+    expect(exact.included).toEqual(files)
+    expect(below.rendered.text.split('\n')[1]).toBe(
+      `Workspace instruction budget 599 bytes: truncated ${userGlobalPath} from 286 to 192 bytes, AGENTS.md from 296 to 212 bytes`,
+    )
+    expect(below.rendered.omitted).toEqual([])
+    expect(below.included).toEqual(files)
+    expect(Buffer.byteLength(below.rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 599)
+  })
+
+  it('frames both chains under the compact intro when neither chain fits the full intro', () => {
+    const rendered = renderAgentInstructions([
+      userGlobalFile('g'.repeat(1000)),
+      { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'p'.repeat(1000) },
+    ], { maxBytes: 300 })
+
+    expect(rendered.text).toBe([
+      '<system-reminder>',
+      `Workspace instruction budget 300 bytes: truncated ${userGlobalPath} from 1000 to 45 bytes, pkg/AGENTS.md from 1000 to 57 bytes`,
+      '',
+      'Workspace instructions were omitted or truncated to fit the configured byte budget.',
+      '',
+      `Instructions from: ${userGlobalPath}`,
+      '',
+      'g'.repeat(45),
+      '',
+      'Instructions from: pkg/AGENTS.md',
+      '',
+      'p'.repeat(57),
+      '</system-reminder>',
+    ].join('\n'))
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 300)
+  })
+
+  it('frames the budget notices of both chains without an intro when neither chain fits a frame of its own', () => {
+    const { rendered, included } = renderAgentInstructionSet([
+      userGlobalFile('g'.repeat(1000)),
+      { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'p'.repeat(1000) },
+    ], { maxBytes: 150 })
+
+    expect(rendered.text).toBe([
+      '<system-reminder>',
+      `Workspace instruction budget 150 bytes: truncated ${userGlobalPath} from 1000 to 0 bytes, pkg/AGENTS.md from 1000 to 0 bytes`,
+      '',
+      `Instructions from: ${userGlobalPath}`,
+      '',
+      '',
+      '',
+      'Instructions from: pkg/AGENTS.md',
+      '',
+      '',
+      '</system-reminder>',
+    ].join('\n'))
+    expect(included).toEqual([])
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 150)
+  })
+
+  it('falls back to the single-budget notice when the merged chain notices would exceed twice the budget', () => {
+    const rendered = renderAgentInstructions([
+      userGlobalFile('g'.repeat(1000)),
+      { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'p'.repeat(1000) },
+    ], { maxBytes: 50 })
+
+    expect(rendered).toEqual({
+      text: 'Workspace instruction budget 50 bytes: omitted ~/.',
+      omitted: [{ absolutePath: userGlobalAbsolute, displayPath: userGlobalPath }],
+      truncated: [{ displayPath: 'pkg/AGENTS.md', originalBytes: 1000, includedBytes: 0 }],
+    })
+  })
+
+  it('keeps every two-chain baseline and change batch within twice the budget at every limit', () => {
+    const files = [
+      userGlobalFile('home '.repeat(200)),
+      { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root '.repeat(200) },
+      { absolutePath: '/repo/packages/app/AGENTS.md', displayPath: 'packages/app/AGENTS.md', content: 'app '.repeat(100) },
+    ]
+    const actions = ['set', 'set', 'remove'] as const
+    const items = files.map((file, index) => ({
+      change: { action: actions[index]!, scope: file.displayPath, path: file.displayPath, digest: 'digest' },
+      file,
+    }))
+
+    for (let maxBytes = 1; maxBytes <= 3000; maxBytes += 1) {
+      expect(Buffer.byteLength(renderAgentInstructions(files, { maxBytes }).text, 'utf8')).toBeLessThanOrEqual(2 * maxBytes)
+      expect(Buffer.byteLength(renderInstructionChanges(items, maxBytes).text, 'utf8')).toBeLessThanOrEqual(2 * maxBytes)
+    }
+  })
+
+  it('truncates multibyte content in both chains on code point boundaries near the limit', () => {
+    const files = [
+      userGlobalFile('规'.repeat(400)),
+      { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: '😀'.repeat(300) },
+    ]
+
+    const rendered = renderAgentInstructions(files, { maxBytes: 700 })
+
+    expect(rendered.truncated).toEqual([
+      { displayPath: userGlobalPath, originalBytes: 1200, includedBytes: 291 },
+      { displayPath: 'AGENTS.md', originalBytes: 1200, includedBytes: 312 },
+    ])
+    expect(rendered.text).toContain([
+      `Instructions from: ${userGlobalPath}`,
+      '',
+      '规'.repeat(97),
+      '',
+      'Instructions from: AGENTS.md',
+      '',
+      '😀'.repeat(78),
+      '</system-reminder>',
+    ].join('\n'))
+    for (let maxBytes = 640; maxBytes <= 720; maxBytes += 1) {
+      const text = renderAgentInstructions(files, { maxBytes }).text
+      expect(text).not.toContain('�')
+      expect(Buffer.byteLength(text, 'utf8')).toBeLessThanOrEqual(2 * maxBytes)
+    }
+  })
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('renders nothing from either chain when the budget %s disables loading', (maxBytes) => {
+    const files = [
+      userGlobalFile('global rule'),
+      { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root rule' },
+    ]
+    const items = files.map(file => ({
+      change: { action: 'set' as const, scope: file.displayPath, path: file.displayPath, digest: 'digest' },
+      file,
+    }))
+
+    expect(renderAgentInstructions(files, { maxBytes })).toEqual({ text: '', omitted: files, truncated: [] })
+    expect(renderInstructionChanges(items, maxBytes)).toEqual({ text: '', changes: [] })
+  })
+
+  it('retains a user-global change beside project changes when each chain fits its own budget', () => {
+    const items = [
+      {
+        change: { action: 'set' as const, scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: userGlobalPath, digest: 'global' },
+        file: userGlobalFile('Prefer pnpm.'),
+      },
+      {
+        change: { action: 'set' as const, scope: sk('a', 'AGENTS.md'), path: 'a/AGENTS.md', digest: 'a' },
+        file: { absolutePath: '/repo/a/AGENTS.md', displayPath: 'a/AGENTS.md', content: 'Rule a.' },
+      },
+      {
+        change: { action: 'set' as const, scope: sk('b', 'AGENTS.md'), path: 'b/AGENTS.md', digest: 'b' },
+        file: { absolutePath: '/repo/b/AGENTS.md', displayPath: 'b/AGENTS.md', content: 'Rule b.' },
+      },
+    ]
+    const rendered = renderInstructionChanges(items, 560)
+
+    expect(rendered.changes).toEqual(items.map(item => item.change))
+    expect(rendered.text).toBe([
+      '<system-reminder>',
+      `Additional instructions from: ${userGlobalPath}`,
+      '',
+      userGlobalApplies,
+      '',
+      'Prefer pnpm.',
+      '',
+      'Additional instructions from: a/AGENTS.md',
+      '',
+      `These instructions apply to work under \`a\`. ${additionalGuidance}`,
+      '',
+      'Rule a.',
+      '',
+      'Additional instructions from: b/AGENTS.md',
+      '',
+      `These instructions apply to work under \`b\`. ${additionalGuidance}`,
+      '',
+      'Rule b.',
+      '</system-reminder>',
+    ].join('\n'))
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeGreaterThan(560)
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 560)
+  })
+
+  it('drops a user-global change that cannot fit its own budget while retaining the project changes', () => {
+    const items = [
+      {
+        change: { action: 'set' as const, scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: userGlobalPath, digest: 'global' },
+        file: userGlobalFile('g'.repeat(1000)),
+      },
+      {
+        change: { action: 'replace' as const, scope: sk('a', 'AGENTS.md'), path: 'a/AGENTS.md', digest: 'a' },
+        file: { absolutePath: '/repo/a/AGENTS.md', displayPath: 'a/AGENTS.md', content: 'Rule a.' },
+      },
+      {
+        change: { action: 'remove' as const, scope: sk('b', 'AGENTS.md'), path: 'b/AGENTS.md' },
+        file: { absolutePath: 'removed:b/AGENTS.md', displayPath: 'b/AGENTS.md', content: '' },
+      },
+    ]
+
+    const rendered = renderInstructionChanges(items, 330)
+
+    expect(rendered.changes).toEqual([items[1]!.change, items[2]!.change])
+    expect(rendered.text).toBe([
+      '<system-reminder>',
+      `Workspace instruction budget 330 bytes: truncated ${userGlobalPath} from 1000 to 0 bytes`,
+      '',
+      'Updated instructions from: a/AGENTS.md',
+      '',
+      'This file changed after it was loaded. Use the following content instead of the previously loaded instructions from this file.',
+      '',
+      'Rule a.',
+      '',
+      'Instructions removed: b/AGENTS.md',
+      '',
+      'The previously loaded instructions from this file no longer apply.',
+      '</system-reminder>',
+    ].join('\n'))
+    expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 330)
+  })
+
+  it('keeps the loaded order of a change batch whose project item precedes its user-global item', () => {
+    const items = (bytes: number): ChangeRenderItem[] => [
+      {
+        change: { action: 'set', scope: sk('a', 'AGENTS.md'), path: 'a/AGENTS.md', digest: 'a' },
+        file: { absolutePath: '/repo/a/AGENTS.md', displayPath: 'a/AGENTS.md', content: 'a'.repeat(bytes) },
+      },
+      {
+        change: { action: 'set', scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: userGlobalPath, digest: 'global' },
+        file: userGlobalFile('g'.repeat(bytes)),
+      },
+    ]
+    const batchText = (marker: string[], projectBytes: number, userGlobalBytes: number): string => [
+      '<system-reminder>',
+      ...marker,
+      'Additional instructions from: a/AGENTS.md',
+      '',
+      `These instructions apply to work under \`a\`. ${additionalGuidance}`,
+      '',
+      'a'.repeat(projectBytes),
+      '',
+      `Additional instructions from: ${userGlobalPath}`,
+      '',
+      userGlobalApplies,
+      '',
+      'g'.repeat(userGlobalBytes),
+      '</system-reminder>',
+    ].join('\n')
+    const small = items(10)
+    const large = items(1000)
+
+    const fits = renderInstructionChanges(small, 65536)
+    const split = renderInstructionChanges(small, 400)
+    const truncated = renderInstructionChanges(large, 400)
+
+    expect(fits).toEqual({ text: batchText([], 10, 10), changes: small.map(item => item.change) })
+    expect(split).toEqual(fits)
+    expect(Buffer.byteLength(split.text, 'utf8')).toBeGreaterThan(400)
+    expect(truncated).toEqual({
+      text: batchText([`Workspace instruction budget 400 bytes: truncated a/AGENTS.md from 1000 to 41 bytes, ${userGlobalPath} from 1000 to 15 bytes`, ''], 41, 15),
+      changes: large.map(item => item.change),
+    })
+  })
+
+  it('retains a user-global change beside a frameless project batch at exactly twice the budget and drops it one byte above', () => {
+    const items = (globalBytes: number): ChangeRenderItem[] => [
+      {
+        change: { action: 'set', scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: userGlobalPath, digest: 'global' },
+        file: userGlobalFile('g'.repeat(globalBytes)),
+      },
+      {
+        change: { action: 'set', scope: sk('a', 'AGENTS.md'), path: 'a/AGENTS.md', digest: 'a' },
+        file: { absolutePath: '/repo/a/AGENTS.md', displayPath: 'a/AGENTS.md', content: 'p'.repeat(5000) },
+      },
+    ]
+    const atBoundItems = items(27)
+    expect(renderInstructionChanges(items(28).slice(0, 1), 321).changes).toHaveLength(1)
+
+    const atBound = renderInstructionChanges(atBoundItems, 321)
+    const overBound = renderInstructionChanges(items(28), 321)
+
+    expect(atBound.changes).toEqual([atBoundItems[0]!.change])
+    expect(atBound.text).toBe([
+      '<system-reminder>',
+      'Workspace instruction budget 321 bytes: truncated a/AGENTS.md from 5000 to 0 bytes',
+      '',
+      `Additional instructions from: ${userGlobalPath}`,
+      '',
+      userGlobalApplies,
+      '',
+      'g'.repeat(27),
+      '',
+      'Additional instructions from: a/AGENTS.md',
+      '',
+      `These instructions apply to work under \`a\`. ${additionalGuidance}`,
+      '',
+      '',
+      '</system-reminder>',
+    ].join('\n'))
+    expect(Buffer.byteLength(atBound.text, 'utf8')).toBe(2 * 321)
+    expect(overBound).toEqual({
+      text: `Workspace instruction budget 321 bytes: omitted ${userGlobalPath}; truncated a/AGENTS.md from 5000 to 0 bytes`,
+      changes: [],
+    })
+  })
 })
 
 describe('workspace context request injection', () => {
@@ -1044,7 +1620,7 @@ describe('workspace context request injection', () => {
     const ctx = new Context()
 
     provideWorkingDirectoryFixture(ctx)
-    await expect(mountAgentInstructionsPlugin(ctx, {} as AgentInstructions.Config)).rejects.toThrow(/maxBytes/)
+    await expect(mountAgentInstructionsPlugin(ctx, {} as AgentInstructionsConfig)).rejects.toThrow(/maxBytes/)
   })
 
   it('mounts without requiring a filesystem provider', async () => {
@@ -1057,30 +1633,8 @@ describe('workspace context request injection', () => {
     }
   })
 
-  it('requires projections without making the optional filesystem a static dependency', () => {
-    expect(AgentInstructions.inject).toEqual(['sessionProjections', 'workingDirectory'])
-  })
-
-  it('rejects a file-touch projection when the turn boundary unit is absent', async () => {
-    const ctx = new Context()
-    provideWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(AgentInstructions, { maxBytes: 65536 })
-    const exec = stubToolExecution({
-      callId: ToolCallId('missing-turn-boundary'),
-      name: 'read',
-      arguments: { file_path: 'file.txt' },
-      agent: await stubAgent('/virtual/repo'),
-      signal: testToolSignal,
-    })
-
-    expect(() => {
-      ctx.emit('tools/result', exec, {
-        content: [{ type: 'text', text: 'ok' }],
-        isError: false,
-        value: null,
-      })
-    }).toThrow('agent-instructions requires the turnBoundary session projection')
+  it('requires agents without making the optional filesystem a static dependency', () => {
+    expect(AgentInstructions.inject).toEqual(['agents', 'workingDirectory'])
   })
 
   it('does not inject baseline context when no filesystem provider is present', async () => {
@@ -1239,6 +1793,63 @@ describe('workspace context request injection', () => {
     } finally {
       await rm(root, { recursive: true, force: true })
       await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('adds the user-global file that a resumed single-budget baseline omitted as one additional transition', async () => {
+    const root = await tempRepo()
+    const home = await tempRepo()
+    const ctx = new Context()
+    try {
+      await mkdir(join(root, '.git'), { recursive: true })
+      await write(join(root, 'AGENTS.md'), 'project rule '.repeat(20))
+      await write(join(home, 'AGENTS.md'), 'global rule '.repeat(20))
+      await mountAgentInstructions(ctx, { cortexHome: home, maxBytes: 700 })
+      const original = await stubAgent(root)
+      await composeBaselinePrefix(ctx, original)
+      expect(derivedText(original)).toContain('Instructions from: $CORTEX_HOME/AGENTS.md')
+      const userGlobalScope = sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE)
+      // The fixture models a log recorded under one shared budget: the same
+      // identity, a baseline with only the project file, and its omission notice.
+      const recorded = original.session.snapshotEvents().map((event) => {
+        if (event.type !== 'user/message' || event.data.source.kind !== 'agent-instructions') return event
+        const text = [
+          '<system-reminder>',
+          'Workspace instruction budget 700 bytes: omitted $CORTEX_HOME/AGENTS.md',
+          '',
+          baselineIntro,
+          '',
+          'Instructions from: AGENTS.md',
+          '',
+          'project rule '.repeat(20),
+          '</system-reminder>',
+        ].join('\n')
+        const changes = event.data.source.changes.filter(change => change.scope !== userGlobalScope)
+        return { ...event, data: { ...event.data, content: [{ type: 'text' as const, text }], source: { ...event.data.source, changes } } }
+      })
+
+      const resumed = await stubAgent(root, recorded)
+      await composeBaselinePrefix(ctx, resumed)
+
+      expect(baselineEvents(resumed)).toHaveLength(1)
+      const transitions = resumed.session.snapshotEvents().filter(event => event.type === 'user/message'
+        && event.data.source.kind === 'agent-instructions'
+        && event.data.source.baseline !== true)
+      expect(transitions).toHaveLength(1)
+      const transition = transitions[0]
+      expect(transition?.type === 'user/message' ? transition.data.source : undefined).toMatchObject({
+        changes: [{ action: 'set', scope: userGlobalScope, path: '$CORTEX_HOME/AGENTS.md' }],
+      })
+      expect(transition?.type === 'user/message' ? blocksText(transition.data.content) : '').toContain([
+        'Additional instructions from: $CORTEX_HOME/AGENTS.md',
+        '',
+        userGlobalApplies,
+        '',
+        'global rule '.repeat(20),
+      ].join('\n'))
+    } finally {
+      await ctx.fiber.dispose()
+      for (const path of [root, home]) await rm(path, { recursive: true, force: true })
     }
   })
 
@@ -1439,7 +2050,7 @@ describe('workspace context request injection', () => {
       const original = await stubAgent(root)
       await agentEvents(ctx, original).waterfall(
         'agent/pre-step',
-        { messages: [], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
       )
       const inserted = original.inbox.nextStep[0]
@@ -1452,7 +2063,7 @@ describe('workspace context request injection', () => {
       const claimed = claimInbox(resumed, 'next-step')
       const decision = await agentEvents(ctx, resumed).waterfall(
         'agent/pre-step',
-        { messages: claimed, turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: claimed, turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve({ kind: 'enter' as const, messages: claimed }),
       )
       if (decision.kind !== 'enter') throw new Error('recovered baseline was rejected')
@@ -1484,7 +2095,7 @@ describe('workspace context request injection', () => {
       const original = await stubAgent(root)
       await agentEvents(ctx, original).waterfall(
         'agent/pre-step',
-        { messages: [], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
       )
       const stale = original.inbox.nextStep[0]
@@ -1498,7 +2109,7 @@ describe('workspace context request injection', () => {
       const staleClaim = claimInbox(resumed, 'next-step')
       const staleDecision = await agentEvents(ctx, resumed).waterfall(
         'agent/pre-step',
-        { messages: staleClaim, turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: staleClaim, turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve({ kind: 'enter' as const, messages: staleClaim }),
       )
 
@@ -1539,7 +2150,7 @@ describe('workspace context request injection', () => {
       const original = await stubAgent(root)
       await agentEvents(originalCtx, original).waterfall(
         'agent/pre-step',
-        { messages: [], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
       )
       const stale = original.inbox.nextStep[0]
@@ -1553,7 +2164,7 @@ describe('workspace context request injection', () => {
       const claimed = claimInbox(resumed, 'next-step')
       const decision = await agentEvents(resumedCtx, resumed).waterfall(
         'agent/pre-step',
-        { messages: claimed, turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: claimed, turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve({ kind: 'enter' as const, messages: claimed }),
       )
 
@@ -1657,7 +2268,7 @@ describe('workspace context request injection', () => {
 
       const decision = await agentEvents(ctx, agent).waterfall(
         'agent/pre-step',
-        { messages: [prompt], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: [prompt], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve(downstream),
       )
 
@@ -1714,7 +2325,7 @@ describe('workspace context request injection', () => {
 
       const decision = await agentEvents(ctx, agent).waterfall(
         'agent/pre-step',
-        { messages: [], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve(downstream),
       )
 
@@ -1825,7 +2436,7 @@ describe('workspace context request injection', () => {
 
       const decision = await agentEvents(ctx, agent).waterfall(
         'agent/pre-step',
-        { messages: [prompt], turn: 2, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: [prompt], turn: 2, step: 1, signal: AbortSignal.timeout(requestTimeoutMs) },
         () => Promise.resolve({ kind: 'enter' as const, messages: [prompt] }),
       )
 
@@ -2223,7 +2834,7 @@ describe('workspace context request injection', () => {
       const reason = new Error('cancel prefix')
       const pending = agentEvents(ctx, await stubAgent(root)).waterfall(
         'agent/pre-step',
-        { messages: [], turn: 1, step: 1, signal: controller.signal },
+        { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal: controller.signal },
         () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
       )
 
@@ -4367,6 +4978,48 @@ describe('dynamic nested workspace context injection', () => {
     }
   })
 
+  it('projects nested instructions for the files an apply_patch call leaves in place', async () => {
+    const root = await tempRepo()
+    const home = await tempRepo()
+    const ctx = new Context()
+    provideWorkingDirectoryFixture(ctx)
+    try {
+      await ctx.plugin(RecordingFileSystem)
+      const fs = ctx.fs as RecordingFileSystem
+      fs.entries.set(join(root, '.git'), { type: 'directory' })
+      fs.entries.set(join(root, 'pkg/AGENTS.md'), { type: 'file', content: 'nested package rule' })
+      fs.entries.set(join(root, 'moved/AGENTS.md'), { type: 'file', content: 'move destination rule' })
+      fs.entries.set(join(root, 'gone/AGENTS.md'), { type: 'file', content: 'deleted file rule' })
+      fs.entries.set(join(root, 'bad/AGENTS.md'), { type: 'file', content: 'rejected patch rule' })
+      const agent = await stubAgent(root)
+      agent.session.append('turn/start', { turn: 1 })
+      agent.session.append('step/start', { turn: 1, step: 1 })
+      agent.session.append('step/end', { turn: 1, step: 1 })
+      agent.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+      await mountAgentInstructionsPlugin(ctx, { cortexHome: home, maxBytes: 65536 })
+
+      const input = ['*** Begin Patch', '*** Update File: pkg/file.txt', '@@', '-a', '+b', '*** Delete File: gone/file.txt',
+        '*** Update File: src/old.txt', '*** Move to: moved/new.txt', '@@', '-c', '+d', '*** End Patch'].join('\n')
+      ctx.emit('tools/result', stubToolExecution({
+        signal: testToolSignal, callId: ToolCallId('patch'), name: 'apply_patch', arguments: { input }, agent,
+      }), { content: [], isError: false, value: null })
+      ctx.emit('tools/result', stubToolExecution({
+        signal: testToolSignal, callId: ToolCallId('rejected-patch'), name: 'apply_patch',
+        arguments: { input: '*** Update File: bad/file.txt' }, agent,
+      }), { content: [], isError: false, value: null })
+
+      const text = blocksText((await syncedAgentInstructions(ctx, agent)).content)
+      expect(text).toContain('nested package rule')
+      expect(text).toContain('move destination rule')
+      expect(text).not.toContain('deleted file rule')
+      expect(text).not.toContain('rejected patch rule')
+    } finally {
+      await ctx.fiber.dispose()
+      await rm(root, { recursive: true, force: true })
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
   it('ignores failed, aborted, agentless, and non-file final results', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
@@ -4700,7 +5353,7 @@ describe('workspace context inbox synchronization', () => {
       controller.abort(new Error('abort pre-step reconciliation'))
 
       await expect(agentEvents(ctx, agent).waterfall(
-        'agent/pre-step', { messages: [], turn: 1, step: 1, signal: controller.signal },
+        'agent/pre-step', { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal: controller.signal },
         async () => ({ kind: 'enter' as const, messages: [] }),
       )).rejects.toThrow('abort pre-step reconciliation')
 
@@ -4811,7 +5464,7 @@ describe('workspace context inbox synchronization', () => {
       const downstream = { kind: 'enter' as const, messages: claimed }
 
       const decision = await agentEvents(ctx, agent).waterfall(
-        'agent/pre-step', { messages: claimed, turn: 1, step: 1, signal: testToolSignal },
+        'agent/pre-step', { modelSelection: { provider: 'mock', model: 'mock' }, messages: claimed, turn: 1, step: 1, signal: testToolSignal },
         async () => downstream,
       )
 

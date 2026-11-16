@@ -20,6 +20,7 @@ export class AssistantStreamAttempt {
   private readonly assembler = new BlockAssembler()
   private index = 0
   private terminal = false
+  private chars = 0
   /** Attempt identity unique within this Agent lifecycle. */
   readonly attemptId: LlmAttemptId
 
@@ -60,6 +61,8 @@ export class AssistantStreamAttempt {
   push(chunk: StreamChunk): void {
     const timed = this.accumulator.push({ time: Date.now(), chunk })
     this.assembler.push(timed.chunk)
+    if (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta') this.chars += chunk.text.length
+    else if (chunk.type === 'tool-call-delta') this.chars += chunk.argumentsDelta.length
     this.emit({
       type: 'chunk',
       attemptId: this.attemptId,
@@ -121,6 +124,11 @@ export class AssistantStreamAttempt {
   /** Safe visible prefix when cancellation interrupts the attempt. */
   interruptedBlocks(): ContentBlock[] {
     return this.assembler.interruptedBlocks()
+  }
+
+  /** Text, reasoning and tool-argument characters this attempt streamed so far. */
+  get streamedChars(): number {
+    return this.chars
   }
 
   /** Latest adapter-reported usage in the stream. */

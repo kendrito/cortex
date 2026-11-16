@@ -1,0 +1,13 @@
+# expect: unknown role
+# `role` is a closed vocabulary; an open one is untypeable in routing.
+schema_version: 1
+id: "vibes-worker"
+name: "Vibes worker"
+version: "1.0.0"
+role: "vibes"
+summary: "Declares a role outside the closed set."
+capabilities:
+  - "python"
+permissions:
+  tools:
+    - "read"

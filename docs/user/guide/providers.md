@@ -8,7 +8,7 @@ Run an OpenAI-compatible gateway, such as LiteLLM, on the same machine as Cortex
 
 The optional API key authenticates Cortex to the local gateway. Keys are stored through the credentials service in `$CORTEX_HOME/.credentials.yaml`; configuration stores a credential reference and the page receives a redacted descriptor. The gateway itself owns any upstream model credentials and routing policy.
 
-Select the configured model in the composer. Model edits apply to subsequent requests. Configure a route before sending a first model turn; a fresh profile has none.
+Select the configured model in the composer. Model edits apply to subsequent requests. To change the gateway's model order, open **Customized settings** for it and drag a model's three-line handle, or focus the handle and press the up or down arrow key. **Apply** keeps the order; **Cancel** discards it. The model picker follows the saved order. **Customized settings** also edits the route's retry policy: the retried error codes, the retry count, and backoff delays. **Apply** stays disabled while a field holds a value the adapter refuses, such as a fractional retry count or a delay that is not positive. Configure a route before sending a first model turn; a fresh profile has none.
 
 ## Stored configuration
 

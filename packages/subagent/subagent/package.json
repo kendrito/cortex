@@ -99,9 +99,6 @@
     "@cortex/session-persistence": {
       "optional": true
     },
-    "@cortex/session-projection": {
-      "optional": true
-    },
     "@cortex/session-query": {
       "optional": true
     },

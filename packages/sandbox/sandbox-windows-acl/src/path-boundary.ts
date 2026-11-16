@@ -14,13 +14,24 @@ function containsDirectory(root: string, candidate: string): boolean {
 }
 
 /**
- * Reject a temp parent that is inside the workspace: every child created
+ * Whether a temp parent is inside the workspace, where every child created
  * below it would inherit the standing workspace capability.
+ * @param workspaceRoot - the canonical workspace root that receives the standing ACE.
+ * @param tempRoot - the existing parent beneath which a private temp child would be created.
+ * @returns whether the canonical workspace contains the canonical temp root.
+ * @throws the filesystem error when either directory cannot be resolved.
+ */
+export function isTempRootInsideWorkspace(workspaceRoot: string, tempRoot: string): boolean {
+  return containsDirectory(workspaceRoot, tempRoot)
+}
+
+/**
+ * Reject a temp parent that is inside the workspace (see {@link isTempRootInsideWorkspace}).
  * @param workspaceRoot - the canonical workspace root that receives the standing ACE.
  * @param tempRoot - the existing parent beneath which a private temp child would be created.
  */
 export function assertTempRootOutsideWorkspace(workspaceRoot: string, tempRoot: string): void {
-  if (containsDirectory(workspaceRoot, tempRoot)) {
+  if (isTempRootInsideWorkspace(workspaceRoot, tempRoot)) {
     throw new Error(`Windows ACL temp root must be outside the workspace: workspace=${workspaceRoot}; temp=${tempRoot}`)
   }
 }
@@ -37,4 +48,17 @@ export function assertPrivateTempDisjoint(writableDirs: readonly string[], tempD
       throw new Error(`AclSandbox private temp directory must be disjoint from writable directories: writable=${writableDir}; temp=${tempDir}`)
     }
   }
+}
+
+/**
+ * Whether an existing file or folder lies inside (or is) one of the writable
+ * directories, compared canonically. The runner uses it to refuse a
+ * repository-metadata guard path outside the workspace it was given.
+ * @param writableDirs - the directories carrying the workspace capability.
+ * @param candidate - the existing path to check.
+ * @returns whether a writable directory contains the canonical candidate.
+ * @throws the filesystem error when a path cannot be resolved.
+ */
+export function isInsideWritableDirs(writableDirs: readonly string[], candidate: string): boolean {
+  return writableDirs.some(writableDir => containsDirectory(writableDir, candidate))
 }

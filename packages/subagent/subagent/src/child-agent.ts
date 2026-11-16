@@ -26,6 +26,7 @@ import type {} from '@cortex/permission-presets'
 // them through the tool registry's global layer.
 import type {} from '@cortex/agent-preset-registry'
 import { delegationDepthOf } from './depth.ts'
+import type { ChildAgentOptions } from './types.ts'
 
 /** Thrown when starting a child would exceed the requested depth cap. */
 export class SubagentDepthError extends Error {
@@ -96,7 +97,7 @@ export function parentAgentOptionsForDelegation(parent: Agent): AgentOptions {
  */
 export function resolveChildAgentOptions(
   parent: Agent,
-  requested: AgentOptions | undefined,
+  requested: ChildAgentOptions | undefined,
   childDepth: number,
 ): AgentOptions {
   const parentOptions = parentAgentOptionsForDelegation(parent)
@@ -104,7 +105,9 @@ export function resolveChildAgentOptions(
   const parentModel = parentOptions.model
   const parentReasoningEffort = parentOptions.reasoningEffort
   const parentMaxTokens = parentOptions.maxTokens
-  const resolved: AgentOptions = {
+  // Merge in the widened type: an explicit undefined effort in `requested`
+  // overrides the parent's effort here and is then dropped below.
+  const merged: ChildAgentOptions = {
     ...parentProvider !== undefined ? { provider: parentProvider } : {},
     ...parentModel !== undefined ? { model: parentModel } : {},
     ...parentReasoningEffort !== undefined ? { reasoningEffort: parentReasoningEffort } : {},
@@ -112,9 +115,21 @@ export function resolveChildAgentOptions(
     ...requested,
     subagentDepth: childDepth,
   }
-  const routeChanged = resolved.provider !== parentProvider || resolved.model !== parentModel
-  if (routeChanged && requested?.reasoningEffort === undefined) delete resolved.reasoningEffort
-  return resolved
+  const routeChanged = merged.provider !== parentProvider || merged.model !== parentModel
+  if (routeChanged && requested?.reasoningEffort === undefined) delete merged.reasoningEffort
+  return definedChildAgentOptions(merged)
+}
+
+/**
+ * Narrow caller-stated child overrides to strict {@link AgentOptions}: an
+ * undefined `reasoningEffort` key is removed, so no undefined key reaches
+ * `ctx.agents.create()` or a backend.
+ * @param options - child overrides, possibly carrying an explicit undefined effort.
+ * @returns a detached copy without an undefined `reasoningEffort` key.
+ */
+export function definedChildAgentOptions(options: ChildAgentOptions): AgentOptions {
+  const { reasoningEffort, ...rest } = options
+  return reasoningEffort === undefined ? rest : { ...rest, reasoningEffort }
 }
 
 /**
@@ -255,11 +270,11 @@ export function captureDelegatedPolicyOverrides(parent: Agent): DelegatedPolicyO
 
 /**
  * Append the captured delegation policy onto the child's own log as
- * `source: 'delegation'` events inside the unpublished creation window, so the
+ * `source: 'delegation'` events after Session announcement and before Agent registration, so the
  * child's effective policy is reconstructable from its log alone. Appends land
  * after any fork seed, so fresh policy wins stale seed state; later child
  * switches still win over these events.
- * @param childSession - the unpublished child's session.
+ * @param childSession - the child's announced, writable Session.
  * @param overrides - the policy captured at delegation.
  */
 export function appendDelegatedPolicyOverrides(

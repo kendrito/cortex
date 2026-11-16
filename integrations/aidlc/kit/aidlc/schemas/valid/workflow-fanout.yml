@@ -1,0 +1,45 @@
+# Contract-first fan-out. `backend` and `frontend` are concurrently ready and
+# have disjoint write scopes, so the scheduler may admit both.
+schema_version: 1
+id: "contract-first-feature"
+version: "1.0.0"
+summary: "Contract, parallel implementation, then integration."
+budgets:
+  max_attempts_per_node: 3
+  max_concurrent_nodes: 3
+  max_wall_clock_seconds: 3600
+nodes:
+  - id: "contract"
+    capability: "planning"
+    inputs: []
+    write_scope:
+      - "docs/contracts/**"
+    outputs:
+      - "contract"
+  - id: "backend"
+    capability: "python"
+    inputs:
+      - "contract"
+    write_scope:
+      - "src/api/**"
+    outputs:
+      - "backend-impl"
+  - id: "frontend"
+    capability: "frontend"
+    inputs:
+      - "contract"
+    write_scope:
+      - "web/**"
+    outputs:
+      - "frontend-impl"
+  - id: "integrate"
+    capability: "integration"
+    inputs:
+      - "backend-impl"
+      - "frontend-impl"
+    write_scope:
+      - "src/**"
+      - "web/**"
+    outputs:
+      - "integrated"
+    approval: "human"

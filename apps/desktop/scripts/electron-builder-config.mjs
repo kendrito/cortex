@@ -25,6 +25,7 @@ import { desktopTargetBuildPaths, resolveDesktopBuildTarget } from './desktop-bu
 import { installWindowsDirectoryInstaller } from './windows-directory-installer.mjs'
 import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runtime-signature.mjs'
 import { prepareWindowsAsarUnpack, verifyWindowsAsarUnpack } from './windows-asar-unpack.mjs'
+import { AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN, verifyAidlcKitUnpack } from './aidlc-kit-unpack.mjs'
 import { recordPackagingEvent } from './packaging-run.mjs'
 import { verifyDesktopUpdatesDisabled } from './desktop-no-updates.mjs'
 
@@ -67,7 +68,11 @@ export function createElectronBuilderConfig(
   let cortexDestination
   let windowsCode = []
   const unpack = ['**/*.{node,dylib,dll,so,exe}', '**/*.so.*', '**/spawn-helper', '**/@vscode/ripgrep-*/bin/rg',
-    `**/node_modules/@deepseek-ai/libreoffice-kit-${resolvedPlatform}-${resolvedArch}/**/*`]
+    `**/node_modules/@deepseek-ai/libreoffice-kit-${resolvedPlatform}-${resolvedArch}/**/*`,
+    // Python cannot read inside app.asar, so the AIDLC kit ships as real files.
+    AIDLC_KIT_UNPACK_PATTERN,
+    // The campaign indexer imports web-tree-sitter by file URL, which Node's ESM loader cannot do inside app.asar.
+    AIDLC_TREE_SITTER_UNPACK_PATTERN]
   const windowsSigner = packagesWindows && !unsigned
     ? createWindowsTokenSigner({
         certificateFile: env.CORTEX_DESKTOP_WINDOWS_CER_FILE,
@@ -102,6 +107,8 @@ export function createElectronBuilderConfig(
       ...packaged === undefined ? {} : { cortexBuildCommit: packaged.commit, cortexBuildDirty: packaged.dirty },
     },
     productName: 'Cortex',
+    // The default copyright uses author.name; this line names the product instead.
+    copyright: `Copyright © ${new Date().getFullYear()} \${productName}`,
     // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
     artifactName: `cortex-\${version}-\${os}-\${arch}${unsigned ? '-unsigned' : ''}.\${ext}`,
     directories: { output: unsigned ? buildPaths.unsignedArtifacts : buildPaths.artifacts },
@@ -183,6 +190,9 @@ export function createElectronBuilderConfig(
       // release, and a rewritten one for installed-update qualification.
       await verifyDesktopRuntime(buildPaths.cortex,
         preparedRuntimeVersion ?? productVersion, { platform: resolvedPlatform, arch: resolvedArch })
+      // Signing never touches the kit's text files, so the check runs once here for every platform. The
+      // integration is required: a stale prepared tree without it must not ship an app without the kit.
+      await verifyAidlcKitUnpack(buildPaths.cortex, resourcesDir, { required: true })
       // Unsigned Windows builds skip electron-builder's afterSign hook.
       if (packagesWindows && unsigned) await verifyWindowsAsarUnpack(buildPaths.cortex, resourcesDir, windowsCode)
     },
@@ -223,6 +233,7 @@ export function createElectronBuilderConfig(
       target: ['AppImage'],
     },
     nsis: {
+      uninstallDisplayName: '${productName}',
       installerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
       uninstallerSidebar: join(buildPaths.root, 'installer-ui', 'uninstaller-sidebar.bmp'),
       include: fileURLToPath(new URL('./installer.nsh', import.meta.url)),

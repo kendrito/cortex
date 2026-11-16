@@ -4,6 +4,7 @@ import SystemPrompt from '@cortex/system-prompt'
 import ToolRegistry from '@cortex/tools'
 import { describe, expect, it } from 'vitest'
 import * as CordisInspectProviders from '../src/host.ts'
+import * as CordisInspectTools from '../src/index.ts'
 
 /**
  * The Host inspect providers are one process-global set: the host entry
@@ -31,5 +32,16 @@ describe('the cordis-inspect-providers host entry', () => {
 
     await fiber.dispose()
     expect(ctx.cordisInspect.list()).toEqual([])
+  })
+})
+
+describe('the cordis inspect tools', () => {
+  it('declares both read-only tools parallel-safe', async () => {
+    const ctx = await host()
+    const fiber = ctx.plugin(CordisInspectTools)
+    await fiber
+    expect(ctx.tools.get('cordis_inspect_list')?.isConcurrencySafe?.({})).toBe(true)
+    expect(ctx.tools.get('cordis_inspect_query')?.isConcurrencySafe?.({ platform: 'host', provider: 'Service', method: 'get' })).toBe(true)
+    await fiber.dispose()
   })
 })

@@ -1,0 +1,595 @@
+# Claude Code harness profile — the harness facts the `claude-code` engine
+# depends on, each established by a probe (Task 72; Harness LLD §2.3).
+#
+#   Probes:     tests/conformance/claude_code/probes/<probe>.py
+#   Recordings: tests/conformance/claude_code/recorded/<probe>.json
+#   Derivation: tests/conformance/claude_code/facts.py
+#
+# Every fact is either a probed value or the string "unverified" with a
+# [notes] entry saying why. Nothing here is assumed. CI replays the committed
+# recordings through facts.py and fails if any value below disagrees; a
+# maintainer re-runs the live probes with
+#
+#   AIDLC_LIVE_HARNESS=1 python -m pytest tests/conformance/claude_code -v
+#
+# whenever `aidlc doctor` reports that the installed harness differs from
+# `verified_with`. The schema is closed (aidlc/cli/harness_profile.py).
+
+schema_version = 1
+harness = "claude-code"
+verified_with = "2.1.287 (Claude Code)"
+verified_on = "2026-10-02"
+
+# Every fact rests on Claude Code 2.1.286 or 2.1.287 evidence (the harness
+# auto-updated from 2.1.92); none rests on an older version:
+#   - Task 87 re-ran probe_cli, probe_headless, probe_headless_hooks,
+#     probe_init, and probe_subagents, and added probe_headless_workflow for
+#     workflow.saved_workflow_dir and workflow.saved_workflows_mid_session.
+#   - Task 90 re-probed workflow.agent_options, filesystem_access,
+#     agent_registry, and crlf_scripts_refused headless (probe_headless_workflow),
+#     and added workflow.agent_type_model_precedence (probe_headless_workflow_model).
+#   - Task 89 added the hooks.stop_* background-agent facts (probe_background_end).
+#   - The Workflow transcript layout, banners, indent, and
+#     hooks.fires_for_workflow_agents come from Task 86's live engine run,
+#     whose transcripts were written by 2.1.286 (probe_interactive_workflow).
+#   - Task 93 re-ran every headless probe on 2.1.287 (the harness
+#     auto-updated again): two additive changes, the version and
+#     `turn_start_resume_kind` in the JSON envelope, so probe_cli and
+#     probe_headless were re-recorded. Every other probe derived the same
+#     facts on 2.1.287 and keeps its 2.1.286 recording. It added
+#     probe_workflow_worktree for the workflow.worktree_* facts and moved
+#     workflow.agent_registry to it.
+#   - Task 114 added probe_session_hooks (2.1.287) for the three
+#     hooks.*_stdout_in_context facts the resume injection rests on.
+#   - Task 129 added probe_workflow_resume_session (2.1.287) for
+#     workflow.resume_from_other_session and workflow.journal_scope.
+# What changed, and what it means for the renderer, the hook, and the
+# executor, is in the notes below and in Harness LLD §2.3.
+
+[subagent_frontmatter]
+# Fields the renderer may emit: each loaded without error AND showed its
+# effect in the probe run. `tools` and `disallowedTools` are judged on the
+# tool list the harness itself sent each subagent (its transcript), with the
+# session's own list — which offers Bash — as the control. `hooks` is out:
+# 2.1.286 skips frontmatter hooks from an untrusted folder (see notes).
+# `effort` is derived into this list only when effort_honoured is true
+# (Task 88, maintainer decision 2026-09-30, on Task 87's 2.1.286 evidence).
+fields = ["name", "description", "tools", "disallowedTools", "model",
+          "effort", "maxTurns", "skills", "isolation"]
+# Hook payloads from inside a subagent now carry `effort.level`: "low" for
+# the agent declaring `effort: low`, "medium" for the same model without it.
+effort_honoured = true
+# `omitClaudeMd: true` now keeps CLAUDE.md out of a project subagent's
+# context: its transcript has no `instructions` attachment, while the other
+# probe agents' carry the CLAUDE.md codeword.
+omit_claude_md_supported = true
+# A file with a field no harness defines still loads (the spawn reached the
+# worktree step), so the renderer — not the harness — keeps emitted
+# frontmatter honest.
+unknown_fields_rejected = false
+
+[workflow]
+# 2.1.286 lists the Workflow tool in a headless (-p) session's init, and the
+# saved script under .claude/workflows/ appears as a slash command.
+available_headless = true
+# Task 90, probe_headless_workflow (2.1.286, -p): a saved workflow passing
+# every option below to agent() completed with both agents returning — agent
+# A (project agentType, schema) its validated object, agent B (isolation:
+# 'worktree') the sentinel it read in its worktree. See notes for which
+# options showed an effect.
+agent_options = ["label", "phase", "schema", "model", "effort", "isolation",
+                 "agentType"]
+# Task 90, same run: `typeof require` and `typeof process` were both
+# "undefined" in the script.
+filesystem_access = false
+# Task 87, probe_headless_workflow: Workflow({name}) in a -p session ran the
+# script saved under .claude/workflows/ before the session started; its run
+# record says completed and returns what its agent read.
+saved_workflow_dir = ".claude/workflows"
+# Task 93, probe_workflow_worktree (2.1.287): an agent file the hook saved
+# at the first Workflow call was "not found" by agent({agentType}) in that
+# turn and still unlisted in the same process's next turn; the resumed
+# process listed it and ran it. Task 90's "turn_start_snapshot" followed a
+# saved-workflow reload (see notes).
+agent_registry = "session_start_snapshot"
+# Task 87, probe_headless_workflow: Workflow({name}) for a script the hook
+# saved to .claude/workflows/ after the session started failed with
+# "not found" (as in the 2.1.92 interactive session).
+saved_workflows_mid_session = false
+# Task 90, probe_headless_workflow: a CRLF script, saved and run by name or
+# run by {scriptPath}, was refused both ways: "script contains control
+# characters that would be hidden in the approval dialog". Compiled scripts
+# are LF on every OS.
+crlf_scripts_refused = true
+# Task 90, probe_headless_workflow_model: agent({agentType}) with no `model`,
+# in a `--model haiku` session, for an agent file saying `model: sonnet`,
+# ran sonnet (transcript message.model and the run's progress entry), while
+# the run's defaultModel was haiku: the rendered agent file's model wins.
+agent_type_model_precedence = "agent_file"
+# Task 93, probe_workflow_worktree (2.1.287, -p): three `isolation:
+# 'worktree'` agents of one run. Each ran in .claude/worktrees/<run>-<n>
+# (<run> the Workflow run id, <n> its order in the run) on branch
+# worktree-<run>-<n>, branched from the main checkout's HEAD; the hook
+# payloads' `cwd` is that path.
+worktree_path = ".claude/worktrees/<workflow_run>-<n>"
+worktree_branch = "worktree-<workflow_run>-<n>"
+worktree_base = "session_head"
+# The worktree exists at the agent's SubagentStart, and still exists at its
+# SubagentStop with the writer's changes in it, uncommitted.
+worktree_live_at_subagent_start = true
+worktree_live_at_subagent_stop = true
+# The harness commits nothing: the writer's file is still untracked after
+# the session, and its branch is still at the base.
+worktree_commits_changes = false
+# A worktree left unchanged is removed with its branch once the agent ends;
+# one with changes (or whose branch moved) is kept after the session.
+worktree_unchanged_removed = true
+worktree_changed_kept = true
+# The hook reset an agent's worktree to another branch (git reset --hard) at
+# its first PreToolUse; the Read that followed saw the new base and the
+# agent ended normally.
+worktree_reset_tolerated = true
+# Task 129, probe_workflow_resume_session (2.1.287, -p): a saved workflow
+# launched in session S1 and resumed with resumeFromRunId from a NEW
+# session S2 was refused — "The journal for workflow run <id> is not on
+# disk, and this session cannot fetch a remote copy" — and no agent ran.
+resume_from_other_session = false
+# The same call from S1 again (`--resume S1`) continued the same run id:
+# agent A came back from the journal, agent B ran. The journal is
+# <S1>/subagents/workflows/<workflow_run>/journal.jsonl, the directory the
+# Workflow tool reports as the run's transcriptDir (see notes).
+journal_scope = "session"
+# Task 86, the first live claude-code engine run (2026-09-30; recorded in
+# probe_interactive_workflow.json under `engine_runs`, transcript in
+# tests/fixtures/claude_hooks/workflow-agent-transcript.jsonl): a
+# Workflow-spawned agent's transcript is under the session's
+# subagents/workflows/<Workflow run id>/, not subagents/ (see notes).
+agent_transcript_layout = "<session>/subagents/workflows/<workflow_run>/agent-<agent_id>.jsonl"
+# Turn 1 relays the human's command under this banner…
+request_banner = "[Workflow harness — user request]"
+# …turn 2 is the script's prompt under this one, every line indented by
+# task_indent, so the run header is the first line after the banner.
+task_banner = "[Workflow harness — computed task]"
+task_indent = "  "
+
+[hooks]
+# Events observed firing from project settings in the probe run.
+events = ["PreToolUse", "PostToolUse", "SubagentStart", "SubagentStop",
+          "Stop", "SessionStart"]
+# PreToolUse/PostToolUse fire for tool calls made inside a Task-tool subagent,
+# with agent_id and agent_type identifying the subagent.
+fires_inside_subagents = true
+# Task 86: in the first live claude-code run the AIDLC hook recorded
+# agent.pending (SubagentStart) and agent.unattributed (PreToolUse) for the
+# Workflow-spawned agent the harness journal names (see notes).
+fires_for_workflow_agents = true
+# The subagent's prompt is in no SubagentStart, SubagentStop, or in-subagent
+# tool-event payload.
+subagent_prompt_in_payload = false
+# The subagent-spawning tool's name in hook payloads and the stream (the init
+# tool list calls it "Task").
+agent_tool_name = "Agent"
+# The parent thread's PreToolUse(Agent) carries tool_input.prompt and
+# tool_use_id — but no agent_id, which does not exist yet.
+parent_pre_tool_use_has_prompt = true
+# The parent's PostToolUse(Agent) tool_response carries agentId (and prompt
+# and status).
+agent_tool_response_has_agent_id = true
+# Task 87: 2.1.286 launches an Agent-tool subagent in the background by
+# default, so that PostToolUse fires at launch — status "async_launched", no
+# content — not when the subagent finishes (see notes: hook impact).
+agent_tool_post_tool_use_at_launch = true
+# <session>/subagents/agent-<agent_id>.jsonl does not exist at SubagentStart…
+subagent_transcript_readable_at_start = false
+# …but exists, and holds the prompt, by the subagent's first PreToolUse
+# (re-verified on 2.1.286: the Task-tool layout is unchanged).
+subagent_transcript_readable_at_first_tool = true
+# A subagent cut off by maxTurns ended without a SubagentStop event (four
+# 2.1.92 runs and the 2.1.286 run, which is recorded).
+subagent_stop_fires_on_max_turns = false
+# Task 89: the main session's Stop payload carries `background_tasks`. A Stop
+# fired while a background subagent ran lists it (id = agentId, type
+# "subagent", status "running")…
+stop_lists_running_background_agents = true
+# …and the Stop after it was cut off by maxTurns (no SubagentStop; the
+# harness's task-notification turn) no longer lists it. The hook's
+# unobserved-end sweep reads exactly this (see notes).
+stop_omits_ended_background_agents = true
+# 2.1.286 added `prompt_id` to every payload, `effort` to in-subagent ones,
+# and `background_tasks` / `session_crons` to SubagentStop (all additive).
+subagent_start_fields = ["agent_id", "agent_type", "cwd", "hook_event_name",
+                         "prompt_id", "session_id", "transcript_path"]
+subagent_stop_fields = ["agent_id", "agent_transcript_path", "agent_type",
+                        "background_tasks", "cwd", "effort", "hook_event_name",
+                        "last_assistant_message", "permission_mode", "prompt_id",
+                        "session_crons", "session_id", "stop_hook_active",
+                        "transcript_path"]
+subagent_tool_event_fields = ["agent_id", "agent_type", "cwd", "effort",
+                              "hook_event_name", "permission_mode", "prompt_id",
+                              "session_id", "tool_input", "tool_name",
+                              "tool_use_id", "transcript_path"]
+# Task 114, probe_session_hooks (2.1.287): what a SessionStart hook prints
+# (source "startup") is in the model's context — `aidlc resume --brief`
+# relies on it.
+session_start_stdout_in_context = true
+# After `/compact`, the model reported PreCompact's output (trigger "manual").
+# It travels as compaction instructions and /compact's command output, not
+# as a hook attachment (see notes).
+pre_compact_stdout_in_context = true
+# `/compact` fired SessionStart with source "compact" after the compaction;
+# what it printed was in the model's context, verbatim.
+compact_session_start_stdout_in_context = true
+
+[headless]
+# Accepted by the 2.1.286 argument parser (--max-turns is accepted but hidden
+# from --help).
+flags = ["-p", "--output-format", "--json-schema", "--model", "--allowedTools",
+         "--disallowedTools", "--tools", "--resume", "--max-turns",
+         "--max-budget-usd", "--append-system-prompt", "--permission-mode",
+         "--effort", "--agents", "--setting-sources", "--settings",
+         "--no-session-persistence", "--session-id", "--include-hook-events",
+         "--verbose", "--strict-mcp-config"]
+flags_not_in_help = ["--max-turns"]
+# 2.1.286 adds `xhigh` (2.1.92 had low|medium|high|max). The portable set
+# stays low|medium|high|max (see notes).
+effort_levels = ["low", "medium", "high", "xhigh", "max"]
+# 2.1.286 added 14 keys (timings, queue indices, subagent_stats,
+# api_error_status); none was removed.
+json_envelope = ["api_error_status", "duration_api_ms", "duration_ms",
+                 "fast_mode_disabled_reason", "fast_mode_state",
+                 "first_content_frame_ms", "is_error", "modelUsage", "num_turns",
+                 "permission_denials", "process_turn_index", "queued_turn_count",
+                 "result", "result_index", "session_id", "stop_reason",
+                 "structured_output", "subagent_stats", "subtype",
+                 "terminal_reason", "time_to_request_cpu_ms",
+                 "time_to_request_loop_lag_ms", "time_to_request_major_faults",
+                 "time_to_request_ms", "time_to_request_phases_ms",
+                 "total_cost_usd", "ttft_ms", "ttft_stream_ms",
+                 "turn_start_resume_kind", "type", "usage", "uuid"]
+# With --json-schema the validated object is in `structured_output`.
+structured_output_key = "structured_output"
+# 2.1.286: `result` now also holds that object, as JSON text. The executor
+# still reads only `structured_output` (see notes).
+result_carries_structured_output = true
+# `--disallowedTools Agent` removes the subagent tool (listed as "Task").
+agent_alias_in_disallowed_tools = true
+# stream-json `system/task_started` events carry the subagent prompt and a
+# task_id equal to the hook payloads' agent_id.
+stream_task_started_links_prompt = true
+# Task 77, one fast-tier call shaped like a headless node (--json-schema,
+# dontAsk, --setting-sources "", hooks only via --settings,
+# --strict-mcp-config, AIDLC_HOOK_SUBJECT set). The only tool call was
+# StructuredOutput, and it fired PreToolUse — so every node that returns a
+# result is seen by the hook at least once.
+structured_output_fires_pre_tool_use = true
+# SessionStart and PreToolUse hooks from --settings fired on the main thread
+# (no agent_id) under --setting-sources "".
+settings_hooks_fire_on_main_thread = true
+# Every hook saw AIDLC_HOOK_SUBJECT from the harness's environment.
+hooks_inherit_session_env = true
+# A control session without the flag loaded the account's claude.ai MCP
+# servers; with --strict-mcp-config init listed none and the transcript held
+# no MCP instructions.
+strict_mcp_config_excludes_account_mcp = true
+
+[provenance]
+"verified_with" = "probe_cli"
+"subagent_frontmatter.fields" = "probe_subagents"
+"subagent_frontmatter.effort_honoured" = "probe_subagents"
+"subagent_frontmatter.omit_claude_md_supported" = "probe_subagents"
+"subagent_frontmatter.unknown_fields_rejected" = "probe_subagents"
+"workflow.available_headless" = "probe_init"
+"workflow.agent_options" = "probe_headless_workflow"
+"workflow.filesystem_access" = "probe_headless_workflow"
+"workflow.saved_workflow_dir" = "probe_headless_workflow"
+"workflow.agent_registry" = "probe_workflow_worktree"
+"workflow.saved_workflows_mid_session" = "probe_headless_workflow"
+"workflow.crlf_scripts_refused" = "probe_headless_workflow"
+"workflow.agent_type_model_precedence" = "probe_headless_workflow_model"
+"workflow.worktree_path" = "probe_workflow_worktree"
+"workflow.worktree_branch" = "probe_workflow_worktree"
+"workflow.worktree_base" = "probe_workflow_worktree"
+"workflow.worktree_live_at_subagent_start" = "probe_workflow_worktree"
+"workflow.worktree_live_at_subagent_stop" = "probe_workflow_worktree"
+"workflow.worktree_commits_changes" = "probe_workflow_worktree"
+"workflow.worktree_unchanged_removed" = "probe_workflow_worktree"
+"workflow.worktree_changed_kept" = "probe_workflow_worktree"
+"workflow.worktree_reset_tolerated" = "probe_workflow_worktree"
+"workflow.resume_from_other_session" = "probe_workflow_resume_session"
+"workflow.journal_scope" = "probe_workflow_resume_session"
+"workflow.agent_transcript_layout" = "probe_interactive_workflow"
+"workflow.request_banner" = "probe_interactive_workflow"
+"workflow.task_banner" = "probe_interactive_workflow"
+"workflow.task_indent" = "probe_interactive_workflow"
+"hooks.events" = "probe_subagents"
+"hooks.fires_inside_subagents" = "probe_subagents"
+"hooks.fires_for_workflow_agents" = "probe_interactive_workflow"
+"hooks.subagent_prompt_in_payload" = "probe_subagents"
+"hooks.agent_tool_name" = "probe_subagents"
+"hooks.parent_pre_tool_use_has_prompt" = "probe_subagents"
+"hooks.agent_tool_response_has_agent_id" = "probe_subagents"
+"hooks.agent_tool_post_tool_use_at_launch" = "probe_subagents"
+"hooks.subagent_transcript_readable_at_start" = "probe_subagents"
+"hooks.subagent_transcript_readable_at_first_tool" = "probe_subagents"
+"hooks.subagent_stop_fires_on_max_turns" = "probe_subagents"
+"hooks.stop_lists_running_background_agents" = "probe_background_end"
+"hooks.stop_omits_ended_background_agents" = "probe_background_end"
+"hooks.subagent_start_fields" = "probe_subagents"
+"hooks.subagent_stop_fields" = "probe_subagents"
+"hooks.subagent_tool_event_fields" = "probe_subagents"
+"hooks.session_start_stdout_in_context" = "probe_session_hooks"
+"hooks.pre_compact_stdout_in_context" = "probe_session_hooks"
+"hooks.compact_session_start_stdout_in_context" = "probe_session_hooks"
+"headless.flags" = "probe_cli"
+"headless.flags_not_in_help" = "probe_cli"
+"headless.effort_levels" = "probe_cli"
+"headless.json_envelope" = "probe_headless"
+"headless.structured_output_key" = "probe_headless"
+"headless.result_carries_structured_output" = "probe_headless"
+"headless.agent_alias_in_disallowed_tools" = "probe_init"
+"headless.stream_task_started_links_prompt" = "probe_subagents"
+"headless.structured_output_fires_pre_tool_use" = "probe_headless_hooks"
+"headless.settings_hooks_fire_on_main_thread" = "probe_headless_hooks"
+"headless.hooks_inherit_session_env" = "probe_headless_hooks"
+"headless.strict_mcp_config_excludes_account_mcp" = "probe_headless_hooks"
+
+[notes]
+"subagent_frontmatter.fields" = """\
+Task 87, 2.1.286. `hooks` dropped out: the debug log says "Skipping \
+frontmatter hooks for agent 'probe-restricted': the folder its definition \
+file came from is not trusted", and the frontmatter hook never ran, while \
+the same project's settings hooks did. Trusting the folder means editing the \
+operator's global ~/.claude.json, which a probe never does, so this is the \
+untrusted-folder behaviour. The renderer never emitted `hooks` (enforcement \
+lives in project settings, which still fire): no impact. `tools` and \
+`disallowedTools` are now judged on the harness's own record of each \
+subagent's tool list (transcript prompt_snapshot + deferred tools) instead of \
+the model's self-report: on 2.1.286 a fast-tier agent listed Bash, and \
+answered BASH=YES, though Bash was neither offered nor deferred to it. The \
+2.1.286 Agent tool also runs subagents in the background by default \
+(hooks.agent_tool_post_tool_use_at_launch), so the derivation reads a \
+subagent's result from its own messages in the stream."""
+"subagent_frontmatter.effort_honoured" = """\
+2.1.92 showed no trace of `effort`. On 2.1.286 every hook payload from \
+inside a subagent carries `effort.level`: "low" for probe-restricted \
+(`effort: low`, sonnet) and "medium" for probe-disallowed (sonnet, no \
+effort) — the control. It is the harness's record, not a behavioural \
+observation. Task 87 kept `effort` out of `fields` pending a decision; the \
+maintainer decided on 2026-09-30 to emit it (Task 88), so facts.py derives \
+`effort` into `fields` exactly when this fact is true, and the renderer \
+emits each agent's resolved effort. `omitClaudeMd` stays out of `fields`."""
+"subagent_frontmatter.omit_claude_md_supported" = """\
+2.1.92: a project agent with `omitClaudeMd: true` still reported the \
+CLAUDE.md-only codeword. 2.1.286: that agent's transcript has no \
+`instructions` attachment and it reported CODEWORD=NONE, while both other \
+probe agents' transcripts load the project CLAUDE.md (codeword present). \
+The renderer does not emit `omitClaudeMd` (it is not in `fields`): the \
+maintainer decided on 2026-09-30 (Task 88) never to emit it, so every \
+rendered subagent inherits CLAUDE.md and minimal context comes from a short \
+CLAUDE.md."""
+"workflow.available_headless" = """\
+2.1.92: no Workflow tool in a headless session. 2.1.286: `Workflow` is in \
+the -p init tool list, the saved probe script is a slash command, and \
+probe_headless_workflow ran a saved workflow by name in -p. The claude-code \
+engine's run flow (Harness LLD §3.2) still starts from an interactive \
+session; a headless entry point is a follow-up, not a change made here."""
+"workflow.agent_options" = """\
+Accepted, not all observed. Task 90 (2.1.286, -p, probe_headless_workflow): \
+the saved run passed all seven options and both agents returned \
+(facts.headless_option_evidence). Observed: `agentType` (SubagentStart names \
+the project agent aidlc-probe-wf), `label` and `phase` (run journal), \
+`schema` (agent A returned the validated object), and `isolation` (agent B's \
+transcript and hook payloads have cwd .claude/worktrees/<run>-2). Accepted \
+without an observable effect: `effort` (no hook payload from a \
+Workflow-spawned agent carries `effort`) and `model`. For `model`: agent A's \
+file says `model: sonnet`, its call says 'haiku', and it ran haiku — but the \
+run's defaultModel (the session's) was haiku too, so the option and the \
+default cannot be told apart in this run. \
+probe_headless_workflow_model settles it (workflow.agent_type_model_precedence \
+= "agent_file"): with no option the file's sonnet beat the haiku default, so \
+agent A's haiku came from its `model` option. The 2.1.92 interactive run \
+(wf_e82e2f17-283) also accepted all seven. The compiler emits only \
+agentType, schema, label, phase, and isolation."""
+"workflow.agent_type_model_precedence" = """\
+Task 90, 2.1.286, one -p session: the session ran haiku (run file \
+defaultModel claude-haiku-4-5), the project agent aidlc-probe-tier says \
+`model: sonnet`, and the saved workflow's agent() passed its agentType and \
+no `model`. The agent's transcript and the run's progress entry both say \
+it ran claude-sonnet-5-5. The two candidates differ by construction, so \
+the session default cannot have produced sonnet; a reversed control \
+(sonnet session, haiku file) was not run, to stay within budget. The \
+compiler reads this fact (compile_claude.passes_model): on "agent_file" it \
+passes no `model` and the rendered agent file sets each node's tier; on \
+"session_default" or "unverified" every agent() call names its node's \
+tier model. Read with \
+workflow.agent_options: in probe_headless_workflow agent A's file said \
+sonnet, its call said 'haiku', and it ran haiku — so an explicit `model` \
+option overrides the file."""
+"workflow.agent_registry" = """\
+Task 93, 2.1.287, probe_workflow_worktree, recorded twice with the same \
+result. The PreToolUse hook of the first Workflow call saved \
+.claude/agents/aidlc-probe-wt-late.md and nothing else under .claude/. \
+About 12 s later in that turn, agent({agentType}) failed "not found"; a \
+second Workflow run in the same turn failed the same way. The same \
+process's next turn (the task-notification turn, about 15 s after the \
+save) opened with an `init` that still did not list the agent. The resumed \
+process (`--resume`, a new process on the same session id) listed it in \
+its `init` and ran it. So an agent file saved on its own is seen only by a \
+process started after the save: "session_start_snapshot". Task 90's \
+probe_headless_workflow (re-run on 2.1.287 with the same outcome) saw it \
+from the next turn, but there the hook also saved a workflow script and \
+the harness emitted `commands_changed` before that turn: a reload of saved \
+commands appears to refresh the agent list, which an agent file alone does \
+not trigger. The fact moved here, where nothing else changes. Operator \
+impact: none — render, then start a NEW session, was already the rule."""
+"workflow.worktree_reset_tolerated" = """\
+Task 93, 2.1.287. The probe's hook ran `git reset --hard probe-base` in \
+agent W2's worktree at the PreToolUse of its Read of base-marker.txt, a \
+file only probe-base has. The Read's own response (PostToolUse \
+tool_response) carried the marker, and W2 ended with SubagentStop. The \
+moved worktree was kept after the session (on probe-base's commit), as a \
+changed one is: the harness neither restores nor removes it, so the kit \
+must remove the worktrees it moves. Unprobed: a reset at SubagentStart, \
+before the agent's first tool call."""
+"workflow.journal_scope" = """\
+Task 129, 2.1.287, probe_workflow_resume_session: three haiku -p calls, \
+$0.15 together. The saved workflow ran agent A and returned on \
+args.stage "first"; resumed with args.stage "second" it runs A, then B. \
+The launch (session S1) ran A. A resume from a new session S2 was a tool \
+error naming the journal as "not on disk" and offering only a \
+hand-authored continuation; no agent started. A resume of S1 \
+(`--resume S1`) continued the same Workflow run id: A had no \
+SubagentStart (its result came from the journal) and B ran. The journal \
+was then on disk under S1's directory only, at \
+<session>/subagents/workflows/<workflow_run>/journal.jsonl, and kept \
+the rows of both launches. In the same probe a Bash command in S1 \
+printed CLAUDE_CODE_SESSION_ID equal to S1, and every hook process saw \
+its own session's id there too: `aidlc run start|resume` records the \
+launching session from it, and `aidlc resume` compares it with the \
+current one. Engine impact (Harness LLD §2.9.2): a resume goes through \
+the launching session while its journal is on disk, and is otherwise \
+relaunched from the ledger with the succeeded nodes in args.completed. \
+A wrong or missing session id only ever finds no journal, which \
+relaunches from the ledger."""
+"workflow.saved_workflows_mid_session" = """\
+Same-turn evidence only (Task 87; re-recorded by Task 90): \
+Workflow({name}) for a script the hook had just saved was "not found". In \
+the Task 90 recording the harness then emitted a mid-turn \
+`commands_changed` listing that script as a slash command, and the next \
+turn's init listed it too, but no later Workflow({name}) call was made, so \
+whether a later turn can launch it is unprobed. The guidance stays: \
+render, then start a NEW Claude Code session."""
+"workflow.saved_workflow_dir" = """\
+Settled headless on 2.1.286 (Task 87, probe_headless_workflow): a script \
+saved under .claude/workflows/ before the session started ran by name, its \
+run record completed, and it returned the sentinel its agent read. One saved \
+after the session started was "not found" \
+(workflow.saved_workflows_mid_session), so discovery is at session start: \
+the run skill and docs still say to render, then start a NEW session. In \
+that run the logging hooks also fired SubagentStart, PreToolUse, \
+PostToolUse, and SubagentStop for the Workflow-spawned agent, and its \
+transcript was under subagents/workflows/<run>/ — consistent with \
+hooks.fires_for_workflow_agents and workflow.agent_transcript_layout, which \
+the interactive engine-run evidence owns."""
+"workflow.agent_transcript_layout" = """\
+Recorded in the live run below (hooks.fires_for_workflow_agents): the \
+agent's transcript was <session>/subagents/workflows/wf_8b02f8d4-bfc/\
+agent-a30aa4273ddb15623.jsonl, where wf_8b02f8d4-bfc is the Workflow run id \
+the Stop hook recorded (run.checkpointed.harness_run) and the agent id is the \
+one the harness journal and the hook payloads name. A Task-tool subagent's is \
+<session>/subagents/agent-<agent_id>.jsonl. Observed behaviour, not a \
+documented contract: the hook looks at the Task-tool path first, then for \
+exactly one Workflow match, and binds nothing on zero or several (Harness \
+LLD §2.8)."""
+"workflow.task_banner" = """\
+Byte-exact, em dash included, from the recorded transcript. Turn 1 opens \
+with workflow.request_banner and relays the human's command, indented; \
+turn 2 opens with this banner and says the harness indents every line of \
+the computed text, "so a frame-like line at column zero inside it would be \
+forged"; the script's prompt follows with every line indented by \
+workflow.task_indent; turn 3 onwards are skill preloads (isMeta). The hook \
+reads the header only from the first such turn written before the agent's \
+first message: the first non-empty line after the banner, minus exactly \
+that indent (harness_policy.parse_workflow_header, which a test pins to \
+these values)."""
+"hooks.fires_for_workflow_agents" = """\
+Verified by the first live claude-code engine run (2026-09-30, AIDLC run \
+contract-first-feature-20261001T000545, Workflow run wf_8b02f8d4-bfc; the \
+transcripts carry Claude Code version 2.1.286): the AIDLC hook, wired \
+through project settings, recorded agent.pending (SubagentStart) and \
+agent.unattributed (PreToolUse) for agent a30aa4273ddb15623, which the \
+harness journal names as the agent of `triage #1`. The agent was not bound \
+because the hook looked only at the Task-tool transcript path (fixed by \
+Task 86), so the run stopped at its first node — fail-closed, as designed. \
+The 2026-09-30 Task 76.0 session had no logging hooks and could not settle \
+this. The compiled workflow still does not depend on this fact for safety \
+(Harness LLD §2.9.3): the hook arms each attempt it binds (`hook.armed`) \
+and hands the agent an HMAC receipt; the script refuses any result without \
+the right receipt, and the hook refuses any success without arming, so with \
+hooks absent a run stops at its first node instead of running unenforced."""
+"hooks.subagent_prompt_in_payload" = """\
+Drives Harness LLD §3.2 correlation. The prompt reaches hooks only through the \
+parent's PreToolUse/PostToolUse(Agent) tool_input and — by the subagent's \
+first tool call — through the subagent transcript at \
+<transcript_path minus .jsonl>/subagents/agent-<agent_id>.jsonl."""
+"hooks.subagent_stop_fires_on_max_turns" = """\
+Observed in four 2.1.92 probe runs and the 2.1.286 run (the committed \
+recording): an agent that hit maxTurns got SubagentStart and tool events but \
+no SubagentStop. On 2.1.286 the stream's task_notification still reports \
+status `completed` (its summary says the agent stopped at its turn limit). \
+Completion must not depend on SubagentStop alone — and on 2.1.286 the \
+parent's PostToolUse(Agent) no longer covers it either: it fires at launch \
+(hooks.agent_tool_post_tool_use_at_launch). Task 89 closes such an agent \
+from the main session's Stop instead: once `background_tasks` no longer \
+lists it (hooks.stop_omits_ended_background_agents), its attempt is failed \
+with reason `unobserved_end` and its usage summed from its transcript \
+(Harness LLD §2.8.8). probe_background_end saw the same cut-off on 2.1.286 \
+with no SubagentStop."""
+"hooks.stop_lists_running_background_agents" = """\
+Task 89, 2.1.286 (probe_background_end, $0.04): the main agent launched \
+probe-cut (maxTurns 2, a four-file chain) and ended its turn at once. Its \
+Stop fired while the agent was still reading and listed it in \
+`background_tasks` as {id: <agentId>, type: "subagent", status: "running", \
+agent_type, description}. The SubagentStop of a normally finishing agent \
+(probe_subagents) lists that agent as running too, so the list includes an \
+agent until its SubagentStop hook has run. Hook impact: the sweep treats a \
+listed agent as alive and never closes it. If a future harness stopped \
+listing subagents here, the sweep would fail running agents — never \
+succeed them — and this fact would flip on re-verification."""
+"hooks.stop_omits_ended_background_agents" = """\
+Task 89, 2.1.286 (probe_background_end): the agent was cut off at its turn \
+limit (debug "Reached max turns limit (2)"; stream task_notification, \
+status "completed", summary "stopped at its 2-turn limit") and got no \
+SubagentStop. The harness then delivered a task notification to the main \
+session as a new turn — UserPromptSubmit fired with a `<task-notification>` \
+prompt naming the task id and status — and that turn's Stop carried \
+`background_tasks: []`. No other hook event (Notification, PreCompact, \
+PostToolUseFailure, SubagentStop) fired for the agent's end. The hook uses \
+the structured Stop list, not the notification text: a prompt is \
+user-typeable, the Stop list is not. The agent's outputFile existed after \
+the run; it is not read."""
+"hooks.agent_tool_post_tool_use_at_launch" = """\
+2.1.286 runs an Agent-tool subagent in the background unless the caller \
+passes run_in_background: false. The parent's PostToolUse(Agent) then fires \
+at launch with tool_response {status: "async_launched", agentId, prompt, \
+outputFile} and no content or usage; the result arrives later (stream \
+task_notification, the subagent's own messages, SubagentStop — which a \
+maxTurns-cut agent never gets). Hook impact: post_tool_use calls \
+`_close_from_agent_result` only for a payload without agent_id, i.e. the \
+main session's own Agent/Task spawn (the Harness LLD §3.2 Task-tool \
+correlation path; a planner subagent's spawn carries its agent_id and never \
+reaches it). That launch-time event arrives before the agent's first tool \
+call. Until Task 89 the hook bound from the prompt header, recorded \
+node.started, then node.failed ("agent ended with status 'async_launched'") \
+while the agent was still running. Since Task 89 a launch (isAsync, or \
+status async_launched) binds and starts the attempt and records \
+agent.launched, but never closes it; only status "completed" closes a node \
+from this event, as on 2.1.92. SubagentStop closes a normal end, and the \
+main session's Stop sweep fails a launched agent that ended unobserved \
+(hooks.stop_omits_ended_background_agents; Harness LLD §2.8.8). The \
+compiled engine spawns through Workflow and does not use this path."""
+"headless.result_carries_structured_output" = """\
+2.1.92: `result` was free text ("" in one run, "Done." in another). 2.1.286: \
+`result` is the structured object serialised as JSON. The executor reads \
+the schema-bound result only from `structured_output` and keeps `result` as \
+display text, so nothing changes; it must still never parse `result`."""
+"hooks.pre_compact_stdout_in_context" = """\
+Task 114, 2.1.287, one session of three haiku -p calls (probe_session_hooks): \
+each hook printed its own codeword and the model was asked which it could \
+see. After `/compact` it named PreCompact's (manual trigger) and the \
+SessionStart(compact) and SessionStart(resume) ones, not the pre-compaction \
+SessionStart(startup) one. The channels differ: SessionStart output is a \
+`hook_success` attachment, in context verbatim; PreCompact output is \
+appended to the summariser's instructions (it appeared inside the compact \
+summary) and, for a manual `/compact`, in the command's \
+`<local-command-stdout>`. An automatic compaction has no command output, \
+so there it reaches the agent only as far as the summary keeps it — not \
+probed. The adapter's SessionStart hook has no matcher, so it also fires \
+with source "compact" and injects the brief view verbatim after any \
+compaction; PreCompact is the second channel, not the only one."""
+"headless.effort_levels" = """\
+2.1.286 --help wraps the level list onto the line after the description; the \
+derivation reads the option's whole entry. `xhigh` is new. The portable \
+AgentSpec set (Registry LLD §3.2, config.EFFORT_LEVELS) stays \
+low|medium|high|max: all four are still accepted, and widening it is a \
+registry decision, not a probe result."""

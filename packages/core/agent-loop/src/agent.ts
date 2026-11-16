@@ -11,12 +11,15 @@ import type {
   AgentOptions,
   AgentStatus,
   CancelOptions,
+  ModelSelection,
+  ModelSelectionProjectionState,
   InboxTarget,
+  InboxState,
   PreStepDecision,
   RequestErrorAction,
 } from '@cortex/agent'
-import { agentEvents, assembleContextFor } from '@cortex/agent'
-import type { GenerateOptions, LlmCallConfig, Message, PreparedLlmCall } from '@cortex/llm'
+import { AgentModel, agentEvents, assembleContextFor } from '@cortex/agent'
+import type { GenerateOptions, LlmCallConfig, Message, PreparedLlmCall, StreamChunk } from '@cortex/llm'
 import {
   LlmError,
   createAssistantMessage,
@@ -29,15 +32,23 @@ import type { Scope } from '@cortex/scope'
 import { createScope } from '@cortex/scope'
 import type { EpochHeader, RequestContext, Session, SessionId, SessionSeq, TurnEndReason, UserMessage } from '@cortex/session'
 import { canonicalHeader, headerEquals, ToolCallRecovery } from '@cortex/session'
-import { joinContextSections, renderContextSections, renderPrompt } from '@cortex/system-prompt'
+import { renderContextSections, renderPrompt } from '@cortex/system-prompt'
 import type { PromptAssembly } from '@cortex/system-prompt'
-import type {} from '@cortex/session-projection'
 import type { Context } from '@cortex/cordis'
 import { ReactLoopInbox } from './inbox.ts'
 import { RuntimeContextProjection } from './runtime-context.ts'
 import { AssistantStreamAttempt } from './assistant-stream.ts'
 import { SystemPromptProjection } from './runtime-context.ts'
 import { executeToolCalls } from './tool-calls.ts'
+import { STEP_BUDGET_EXPIRED, StepBudget } from './step-budget.ts'
+
+/** Projected facts consumed by this driver; registration stays with the factory. */
+interface LoopProjections {
+  /** Current model selection, including pending changes. */
+  readonly modelSelection: () => ModelSelectionProjectionState
+  /** Current queued and claimed input. */
+  readonly inbox: () => InboxState
+}
 
 type Phase =
   | { kind: 'idle'; lastTurn: number }
@@ -58,6 +69,7 @@ type PreparedStep =
     messages: UserMessage[]
     startsRequestSeries?: true
     assembly: PromptAssembly
+    selection: Readonly<ModelSelection>
   }
 
 /** Remove adapter-derived values before plugins propose the next request config. */
@@ -94,8 +106,54 @@ function abortedCancelCause(signal: AbortSignal): AgentCancelCause | undefined {
   }
 }
 
+/** Failure facts of a stream that threw instead of finishing with an error chunk. */
+function streamFailure(error: unknown): { code: string; message: string } {
+  return error instanceof LlmError
+    ? error.failure
+    : { code: 'UNKNOWN', message: errorChain(error) }
+}
+
+/**
+ * Feed every chunk to `push` until the stream ends or the step budget expires.
+ * An expired read is abandoned without waiting for the adapter; closing the
+ * iterator then stops the provider stream once that read settles.
+ */
+async function consumeStream(
+  stream: AsyncIterable<StreamChunk>,
+  budget: StepBudget,
+  push: (chunk: StreamChunk) => void,
+): Promise<void> {
+  const iterator = stream[Symbol.asyncIterator]()
+  let done = false
+  let readPending = false
+  try {
+    while (true) {
+      readPending = true
+      const result = await budget.race(iterator.next()).catch((error: unknown) => {
+        // A rejected read ends the iterator, which is then not closed again (as with for-await).
+        done = true
+        throw error
+      })
+      if (result === STEP_BUDGET_EXPIRED) return
+      readPending = false
+      if (result.done === true) {
+        done = true
+        return
+      }
+      push(result.value)
+    }
+  } finally {
+    if (!done) {
+      /* v8 ignore next -- model streams are async generators, which always have return() */
+      const closing = Promise.resolve(iterator.return?.(undefined)).catch(() => undefined)
+      if (!readPending) await closing
+    }
+  }
+}
+
 /** Drives one session through turn and step boundaries. */
 export class ReactLoopAgent implements Agent {
+  readonly model: AgentModel
   readonly inbox: ReactLoopInbox
   private phase: Phase
   private activityDone: Promise<void> = Promise.resolve()
@@ -124,14 +182,16 @@ export class ReactLoopAgent implements Agent {
     public readonly id: SessionId,
     public readonly options: AgentOptions,
     public readonly session: Session,
+    projections: LoopProjections,
+    lastTurn: number,
+    private readonly lifetimeSignal: AbortSignal,
   ) {
     this.requestSurfaceGeneration = session.surface.contentGeneration
     this.dispatch = agentEvents(loopCtx, this)
     this.scope = createScope(loopCtx, this)
     this.ctx = this.scope.ctx
-    this.inbox = new ReactLoopInbox(this.ctx.sessionProjections, session, this.dispatch)
-    /* v8 ignore next -- the loop registers its own turnBoundary unit, so the key is always present */
-    const lastTurn = this.loopCtx.sessionProjections.stateOf(session, 'turnBoundary')?.lastTurn ?? 0
+    this.model = new AgentModel(projections.modelSelection, session, options)
+    this.inbox = new ReactLoopInbox(projections.inbox, session, this.dispatch)
     this.phase = { kind: 'idle', lastTurn }
     this.runtimeContext = new RuntimeContextProjection(this.ctx, session)
     this.systemPrompt = new SystemPromptProjection(session)
@@ -173,11 +233,15 @@ export class ReactLoopAgent implements Agent {
   }
 
   cancel(cause: AgentCancelCause, options: CancelOptions = {}): void {
-    if (!options.keepInbox) {
-      this.inbox.clear()
-      if (this.phase.kind !== 'idle') this.phase.wakeRequested = false
+    try {
+      if (!options.keepInbox) this.inbox.clear()
+    } finally {
+      // Queue persistence must not prevent cancellation of admitted work.
+      if (this.phase.kind !== 'idle') {
+        if (!options.keepInbox) this.phase.wakeRequested = false
+        this.phase.abort.abort(cause)
+      }
     }
-    if (this.phase.kind !== 'idle') this.phase.abort.abort(cause)
   }
 
   runMaintenance<T>(job: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -212,6 +276,7 @@ export class ReactLoopAgent implements Agent {
    *   the inbox insertion so a reentrant cancel cannot reclassify it.
    */
   private wakeDriver(wakeAfterAbort = false): void {
+    if (this.lifetimeSignal.aborted) return
     if (this.phase.kind !== 'idle') {
       // Maintenance and aborted drivers cannot deliver the wake: latch it for
       // replay at convergence. Live drivers claim queued work themselves;
@@ -269,13 +334,17 @@ export class ReactLoopAgent implements Agent {
     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": pre-step outside running phase`)
     const signal = this.phase.abort.signal
     const claimed = this.inbox.claim(target, position.turn)
-    const assembly = await this.loopCtx.systemPrompt.assemble(assembleContextFor(this, signal))
+    const selection = this.model.current()
+    if (selection === undefined) {
+      throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`)
+    }
+    const assembly = await this.loopCtx.systemPrompt.assemble({ ...assembleContextFor(this, signal), modelSelection: selection })
     signal.throwIfAborted()
     const decision = await this.dispatch.waterfall(
-      'agent/pre-step', { messages: claimed, ...position, signal },
+      'agent/pre-step', { messages: claimed, ...position, signal, modelSelection: selection },
       (): Promise<PreStepDecision> => {
         const sections = renderContextSections(assembly)
-        const context = this.runtimeContext.project(joinContextSections(sections), sections)
+        const context = this.runtimeContext.project(sections)
         return Promise.resolve<PreStepDecision>({
           kind: 'enter',
           messages: context === undefined ? claimed : [...claimed, context],
@@ -284,7 +353,7 @@ export class ReactLoopAgent implements Agent {
     )
     signal.throwIfAborted()
     if (decision.kind === 'reject') return decision
-    return { ...decision, assembly }
+    return { ...decision, assembly, selection }
   }
 
   /** Whether the assembled tool schemas differ from the logged request header's. */
@@ -400,17 +469,37 @@ export class ReactLoopAgent implements Agent {
   private async step(decision: Extract<PreparedStep, { kind: 'enter' }>): Promise<StepEndReason | null> {
     /* v8 ignore next -- private callers establish the running phase before executing a step */
     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": step outside running phase`)
-    const { turn, step, abort: { signal } } = this.phase
+    const { step, abort: { signal } } = this.phase
     signal.throwIfAborted()
 
+    const { modelStepTimeoutMs, maxStepAttempts } = this.loopCtx.agentLoop.config
+    // Bounds the model part of this step (attempts, streams, recovery waits), never its tool calls.
+    const budget = new StepBudget(step, modelStepTimeoutMs.get(), maxStepAttempts.get())
+    try {
+      return await this.boundedStep(decision, budget)
+    } finally {
+      budget.dispose()
+    }
+  }
+
+  /** One step's model attempts under its budget, then the committed message's tool calls. */
+  private async boundedStep(
+    decision: Extract<PreparedStep, { kind: 'enter' }>,
+    budget: StepBudget,
+  ): Promise<StepEndReason | null> {
+    /* v8 ignore next -- step() establishes the running phase before delegating */
+    if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": step outside running phase`)
+    const { turn, step, abort: { signal } } = this.phase
     const { assembly } = decision
     const renderedPrompt = renderPrompt(assembly)
     let firstAttempt = true
     while (true) {
-      const { config, preparedCall } = await this.prepareRequest(turn, step, signal)
-      const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, assembleContextFor(this, signal))
+      const { config, preparedCall } = await this.prepareRequest(turn, step, decision.selection, signal)
+      const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
+        ...assembleContextFor(this, signal), modelSelection: decision.selection,
+      })
       const sections = renderContextSections(currentContext)
-      const context = this.runtimeContext.project(joinContextSections(sections), sections)
+      const context = this.runtimeContext.project(sections)
       signal.throwIfAborted()
       const startsRequestSeries = firstAttempt && decision.startsRequestSeries === true
       const commits = this.systemPrompt.project(renderedPrompt, {
@@ -440,6 +529,9 @@ export class ReactLoopAgent implements Agent {
       }
       firstAttempt = false
       const request = this.buildRequest(config, preparedCall, assembly.tools, { turn, step }, startsRequestSeries, signal)
+      // Model-visible input is admitted first, so a limit reached during preparation keeps it in history.
+      if (budget.hasExpired()) throw budget.timeoutError()
+      budget.attempts += 1
       const live = new AssistantStreamAttempt(
         this.session.id,
         ++this.assistantAttemptCounter,
@@ -449,15 +541,20 @@ export class ReactLoopAgent implements Agent {
         (frame) => { this.dispatch.emit('agent/assistant-stream', { frame }) },
       )
       let started = false
+      const settleAttempt = (reason: { code: string; message: string }): void => {
+        live.settle('assistant/attempt', () => this.session.append('assistant/attempt', {
+          turn, step, stream: live.stream, ...budget.settle(live, reason),
+        }).seq)
+      }
       try {
         const stream = preparedCall?.stream(request) ?? this.loopCtx.llm.stream(request)
         signal.throwIfAborted()
         live.start()
         started = true
-        for await (const chunk of stream) {
+        await consumeStream(stream, budget, (chunk) => {
           signal.throwIfAborted()
           live.push(chunk)
-        }
+        })
         signal.throwIfAborted()
       } catch (error: unknown) {
         if (!started) throw error
@@ -481,16 +578,10 @@ export class ReactLoopAgent implements Agent {
                 stream: live.stream,
               }, { surfaceOp: 'append' }).seq)
             } else {
-              live.settle(
-                'assistant/attempt',
-                () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
-              )
+              settleAttempt({ code: 'ABORTED', message: 'the turn was cancelled during this attempt' })
             }
           } else {
-            live.settle(
-              'assistant/attempt',
-              () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
-            )
+            settleAttempt(streamFailure(error))
           }
         } catch (settlementError: unknown) {
           throw new AggregateError(
@@ -502,12 +593,15 @@ export class ReactLoopAgent implements Agent {
         throw error
       }
       try {
+        if (budget.hasExpired()) {
+          // The limit also holds while tokens keep arriving: the stream was stopped mid-way.
+          settleAttempt(budget.timeoutFailure())
+          throw budget.timeoutError()
+        }
         const finish = live.finish
         if (finish.kind === 'error' || finish.kind === 'aborted') {
-          live.settle(
-            'assistant/attempt',
-            () => this.session.append('assistant/attempt', { turn, step, stream: live.stream }).seq,
-          )
+          settleAttempt(finish.failure)
+          if (budget.attemptsExhausted) throw budget.attemptsError(finish.failure)
           const action = await this.dispatch.waterfall(
             'agent/request-error', {
               turn,
@@ -521,8 +615,10 @@ export class ReactLoopAgent implements Agent {
           )
           signal.throwIfAborted()
           if (action?.kind !== 'retry') {
-            throw new LlmError(finish.failure.message, finish.failure.code, finish.failure)
+            throw LlmError.fromFailure(finish.failure)
           }
+          // A recovery wait that outlived the limit ends the step instead of starting another attempt.
+          if (budget.hasExpired()) throw budget.timeoutError()
           continue
         }
 
@@ -544,6 +640,8 @@ export class ReactLoopAgent implements Agent {
             stream: live.stream,
           }, { surfaceOp: 'append' }).seq,
         )
+        // The model part is over; tool execution is not bounded by the step budget.
+        budget.dispose()
         if (finish.kind === 'max-tokens') return { kind: 'max-tokens' }
 
         const toolCalls = message.content.filter(block => block.type === 'tool-call')
@@ -560,43 +658,34 @@ export class ReactLoopAgent implements Agent {
     }
   }
 
-  /** Resolve request config and bind its adapter before admitting model-visible input. */
+  /** Resolve request config for the step's selection and bind its adapter before admitting model-visible input. */
   private async prepareRequest(
     turn: number,
     step: number,
+    selection: Readonly<ModelSelection>,
     signal: AbortSignal,
   ): Promise<{ config: LlmCallConfig; preparedCall?: PreparedLlmCall }> {
     const { session } = this
 
-    // A loop instance starts from its declared route, restoring only an explicit
-    // effort owned by that exact model. Later steps re-resolve marked defaults.
-    const persistedHeader = session.requestHeader()
-    const persistedConfig = persistedHeader?.config
-    const route = { provider: this.options.provider ?? '', model: this.options.model ?? '' }
-    const persistedReasoningEffort = persistedConfig?.provider === route.provider
-      && persistedConfig.model === route.model
-      && persistedHeader?.adapterDefaults?.reasoningEffort !== true
-      ? persistedConfig.reasoningEffort
-      : undefined
-    const reasoningEffort = this.options.reasoningEffort ?? persistedReasoningEffort
+    // A loop instance seeds output controls from its options until it logs its
+    // own header; later steps re-resolve marked defaults.
     const maxTokens = this.options.maxTokens
-    const seedConfig = deepFreeze(structuredClone(
-      this.requestHeaderLogged
-        // oxlint-disable-next-line typescript/no-non-null-assertion -- the instance logged the header it now folds
-        ? requestProposal(persistedHeader!)
-        : {
-          ...route,
-          ...reasoningEffort === undefined ? {} : { reasoningEffort },
-          ...maxTokens === undefined ? {} : { maxTokens },
-        },
-    ))
+    const persisted: Partial<LlmCallConfig> = this.requestHeaderLogged
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- the instance logged the header it now folds
+      ? requestProposal(session.requestHeader()!)
+      : maxTokens === undefined ? {} : { maxTokens }
+    const { provider: _provider, model: _model, reasoningEffort: _effort, ...controls } = persisted
+    const seedConfig = deepFreeze(structuredClone({ ...controls, ...selection }))
     const proposedConfig = await this.dispatch.waterfall(
       'agent/request', { turn, step, signal },
       () => Promise.resolve(seedConfig),
     )
     signal.throwIfAborted()
-    if (!proposedConfig.provider || !proposedConfig.model) {
-      throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or supply both via the agent/request waterfall`)
+    if (proposedConfig.provider !== selection.provider || proposedConfig.model !== selection.model) {
+      throw new Error(`agent "${this.id}": agent/request proposed "${proposedConfig.provider}/${proposedConfig.model}" after step preparation fixed "${selection.provider}/${selection.model}"; use agent.model.select() before step preparation`)
+    }
+    if (proposedConfig.reasoningEffort !== selection.reasoningEffort) {
+      throw new Error(`agent "${this.id}": agent/request proposed reasoning effort "${proposedConfig.reasoningEffort ?? 'adapter default'}" after step preparation fixed "${selection.reasoningEffort ?? 'adapter default'}"; use agent.model.select() before step preparation`)
     }
     let config: LlmCallConfig
     let preparedCall: PreparedLlmCall | undefined

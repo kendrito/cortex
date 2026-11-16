@@ -1,6 +1,6 @@
 # Record-mode composition. This scenario is authored, so record skips it; the
-# driver here records the same durable request headers a live model selection
-# would produce.
+# driver here records the `workflows` model selection, so the durable request
+# headers name the same effort a live selection would produce.
 - insert:
     - id: workflows-effort-driver
       name: './workflows-effort-driver.mjs'

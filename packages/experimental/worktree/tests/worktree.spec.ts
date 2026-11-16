@@ -3,7 +3,7 @@ import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '@cortex/cordis'
-import WorktreeService from '../src/index.ts'
+import WorktreeService, { worktreeNeedsFullAccess } from '../src/index.ts'
 import { contents, git, harness, repository, testAgent } from './harness.ts'
 
 let ctx: Context | undefined
@@ -74,9 +74,18 @@ describe('creating and entering retained worktrees', () => {
     ctx = await harness(root, { directory: 'checkouts', namePrefix: 'task-' })
     const agent = testAgent(ctx, root)
     const created = await ctx.worktrees.create(agent)
-    expect(created.branch).toMatch(/^task-[0-9a-f-]{36}$/)
+    expect(created.branch).toMatch(/^task-[0-9a-f]{8}$/)
     expect(created.path).toBe(join(root, 'checkouts', created.branch))
     expect(await contents(join(root, 'checkouts/.gitignore'))).toBe('custom\n')
+  })
+
+  it('names a generated worktree after the UUID in the Session id', async () => {
+    const root = await repo()
+    ctx = await harness(root)
+    const agent = testAgent(ctx, root, 'session-6B1F02C4-61de-44ee-813f-1191894bc2c5')
+    const created = await ctx.worktrees.create(agent)
+    expect(created.branch).toMatch(/^worktree-6b1f02c4-[0-9a-f]{4}$/)
+    expect(created.path).toBe(join(root, '.agents/worktrees', created.branch))
   })
 
   it('creates from a linked checkout using its own commit and default pool', async () => {
@@ -268,20 +277,32 @@ describe('creating and entering retained worktrees', () => {
     expect(await contents(join(root, '.agents/worktrees/retained/tracked.txt'))).toBe('initial\n')
   })
 
-  it('does not spawn Git when the sandbox refuses the standing workspace-write policy', async () => {
+  it.each(['workspace-write', 'read-only'] as const)('refuses a %s Session in one sentence before any sandbox or Git call', async (mode) => {
     const root = await repo()
-    ctx = await harness(root, {}, 'workspace-write')
+    ctx = await harness(root, {}, mode)
     const agent = testAgent(ctx, root)
-    const failure = new Error('fixture sandbox refused confinement')
-    const confine = vi.spyOn(ctx.sandbox, 'confine').mockRejectedValue(failure)
+    const confine = vi.spyOn(ctx.sandbox, 'confine')
+    const resolveExecutable = vi.spyOn(ctx.subprocess, 'resolveExecutable')
     const spawn = vi.spyOn(ctx.subprocess, 'spawn')
 
-    await expect(ctx.worktrees.create(agent, { name: 'denied-confinement' })).rejects.toBe(failure)
+    const refusal = await ctx.worktrees.create(agent, { name: 'needs-full-access' }).then(
+      () => { throw new Error('creation must be refused') },
+      (error: unknown) => error,
+    )
 
-    expect(confine).toHaveBeenCalledOnce()
-    expect(confine.mock.calls[0]?.[1]).toMatchObject({ mode: 'workspace-write', workspaceRoot: root })
+    expect(refusal).toBeInstanceOf(Error)
+    const message = refusal instanceof Error ? refusal.message : ''
+    expect(message).toBe(worktreeNeedsFullAccess(mode))
+    expect(message).toContain(`under ${mode} mode`)
+    expect(message).toContain('needs full access')
+    expect(message).toContain('git worktree add')
+    expect(message).not.toContain('Could not finish worktree')
+    expect(message).not.toMatch(/permission denied/i)
+    expect(confine).not.toHaveBeenCalled()
+    expect(resolveExecutable).not.toHaveBeenCalled()
     expect(spawn).not.toHaveBeenCalled()
     expect(ctx.workingDirectory.get(agent.session)).toBe(root)
+    expect(await git(root, 'branch', '--list', 'needs-full-access')).toBe('')
     expect(await readdir(root)).toEqual(['.git', 'tracked.txt'])
   })
 

@@ -17,4 +17,8 @@
      every other menu card (see ui-theme styles/scrollbar.css). */
   --cortex-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --cortex-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  max-width: var(--cortex-anchored-max-width, none);
+  max-height: var(--cortex-anchored-max-height, none);
+  overflow-x: hidden;
+  overflow-y: auto;
 }

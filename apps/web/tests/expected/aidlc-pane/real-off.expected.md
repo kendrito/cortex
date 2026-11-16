@@ -1,0 +1,17 @@
+- complementary "AIDLC":
+  - list "Lifecycle phases, not started":
+    - 'listitem "Intake: not started"'
+    - 'listitem "Design: not started"'
+    - 'listitem "Planning: not started"'
+    - 'listitem "Implementation: not started"'
+    - 'listitem "Validation: not started"'
+    - 'listitem "Integration: not started"'
+    - 'listitem "Deploy readiness: not started"'
+    - 'listitem "Audit: not started"'
+  - heading "AIDLC is off for this session" [level=2]
+  - paragraph: AIDLC starts by itself when a request needs a plan, or when it looks like a large refactor or a code translation.
+  - paragraph: "\"Move invoice export to a streaming pipeline with an audit trail\" \"Port this C++ library to Rust\""
+  - paragraph: Approvals stay with you.
+  - code: /aidlc on
+  - button "Turn on now"
+  - status

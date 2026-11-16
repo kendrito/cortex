@@ -34,6 +34,7 @@ import type { ProviderRequestId } from './brand.ts'
 import { callConfigEquals } from './call-config.ts'
 import type { LlmCallConfig, LlmCallConfigAdapterDefaults } from './call-config.ts'
 import { HarnessError, INVALID_CREDENTIAL_CODE } from './error.ts'
+import type { BuiltinLlmFailureCode } from './error.ts'
 import { normalizeLlmFailure } from './adapter-failure.ts'
 import { normalizeApiKey } from './api-key.ts'
 import {
@@ -92,6 +93,8 @@ export interface LlmErrorOptions extends ErrorOptions {
 /**
  * Typed error for LLM-related failures. Extends {@link HarnessError}, so the
  * `code` string (e.g. `AUTH`, `RATE_LIMIT`, `NO_ADAPTER`) is shared taxonomy.
+ * The constructor accepts only built-in codes; {@link LlmError.fromFailure}
+ * re-raises an observed failure whose code another provider chose.
  */
 export class LlmError extends HarnessError {
   /** Serializable facts retained beside this live Error. */
@@ -99,10 +102,10 @@ export class LlmError extends HarnessError {
 
   /**
    * @param message - non-empty human-readable failure summary.
-   * @param code - non-empty stable provider-neutral machine code.
+   * @param code - built-in stable provider-neutral machine code.
    * @param options - optional cause and validated serializable provider facts.
    */
-  constructor(message: string, code: string, options?: LlmErrorOptions) {
+  constructor(message: string, code: BuiltinLlmFailureCode, options?: LlmErrorOptions) {
     if (typeof message !== 'string' || message.length === 0) throw new Error('LlmError message must be a non-empty string')
     if (typeof code !== 'string' || code.length === 0) throw new Error('LlmError code must be a non-empty string')
     if (options?.status !== undefined
@@ -127,6 +130,16 @@ export class LlmError extends HarnessError {
       ...options?.requestId === undefined ? {} : { requestId: options.requestId },
       ...options?.offloadImages === undefined ? {} : { offloadImages: options.offloadImages },
     })
+  }
+
+  /**
+   * Re-raise an observed failure whose code another provider chose.
+   * @param failure - serializable failure facts observed on a stream.
+   * @param options - optional cause; its facts override the failure's.
+   * @returns a typed error carrying the failure's facts.
+   */
+  static fromFailure(failure: LlmFailure, options?: ErrorOptions): LlmError {
+    return new LlmError(failure.message, failure.code as BuiltinLlmFailureCode, { ...failure, ...options })
   }
 }
 
@@ -988,19 +1001,25 @@ export class LlmRuntime extends TypertRemoteService {
     return registration
   }
 
-  /** Remove replay state whose historical route is owned by another adapter. */
+  /** Remove replay state owned by another adapter, retaining unchanged requests and message identities. */
   private forAdapter(options: GenerateOptions, adapter: LlmAdapter): GenerateOptions {
-    const messages: RequestMessage[] = options.messages.map((message) => {
-      if (message.role !== 'assistant') return message
-      const source = message.source
-      if (source.replayState === undefined) return message
-      if (this.adapters.get(source.provider)?.adapter === adapter) return message
-      return freezeMessage({
-        ...message,
-        source: { kind: 'model', provider: source.provider, model: source.model },
-      })
-    })
-    if (messages.every((message, index) => message === options.messages[index])) return options
+    let messages: RequestMessage[] | undefined
+    let index = 0
+    for (const message of options.messages) {
+      if (message.role === 'assistant' && message.source.replayState !== undefined
+        && this.adapters.get(message.source.provider)?.adapter !== adapter) {
+        const source = message.source
+        messages ??= options.messages.slice(0, index)
+        messages.push(freezeMessage({
+          ...message,
+          source: { kind: 'model', provider: source.provider, model: source.model },
+        }))
+      } else {
+        messages?.push(message)
+      }
+      index++
+    }
+    if (messages === undefined) return options
     const filtered = { ...options, messages }
     return Object.isFrozen(options) ? deepFreeze(filtered) : filtered
   }

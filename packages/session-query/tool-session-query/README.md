@@ -37,7 +37,7 @@ Choose it when a deployment wants model-driven retrieval of prior work — for e
 | `maxSearchResults` | `100` | Maximum authorized hits returned by one search call |
 | `searchTimeoutMs` | `30000` | Cooperative deadline attached to both full-text search tools |
 
-The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aicortex-tool-session-query) is the exhaustive source for every accepted field and its JSDoc.
+The generated [configuration catalog](../../../docs/config-catalog.md#cortextool-session-query) is the exhaustive source for every accepted field and its JSDoc.
 
 ### What the model can do
 
@@ -100,7 +100,7 @@ Each executor derives the caller, normalizes the model's arguments into service 
 
 Read these pages when the package-level contract is not enough. They move from the tool surface to the underlying service, the schema catalog, and the design evidence.
 
-- [Generated tool catalog](../../../docs/tool-catalog.md#deepseek-aicortex-tool-session-query) — the five tool schemas as the model sees them.
+- [Generated tool catalog](../../../docs/tool-catalog.md#cortextool-session-query) — the five tool schemas as the model sees them.
 - [cortex-session-query](../session-query/README.md) — the service these tools call.
 - [cortex-session-query-sqlite](../session-query-sqlite/README.md) — the full-text backend behind the two search tools.
 - [Session Query subsystem reference](../../../docs/subsystems/session-query.md) — the type-level contract under the tools.

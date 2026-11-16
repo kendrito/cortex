@@ -9,9 +9,8 @@ function transport(preference?: string) {
     { ns: 'llm-pi-ai', value: { profiles: { example: { apiKeyEnv: 'EXAMPLE_API_KEY' } } } },
     { ns: 'locale', value: preference === undefined ? {} : { preference } },
   ]
-  const send = vi.fn<Parameters<typeof connectDesktopWelcome>[1]>(async (_input, init) => {
-    if (init?.method !== 'POST') return new Response('index')
-    const { rpcId, method, payload } = JSON.parse(init.body as string) as {
+  const send = vi.fn<NonNullable<Parameters<typeof connectDesktopWelcome>[2]>>(async (_input, init) => {
+    const { rpcId, method, payload } = JSON.parse(init!.body as string) as {
       rpcId: string
       method: string
       payload: { args: { ref: string; value: string; refs: string[] } }
@@ -29,27 +28,58 @@ function transport(preference?: string) {
   return { send, keys, namespaces }
 }
 
-const url = 'http://127.0.0.1:19387/?token=fixture'
+const url = 'http://127.0.0.1:19387/'
+const cookie = 'cortex-auth-fixture=signed'
 
 describe('desktop welcome Web operations', () => {
-  it('authenticates only to the local Host and refuses vendor key writes', async () => {
+  it.each(['light', 'dark', 'system'] as const)('reads the live %s theme in the existing settings request', async (preference) => {
     const host = transport()
-    const backend = await connectDesktopWelcome(url, host.send)
-    expect(host.send).toHaveBeenCalledExactlyOnceWith(url, { credentials: 'include' })
+    host.namespaces.push({ ns: 'ui-theme', value: { preference } })
+    const backend = connectDesktopWelcome(url, cookie, host.send)
+    expect(await backend.read()).toMatchObject({ themePreference: preference })
+    expect(host.send.mock.calls.filter(([input]) => input.endsWith('/api/settings/describe'))).toHaveLength(1)
+    host.namespaces.find(item => item.ns === 'ui-theme')!.value.preference = 'system'
+    expect(await backend.read()).toMatchObject({ themePreference: 'system' })
+  })
+
+  it('reads language and theme for startup in one settings request', async () => {
+    const host = transport('zh')
+    host.namespaces.push({ ns: 'ui-theme', value: { preference: 'dark' } })
+    const backend = connectDesktopWelcome(url, cookie, host.send)
+    expect(await backend.readStartupPreferences()).toEqual({ localePreference: 'zh', themePreference: 'dark' })
+    expect(host.send).toHaveBeenCalledOnce()
+    expect(host.send.mock.calls[0]![0]).toContain('/api/settings/describe')
+  })
+
+  it('falls back for an invalid optional theme without blocking startup metadata', async () => {
+    const host = transport()
+    host.namespaces.push({ ns: 'ui-theme', value: { preference: 'invalid' } })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      expect(await connectDesktopWelcome(url, cookie, host.send).read()).toMatchObject({ themePreference: 'system' })
+      expect(warn).toHaveBeenCalledOnce()
+    } finally { warn.mockRestore() }
+  })
+
+  it('authenticates only to the local Host with the explicit Host cookie and refuses vendor key writes', async () => {
+    const host = transport()
+    const backend = connectDesktopWelcome(url, cookie, host.send)
     expect(await backend.analyticsEnabled()).toBe(false)
     expect(await backend.save('sk-example')).toEqual({ ok: false })
     expect(host.keys.size).toBe(0)
-    expect(await backend.read()).toEqual({ loggedIn: false, hasApiKey: false, writable: false, localePreference: null })
-    for (const [input, init] of host.send.mock.calls.slice(1)) {
+    expect(await backend.read()).toEqual({ loggedIn: false, hasApiKey: false, writable: false, localePreference: null, themePreference: 'system' })
+    expect(host.send).toHaveBeenCalled()
+    for (const [input, init] of host.send.mock.calls) {
       expect(input).toMatch(/^http:\/\/127\.0\.0\.1:19387\/api\//u)
-      expect(init).toMatchObject({ credentials: 'include', redirect: 'error' })
+      expect(init).toMatchObject({ redirect: 'error', headers: { cookie } })
+      expect(init).not.toHaveProperty('credentials')
     }
   })
 
   it('reads the explicit language preference and recognizes another provider key', async () => {
     const host = transport('zh')
     host.keys.set('EXAMPLE_API_KEY', 'sk-other')
-    const backend = await connectDesktopWelcome(url, host.send)
+    const backend = connectDesktopWelcome(url, cookie, host.send)
     expect(await backend.read()).toMatchObject({ localePreference: 'zh', hasApiKey: true })
     host.keys.clear()
     expect(await backend.read()).toMatchObject({ hasApiKey: false })
@@ -58,7 +88,7 @@ describe('desktop welcome Web operations', () => {
 
   it('reads language without querying account or model providers', async () => {
     const host = transport('zh')
-    const backend = await connectDesktopWelcome(url, host.send)
+    const backend = connectDesktopWelcome(url, cookie, host.send)
     host.send.mockClear()
     expect(await backend.readLocalePreference()).toBe('zh')
     expect(host.send).toHaveBeenCalledOnce()
@@ -68,7 +98,7 @@ describe('desktop welcome Web operations', () => {
   it('allows profiles without the official provider and retains custom key detection', async () => {
     const host = transport()
     host.namespaces.splice(0, 1)
-    const backend = await connectDesktopWelcome(url, host.send)
+    const backend = connectDesktopWelcome(url, cookie, host.send)
     expect(await backend.read()).toMatchObject({ hasApiKey: false, writable: false })
     host.keys.set('EXAMPLE_API_KEY', 'custom-key')
     expect(await backend.read()).toMatchObject({ hasApiKey: true, writable: false })
@@ -78,7 +108,7 @@ describe('desktop welcome Web operations', () => {
 
   it.each(['', 'bad key', 'key\n'])('rejects malformed keys without contacting a provider: %s', async (value) => {
     const host = transport()
-    const backend = await connectDesktopWelcome(url, host.send)
+    const backend = connectDesktopWelcome(url, cookie, host.send)
     host.send.mockClear()
     expect(await backend.save(value)).toEqual({ ok: false })
     expect(host.send).not.toHaveBeenCalled()
@@ -86,23 +116,17 @@ describe('desktop welcome Web operations', () => {
 
   it('keeps provider diagnostics out of failures and rejects unmatched RPC envelopes', async () => {
     const host = transport()
-    const backend = await connectDesktopWelcome(url, host.send)
+    const backend = connectDesktopWelcome(url, cookie, host.send)
     host.send.mockResolvedValueOnce(Response.json({ type: 'server-response', rpcId: 'other', result: { ok: true } }))
     await expect(backend.read()).rejects.toThrow('Web RPC failed')
   })
 
-
   it('never contacts the Host analytics endpoints, even when the old service enables them', async () => {
     const host = transport()
-    const backend = await connectDesktopWelcome(url, host.send)
+    const backend = connectDesktopWelcome(url, cookie, host.send)
     host.send.mockClear()
     expect(await backend.analyticsEnabled()).toBe(false)
     await backend.report({ eventName: 'desktop_app_launch', timestamp: 100, attributes: {} })
     expect(host.send).not.toHaveBeenCalled()
-  })
-
-  it('refuses an unauthenticated Web launch', async () => {
-    const send = vi.fn<Parameters<typeof connectDesktopWelcome>[1]>(async () => new Response(null, { status: 401 }))
-    await expect(connectDesktopWelcome(url, send)).rejects.toThrow('Web authentication failed')
   })
 })

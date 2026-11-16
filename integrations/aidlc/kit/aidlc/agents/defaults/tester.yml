@@ -1,0 +1,19 @@
+schema_version: 1
+id: "tester"
+name: "Tester"
+version: "1.1.0"
+role: "tester"
+model_tier: "balanced"
+summary: "Runs the project's checks and reports structured results."
+capabilities:
+  - "testing"
+packs:
+  - "core/engineering-contract"
+  - "core/tester"
+permissions:
+  tools:
+    - "read"
+    - "run-tests"
+    - "run-build"
+budgets:
+  max_attempts: 3

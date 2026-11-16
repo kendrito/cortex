@@ -9,6 +9,7 @@ import Loader from '@cortex/cordis-plugin-loader'
 import Include from '@cortex/cordis-plugin-include'
 import z from '@cortex/schemastery'
 import AgentRegistry from '@cortex/agent'
+import SessionProjectionRegistry from '@cortex/session-projection'
 import SystemPrompt from '@cortex/system-prompt'
 import ToolRuntime from '@cortex/tools'
 import { ToolCallId } from '@cortex/llm'
@@ -250,6 +251,7 @@ it('rejects a payload whose Node.js or pnpm version is malformed', async () => {
 async function tool(config: workspaceDependencies.Config) {
   const ctx = new Context()
   try {
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)

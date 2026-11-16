@@ -1,0 +1,17 @@
+schema_version: 1
+id: "reconciler"
+name: "Reconciler"
+version: "1.1.0"
+role: "analyst"
+model_tier: "fast"
+summary: "Reconciles multiple reviewers into one actionable result."
+capabilities:
+  - "review"
+packs:
+  - "core/engineering-contract"
+  - "core/reconciler"
+permissions:
+  tools:
+    - "read"
+budgets:
+  max_attempts: 3

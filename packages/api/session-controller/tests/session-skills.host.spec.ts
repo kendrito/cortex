@@ -1,5 +1,6 @@
 import { Context } from '@cortex/cordis'
 import AgentRegistry from '@cortex/agent'
+import SessionProjectionRegistry from '@cortex/session-projection'
 import { provideWorkingDirectoryFixture } from '@cortex/agent-loop-testkit'
 import type { Agent } from '@cortex/agent'
 import SessionStore, { SESSION_FORMAT_VERSION, SessionId, SessionLogOffset } from '@cortex/session'
@@ -41,6 +42,7 @@ function observation(
 async function context(): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   provideWorkingDirectoryFixture(ctx, '/catalog/default')
   return ctx

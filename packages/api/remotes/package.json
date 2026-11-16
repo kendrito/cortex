@@ -91,7 +91,9 @@
     "@cortex/command-feedback": "workspace:*",
     "@cortex/api-terminal-controller": "workspace:*",
     "@cortex/plugin-manager": "workspace:*",
+    "@cortex/mcp-manager": "workspace:*",
     "@cortex/client-ui-plugin-manager": "workspace:*",
+    "@cortex/client-ui-trajectory": "workspace:*",
     "@cortex/office-to-pdf": "workspace:*",
     "@cortex/deepseek-account": "workspace:*",
     "@cortex/skill": "workspace:*"

@@ -1273,6 +1273,7 @@ describe.skipIf(!existsSync(cortexBin))('cortex BUILT bin (node lib/bin.js, no t
         ['persistent-bash', '@cortex/tool-bash-persistent'],
         ['persistent-pwsh', '@cortex/tool-pwsh-persistent'],
         ['sessions', '@cortex/session-persistence-jsonl'],
+        ['session-checkpoint-policy', '@cortex/session-checkpoint-policy'],
       ])
       expect(stdout).toContain('# == @cortex/sdk-minimal')
       expect(stdout).not.toContain('@cortex/base')

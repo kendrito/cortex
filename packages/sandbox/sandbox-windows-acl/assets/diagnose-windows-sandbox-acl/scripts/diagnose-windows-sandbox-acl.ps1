@@ -27,7 +27,10 @@
 
     -AllowRoot bounds every change: an object is modified only when it is that
     directory or strictly inside it, so a caller can repair its own workspace
-    root. Reparse paths and managed application trees are refused. Each modified
+    root. Reparse paths and managed application trees are refused. A -Path that
+    is a git folder (.git) or lies inside one is refused before anything is read:
+    CORTEX keeps git folders read-only for sandboxed commands on purpose, so a
+    denied write there is expected and is never repaired. Each modified
     object is backed up first, with an independent recovery script, and every DACL
     write is verified by re-reading it. A failed repair restores all attempted
     DACL changes from this invocation in reverse order and stops.
@@ -249,6 +252,22 @@ function Test-DangerousRoot {
     if ($trimmed -ieq $protected -or (Test-UnderRoot $trimmed $protected)) { return 'managed application directory' }
   }
   return $null
+}
+
+# CORTEX holds every git folder read-only for sandboxed commands (the repository guard):
+# a denied write there is expected confinement, and a permission repair or a restore of
+# an older DACL would work against that guard. The check is on names only, so it also
+# covers a path that does not exist yet (index.lock) and needs no ACL read. Windows
+# resolves trailing dots and spaces, a stream suffix and the short name to the same folder.
+function Test-GitFolderPath {
+  param([string]$FullPath)
+  $normalized = Get-NormalizedPath $FullPath
+  $relative = $normalized.Substring([System.IO.Path]::GetPathRoot($normalized).Length)
+  foreach ($segment in ($relative -split '[\\/]+')) {
+    $name = ($segment -split ':')[0].TrimEnd('.', ' ')
+    if ($name -ieq '.git' -or $name -ieq 'git~1') { return $true }
+  }
+  return $false
 }
 
 function Test-UnderRoot {
@@ -536,6 +555,14 @@ try {
     $full = Get-NormalizedPath $requested
     $currentPath = $full
     Write-Line ('PATH={0}' -f $full)
+    if (Test-GitFolderPath -FullPath $full) {
+      $gitRefusal = "$full is a git folder or lies inside one. CORTEX keeps git folders read-only for sandboxed commands on purpose, so this denial is expected and is not a permission fault. Nothing was read or changed. Do not repair it and do not ask for wider access to repair it; tell the user that git writes are held by CORTEX."
+      Write-Line ('REPAIR_REFUSED {0}' -f $gitRefusal)
+      Write-Line 'VERDICT=EXPECTED_GIT_GUARD'
+      Write-Decision $mode $full refused $gitRefusal
+      $refused++
+      break paths
+    }
     if (-not (Test-Path -LiteralPath $full)) {
       Write-Line '  MISSING'
       Write-Line 'VERDICT=NOT_THIS_CLASS'

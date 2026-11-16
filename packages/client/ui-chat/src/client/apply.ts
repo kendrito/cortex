@@ -12,7 +12,7 @@ import type {} from '@cortex/client-ui-sidebar-browser/client'
 import type {} from '@cortex/client-ui-input-trigger/client'
 // The `file` entry of `SidebarRightResourceParamsMap`, which types `{ params: { line } }` below.
 import type {} from '@cortex/client-ui-sidebar-documentpreview/client'
-import { fileAddressFor } from '@cortex/util-workspace-path'
+import { fileAddressFor, resolveWorkspacePath } from '@cortex/util-workspace-path'
 // Type-only service and declaration merges used by the apply world.
 import type {} from '@cortex/client-locale/client'
 import type {} from '@cortex/client-ui-conversation/client'
@@ -148,6 +148,21 @@ export function apply(ctx: Context): void {
   })
   const transcriptView = new TranscriptViewPolicy(chatSettings, 'cortexDesktop' in globalThis ? 'standard' : DEFAULT_TRANSCRIPT_VIEW_MODE)
   const presentation = derivePresentationPolicy(transcriptView.mode)
+  // The Connection service is the wire root of every real assembly; it is read
+  // when the running clock reads or subscribes (not declared as a hard
+  // injection), so an assembly without it reads as connected and never pauses.
+  // A subscription taken while it is absent stays a no-op and never attaches
+  // later. That cannot strand a real clock: the `remote` service this plugin
+  // requires is the Gateway client, which itself requires `connection`, so the
+  // Connection is present before `apply` runs, and when it goes away `remote`
+  // goes with it and this plugin is disposed and re-applied with the new one.
+  // Only a bench that mounts Chat without a Connection (a test runtime) sees
+  // the no-op, and such a bench has no connection state to pause on.
+  const connection = () => (ctx.get('connection') as { state: ObservableSnapshot<string | undefined> } | undefined)?.state
+  const connectionState: ObservableSnapshot<string | undefined> = {
+    getSnapshot: () => connection()?.getSnapshot(),
+    subscribe: listener => connection()?.subscribe(listener) ?? (() => {}),
+  }
   const performancePolicy = new PerformanceUsagePolicy(chatSettings)
   ctx.effect(() => () => { transcriptView.dispose(); performancePolicy.dispose() })
   const performanceUsage = performancePolicy.mode
@@ -194,7 +209,7 @@ export function apply(ctx: Context): void {
         const chat = chatSource(binding)
         const conversation = ctx.uiConversation.binding(binding)
         return {
-          hooks: { presentation },
+          hooks: { presentation, connectionState },
           keyedHooks: {
             chatNode: key => chat.getSnapshot().nodes.source(key),
             chatNodeProcess: key => chat.getSnapshot().nodes.processSource(key),
@@ -203,19 +218,22 @@ export function apply(ctx: Context): void {
           fileMentions: (owner: TurnTailOwnerProps) => ctx.get('chatFileMentions')?.forClosing(owner, sessionId),
           // Files open in the right Sidebar, not in a desktop application: the
           // content stays in the product, beside the conversation that produced
-          // it. A relative path, or an absolute one inside the session's
-          // workspace, is addressed under this session's scope,
-          // `cortex-resource://file/session/<id>/<path>`; an absolute path
-          // elsewhere keeps its absolute spelling in the same Session's address.
-          // Which tab type claims the
-          // address is the Sidebar's decision, not this call site's.
+          // it. A relative path resolves from the Session's working directory
+          // at click time, which a directory change can move away from the
+          // workspace root; links from earlier Turns follow later changes. A
+          // path inside the workspace is addressed under this
+          // session's scope, `cortex-resource://file/session/<id>/<path>`; an
+          // absolute path elsewhere keeps its absolute spelling in the same
+          // Session's address. Which tab type claims the address is the
+          // Sidebar's decision, not this call site's.
           // A line travels as a navigation parameter, not as part of the
           // address: the file is one piece of content whether it is opened at
           // its top or at line 400, so the same tab is revealed and told where
           // to land.
           openFile: async (path, options) => {
             const cwd = ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd
-            const url = fileAddressFor(sessionId, cwd, path)
+            const current = session.projections.faceOf('workingDirectory').getSnapshot() as string | null | undefined
+            const url = fileAddressFor(sessionId, cwd, resolveWorkspacePath(current ?? undefined, path))
             if (options?.line === undefined) ctx.sidebarRight.openResource(url)
             else ctx.sidebarRight.openResource(url, { params: { line: options.line } })
             await Promise.resolve()

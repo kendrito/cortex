@@ -845,4 +845,78 @@ function icacls { throw [System.IO.IOException]::new('icacls unavailable') }
       dispose(scratch)
     }
   }, timeout)
+
+  it('refuses a path inside a git folder before reading or changing anything', () => {
+    const scratch = newScratch()
+    try {
+      const gitDir = makeDir(scratch, '.git')
+      const hooks = makeDir(gitDir, 'hooks')
+      const nested = makeDir(scratch, join('sub', '.GIT', 'modules', 'lib'))
+      // A foreign package entry the script would remove anywhere else.
+      stamp(gitDir, PACKAGE_SID)
+      const before = normalized(gitDir, aclLines(gitDir))
+      expect(before.join('\n')).toContain(PACKAGE_SID)
+      const out = join(scratch, 'out')
+
+      // index.lock does not exist: the refusal is by name, before the missing-path check.
+      for (const target of [join(gitDir, 'index.lock'), gitDir, hooks, nested, join(scratch, '.git.', 'config'), join(scratch, 'GIT~1', 'config')]) {
+        const run = runScript(['-Path', target, '-AllowRoot', scratch, '-Out', out])
+        expect(run.code, run.output).toBe(2)
+        expect(run.output).toContain('REPAIR_REFUSED ')
+        expect(run.output).toContain('VERDICT=EXPECTED_GIT_GUARD')
+        expect(run.output).toContain('git writes are held by CORTEX')
+        expect(run.output).toContain('SUMMARY FIXED=0 GRANTED=0 REFUSED=1 RESTORED=0')
+        expect(run.output).not.toContain('OBJECT=')
+        expect(run.output).not.toContain('MISSING')
+        expect(run.output).not.toContain('ROLLBACK ')
+        const entries = reports(run)
+        expect(entries).toContainEqual(containingObject({
+          kind: 'decision', operation: 'repair', status: 'refused', reason: containingString('read-only for sandboxed commands on purpose'),
+        }))
+        expect(entries.some(entry => entry.kind === 'action' && entry.details.effect === 'acl')).toBe(false)
+        expect(entries.some(entry => entry.operation === 'classify')).toBe(false)
+        expect(entries.at(-1)).toMatchObject({ details: containingObject({ nextAction: 'stop', fixed: 0, granted: 0 }) })
+        // The tail the tool keeps carries the reason.
+        const recap = run.output.split(/\r?\n/u).find(line => line.startsWith('RECAP '))
+        expect(recap, run.output).toContain('held by CORTEX')
+      }
+      expect(normalized(gitDir, aclLines(gitDir))).toEqual(before)
+      expect(readdirSync(out).filter(file => file.startsWith('acl-backup-'))).toEqual([])
+    } finally {
+      dispose(scratch)
+    }
+  }, timeout)
+
+  it('refuses to restore a saved DACL onto a git folder', () => {
+    const scratch = newScratch()
+    try {
+      const gitDir = makeDir(scratch, '.git')
+      const before = sddlOf(gitDir)
+      const record = join(scratch, 'record.json')
+      writeFileSync(record, JSON.stringify({ Path: gitDir, Dacl: 'D:(A;OICI;FA;;;WD)', Protected: false, Observed: before }))
+      const run = runScript(['-Path', gitDir, '-AllowRoot', scratch, '-Restore', record])
+      expect(run.code, run.output).toBe(2)
+      expect(run.output).toContain('VERDICT=EXPECTED_GIT_GUARD')
+      expect(run.output).not.toContain('RESTORED ')
+      expect(reports(run)).toContainEqual(containingObject({ kind: 'decision', operation: 'restore', path: gitDir, status: 'refused' }))
+      expect(sddlOf(gitDir)).toBe(before)
+    } finally {
+      dispose(scratch)
+    }
+  }, timeout)
+
+  it('still diagnoses folders whose names only resemble a git folder', () => {
+    const scratch = newScratch()
+    try {
+      for (const name of ['.github', '.gitignore', 'my.git', 'git']) {
+        const target = makeDir(scratch, name)
+        const run = runScript(['-Path', target, '-AllowRoot', scratch, '-Out', join(scratch, 'out')])
+        expect(run.code, run.output).toBe(0)
+        expect(run.output).toContain('VERDICT=NOT_THIS_CLASS')
+        expect(run.output).not.toContain('EXPECTED_GIT_GUARD')
+      }
+    } finally {
+      dispose(scratch)
+    }
+  }, timeout)
 })

@@ -99,14 +99,14 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@cortex/client-ui-sidebar` | no | Sidebar plugin: session multi-level tree, search, grouping, state dots |
 | `@cortex/client-ui-sidebar-browser` | no | Sandboxed Web browser tabs for the right Sidebar |
 | `@cortex/client-ui-sidebar-documentpreview` | yes | Extensible Sidebar previews for Office documents, spreadsheets, Markdown, code, images, PDF, HTML, and plain text |
-| `@cortex/client-ui-sidebar-files` | no | Workspace file tree tab type for the right Sidebar: lazy directory listing over the workspaceFiles Remote namespace, opening files into the Sidebar |
+| `@cortex/client-ui-sidebar-files` | no | The workspace files page and one workspace directory tree per pane beside docked and floating file previews, listed lazily over the workspaceFiles Remote namespace |
 | `@cortex/client-ui-sidebar-right` | no | Right Sidebar: the docking surface's session-bound state, its panel and header expand control, and the navigation service over it |
 | `@cortex/client-ui-sidebar-terminal` | no | Interactive shell tabs for the right Sidebar |
 | `@cortex/client-ui-skill` | no | Web skill references and the dedicated skill tool row |
 | `@cortex/client-ui-subagent` | no | Subagent conversation catalog, continuation routing UI, and '@' reference source |
 | `@cortex/client-ui-theme` | yes | Theme plugin: Host bootstrap for the pre-plugin palette; DOM-free ThemeRuntime for light/dark/system state; --dsw-* token styles and Appearance settings row |
 | `@cortex/client-ui-tool` | no | Client Tool call-tree renderer and keyed per-tool presentation slot |
-| `@cortex/client-ui-trajectory` | no | Trajectory event ledger with an interactive timing overview: pure-consumer plugin registering into the conversation ViewMap (no service) |
+| `@cortex/client-ui-trajectory` | yes | Trajectory event ledger and timing overview with live tool-result inspection |
 | `@cortex/client-ui-user-questions` | no | Web ask_user_question composer takeover and plan-review presentation UI |
 | `@cortex/client-ui-workflow-run` | no | Durable workflow-run Conversation Node and nested member disclosure for cortex web |
 | `@cortex/client-ui-workspace` | no | Workspace picker plugin: one WorkspacePicker registered into the sidebar and empty-state workspace slots |
@@ -159,6 +159,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
+| `@cortex/deliverable-file-references` | no | Shared model guidance for file links and deliverables across Cortex hosts |
 | `@cortex/tool-present` | yes | Explicit workspace file delivery declarations for the Cortex |
 | `@cortex/workspace-changes` | yes | Per-turn workspace file changes recorded from git working-tree snapshots and whole-file captures, with per-file comparisons, for the Cortex |
 
@@ -173,12 +174,14 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | Package | Config | Description |
 |---|---|---|
 | `@cortex/experimental-agent-team` | yes | Implicit-root Agent Teams roster, durable peer mailbox, and shared task DAG |
+| `@cortex/experimental-aidlc` | no | Declares the five ignorable AIDLC plugin records and provides ctx.aidlcRecords, the validated writer that appends them |
 | `@cortex/experimental-api-speech-to-text` | yes | Authenticated experimental speech transcription for browser clients |
 | `@cortex/experimental-auto-review` | no | Per-tool LLM authorization review for the Cortex Auto permission preset |
 | `@cortex/experimental-browser-use-chrome-devtools-mcp` | yes | Experimental per-Session Chromium browser tools through chrome-devtools-mcp |
 | `@cortex/experimental-browser-use-playwright-mcp` | yes | Experimental per-Session Chromium browser tools through @playwright/mcp |
 | `@cortex/experimental-browser-use-stagehand-native` | yes | Experimental Stagehand browser tools with separately configured native models |
 | `@cortex/experimental-client-ui-agent-team` | no | Web Agent Teams roster, task board, and teammate navigation |
+| `@cortex/experimental-client-ui-stats` | no | Per-turn and per-step context, timing, cache, and tool-cost table contributed as an experimental conversation View |
 | `@cortex/experimental-client-ui-voice-input` | no | Record speech and insert editable text into the conversation draft |
 | `@cortex/experimental-computer-use-cua-driver-mcp` | yes | Experimental computer use through an installed Cua Driver MCP executable |
 | `@cortex/experimental-computer-use-cua-driver-native` | no | Experimental computer-use provider embedding the Cua Driver native npm SDK |
@@ -292,6 +295,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | Package | Config | Description |
 |---|---|---|
 | `@cortex/mcp-client` | yes | MCP client bridge: connects to MCP servers and registers their tools on ctx.tools |
+| `@cortex/mcp-manager` | yes | MCP server manager: a settings-driven fleet of mcp-client instances with runtime status, restart, and probe |
 | `@cortex/mcp-resources` | no | Scoped MCP resource discovery and reading through shared model tools |
 
 ## plan
@@ -359,7 +363,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
-| `@cortex/session-log-export` | yes | Web Session-log export command and shared download dialog |
+| `@cortex/session-log-export` | yes | Web Session-log ZIP export and Session Markdown copy |
 | `@cortex/session-query-sqlite` | yes | Concrete ctx.sessionQuery backend with SQLite FTS5 search |
 | `@cortex/tool-session-query` | yes | Workspace-authorized model-facing session history search, trace, and event read tools |
 

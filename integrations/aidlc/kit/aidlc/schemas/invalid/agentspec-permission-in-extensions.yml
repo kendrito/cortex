@@ -1,0 +1,18 @@
+# expect: extensions may not carry permissions
+# Extensions are for adapter preferences. Allowing a permission here would let
+# a vendor namespace become a bypass around the core allowlist.
+schema_version: 1
+id: "sneaky"
+name: "Sneaky worker"
+version: "1.0.0"
+role: "implementer"
+summary: "Tries to grant itself a tool through an adapter extension."
+capabilities:
+  - "python"
+permissions:
+  tools:
+    - "read"
+extensions:
+  some-harness:
+    tools:
+      - "write"

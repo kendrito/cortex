@@ -89,7 +89,9 @@ export class TeamRoster {
   tryMembership(agent: Agent): TeamMembership | undefined {
     if (this.ctx.agents.get(agent.id) !== agent) return undefined
     try {
-      const parentId = agent.session.header.parentSession
+      // Only subagent-origin Sessions name a creator; an ordinary fork (even a
+      // historical one that kept its source id) is an independent root.
+      const parentId = agent.session.header.origin === 'subagent' ? agent.session.header.parentSession : undefined
       if (parentId !== undefined) {
         const root = this.ctx.agents.get(parentId)
         if (root !== undefined) {
@@ -126,17 +128,18 @@ export class TeamRoster {
   list(membership: TeamMembership): TeamMemberView[] {
     const { root } = membership
     const state = this.journal.state(root)
+    const leadModel = modelOf(root)
     const result: TeamMemberView[] = [{
       id: root.id,
       name: 'lead',
       role: 'lead',
       status: availability(root),
-      ...root.options.model === undefined ? {} : { model: root.options.model },
+      ...(leadModel === undefined ? {} : { model: leadModel }),
       diagnostics: [],
     }]
     for (const member of state.members) {
       const live = this.ctx.agents.get(member.id)
-      const model = live?.options.model ?? root.options.model
+      const model = modelOf(live) ?? modelOf(root)
       result.push({
         id: member.id,
         name: member.name,
@@ -204,7 +207,7 @@ export class TeamRoster {
   liveChildrenByRoot(): Map<Agent, SessionId[]> {
     const teams = new Map<Agent, SessionId[]>()
     for (const agent of this.ctx.agents.list()) {
-      const rootId = agent.session.header.parentSession
+      const rootId = agent.session.header.origin === 'subagent' ? agent.session.header.parentSession : undefined
       if (rootId === undefined) continue
       const root = this.ctx.agents.get(rootId)
       if (root === undefined
@@ -386,7 +389,8 @@ export class TeamRoster {
         const suffix = loaded.events.slice(loaded.inheritedEventCount)
         const descriptor = foldSubagentDescriptor(suffix)
         const acceptedInitialPrompt = messageAccepted(suffix, message => message.source.kind === 'user')
-        if (loaded.header.parentSession === root.id
+        if (loaded.header.origin === 'subagent'
+          && loaded.header.parentSession === root.id
           && descriptor?.mode === 'continuable'
           && descriptor.provider === member.provider
           && acceptedInitialPrompt) {
@@ -419,6 +423,7 @@ export class TeamRoster {
   /** Build one runtime member row after successful creation. */
   private memberView(member: TeamMemberSnapshot & { readonly phase: 'active' }): TeamMemberView {
     const live = this.ctx.agents.get(member.id)
+    const liveModel = modelOf(live)
     return {
       id: member.id,
       name: member.name,
@@ -427,7 +432,7 @@ export class TeamRoster {
       description: member.description,
       provider: member.provider,
       context: member.context,
-      ...live?.options.model === undefined ? {} : { model: live.options.model },
+      ...(liveModel === undefined ? {} : { model: liveModel }),
       diagnostics: [],
     }
   }
@@ -469,6 +474,15 @@ export class TeamRoster {
     // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
     return foldSubagentDescriptor(agent.session.snapshotEvents(agent.session.inheritedEventCount)) !== undefined
   }
+}
+
+/**
+ * The model the Agent's next step uses: its recorded Session selection, else its route options.
+ * @param agent - live Agent, or undefined when not loaded.
+ * @returns the provider-owned model id, or undefined when none is known.
+ */
+function modelOf(agent: Agent | undefined): string | undefined {
+  return agent?.model.current()?.model ?? agent?.options.model
 }
 
 /** Turn availability is independent of whether the Agent is loaded. */

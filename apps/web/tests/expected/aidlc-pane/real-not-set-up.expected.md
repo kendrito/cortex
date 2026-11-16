@@ -1,0 +1,18 @@
+- complementary "AIDLC":
+  - heading "Set up AIDLC in workspace" [level=2]
+  - paragraph:
+    - text: About 250 files under
+    - code: aidlc/
+    - text: and
+    - code: docs/
+    - text: ", profile minimal. Everything runs on this computer."
+  - paragraph:
+    - text: "Preset: Light"
+    - button "Change the AIDLC preset for this repo": Change
+  - button "Set up AIDLC"
+  - button "Preview the files"
+  - paragraph:
+    - text: Nothing is written before you click. To remove it later, delete those two folders and run
+    - code: /aidlc off
+    - text: .
+  - status: aidlc/ 227 files, AI_AGENT.md/ 1 file, .gitignore/ 1 file

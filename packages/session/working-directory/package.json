@@ -33,7 +33,8 @@
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/session-projection": "workspace:*",
-    "@cortex/system-prompt": "workspace:*"
+    "@cortex/system-prompt": "workspace:*",
+    "@cortex/error": "workspace:*"
   },
   "devDependencies": {
     "@cortex/sandbox-policy": "workspace:*",
@@ -48,7 +49,8 @@
     "@cortex/agent-loop-testkit": "workspace:*",
     "@cortex/fs-local": "workspace:*",
     "@cortex/tool-working-directory": "workspace:*",
-    "@cortex/tools": "workspace:*"
+    "@cortex/tools": "workspace:*",
+    "@cortex/error": "workspace:*"
   },
   "dependencies": {
     "@cortex/schemastery": "workspace:~",

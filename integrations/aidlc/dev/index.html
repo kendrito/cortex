@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AIDLC pane harness</title>
+<!--
+  Stand-alone harness for the AIDLC pane (MASTER-PLAN C.4). Dev only: not packed, no server, no network.
+  The host chrome below (theme tokens, conversation, dock strip, demo strip) is the mockup's stand-in for
+  Cortex, copied from design/final/mockup.html so pictures pair with the mockup's. The pane itself is
+  mounted into #body by harness.js with its own injected style sheet.
+-->
+<style>
+:root{
+  --font:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;
+  --font-display:"Segoe UI Variable Display","Segoe UI",-apple-system,"SF Pro Display",Inter,system-ui,sans-serif;
+  --font-code:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",monospace;
+  --app:#E8ECF1; --surface:#FFFFFF; --surface-2:#F5F7FA; --surface-3:#ECF0F5;
+  --ink:#17202B; --ink-2:#4A5767; --ink-3:#768292; --line:rgba(23,32,43,.11); --line-2:rgba(23,32,43,.2);
+  --run:#3F5BEA; --run-soft:rgba(63,91,234,.10); --run-line:rgba(63,91,234,.34);
+  --ok:#1E8A62; --ok-soft:rgba(30,138,98,.11);
+  --wait:#A9680A; --wait-fill:#D79A2B; --wait-soft:rgba(215,154,43,.14);
+  --bad:#C5344E; --bad-soft:rgba(197,52,78,.10);
+  --idle:#B5BDC8; --idle-soft:rgba(23,32,43,.06); --idle-mark:rgba(23,32,43,.13);
+  --orbit:rgba(63,91,234,.13);
+  --shadow:0 0 0 .5px rgba(23,32,43,.10),0 1px 2px rgba(23,32,43,.05),0 10px 30px rgba(23,32,43,.07);
+  --shadow-soft:0 0 0 .5px rgba(23,32,43,.08),0 1px 2px rgba(23,32,43,.04);
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --r-panel:28px; --r-card:20px; --r-group:16px; --r-ctl:12px; --r-sm:8px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --app:#0C1117; --surface:#141A22; --surface-2:#19202A; --surface-3:#202834;
+    --ink:#E6EBF2; --ink-2:#A8B3C1; --ink-3:#7C8898; --line:rgba(230,235,242,.09); --line-2:rgba(230,235,242,.18);
+    --run:#7D93FF; --run-soft:rgba(125,147,255,.13); --run-line:rgba(125,147,255,.42);
+    --ok:#4CC496; --ok-soft:rgba(76,196,150,.13);
+    --wait:#E9AE4B; --wait-fill:#E3A33B; --wait-soft:rgba(233,174,75,.14);
+    --bad:#F06B82; --bad-soft:rgba(240,107,130,.13);
+    --idle:#4A5564; --idle-soft:rgba(230,235,242,.06); --idle-mark:rgba(230,235,242,.13);
+    --orbit:rgba(125,147,255,.14);
+    --shadow:0 0 0 .5px rgba(230,235,242,.09),0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.28);
+    --shadow-soft:0 0 0 .5px rgba(230,235,242,.08),0 1px 2px rgba(0,0,0,.25);
+  }
+}
+:root[data-theme="dark"]{
+  --app:#0C1117; --surface:#141A22; --surface-2:#19202A; --surface-3:#202834;
+  --ink:#E6EBF2; --ink-2:#A8B3C1; --ink-3:#7C8898; --line:rgba(230,235,242,.09); --line-2:rgba(230,235,242,.18);
+  --run:#7D93FF; --run-soft:rgba(125,147,255,.13); --run-line:rgba(125,147,255,.42);
+  --ok:#4CC496; --ok-soft:rgba(76,196,150,.13);
+  --wait:#E9AE4B; --wait-fill:#E3A33B; --wait-soft:rgba(233,174,75,.14);
+  --bad:#F06B82; --bad-soft:rgba(240,107,130,.13);
+  --idle:#4A5564; --idle-soft:rgba(230,235,242,.06); --idle-mark:rgba(230,235,242,.13);
+  --orbit:rgba(125,147,255,.14);
+  --shadow:0 0 0 .5px rgba(230,235,242,.09),0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.28);
+  --shadow-soft:0 0 0 .5px rgba(230,235,242,.08),0 1px 2px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--app);color:var(--ink);font:13px/19px var(--font);font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--run);outline-offset:2px;border-radius:6px}
+.h-sr{position:absolute !important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg{display:block}
+.h-muted{color:var(--ink-3)}
+
+/* ---------------- demo strip (not part of the design) ---------------- */
+.demo{position:fixed;left:0;right:0;bottom:0;height:40px;display:flex;align-items:center;gap:14px;padding:0 14px;
+  background:repeating-linear-gradient(135deg,#2b2f36 0 10px,#30343c 10px 20px);color:#d9dde3;font:12px/16px ui-sans-serif,system-ui,sans-serif;z-index:100;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.demo b{color:#fff;font-weight:600;margin-right:2px}
+.demo .grp{display:flex;align-items:center;gap:4px}
+.demo button{padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.08);color:#d9dde3;text-align:center}
+.demo button[aria-pressed="true"]{background:#f2f4f7;color:#1a1d22}
+.demo .tag{opacity:.6}
+
+/* ---------------- app frame ---------------- */
+.frame{position:absolute;inset:0 0 40px 0;display:flex;padding:10px}
+.convo{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r-panel) 0 0 var(--r-panel);box-shadow:var(--shadow-soft);overflow:hidden}
+.frame[data-mode="full"] .convo{display:none}
+.pane{width:420px;flex:none;display:flex;flex-direction:column;background:var(--surface);border-radius:0 var(--r-panel) var(--r-panel) 0;box-shadow:var(--shadow-soft);margin-left:1px;overflow:hidden;position:relative;container-type:inline-size;container-name:pane}
+.frame[data-mode="full"] .pane{width:auto;flex:1;min-width:0;border-radius:var(--r-panel);margin-left:0}
+@media (max-width:600px){ .frame{padding:0} .frame[data-mode="full"] .pane{border-radius:0} }
+.pane-body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+
+/* fake conversation (host) */
+.c-head{height:48px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:.5px solid var(--line);color:var(--ink-2);font-size:13px}
+.c-head strong{color:var(--ink);font-weight:600}
+.c-body{flex:1;overflow:auto;padding:28px 0}
+.c-col{max-width:640px;margin:0 auto;padding:0 28px;display:flex;flex-direction:column;gap:18px}
+.msg-you{align-self:flex-end;max-width:78%;background:var(--surface-3);padding:10px 14px;border-radius:18px 18px 6px 18px}
+.msg-ai p{margin:0 0 8px}
+.toolrow{display:flex;align-items:center;gap:8px;color:var(--ink-3);font-size:12.5px}
+.toolrow i{width:6px;height:6px;border-radius:50%;background:var(--ok);corner-shape:round}
+.sys-card{display:flex;gap:12px;padding:12px 14px;border-radius:var(--r-group);background:var(--run-soft);color:var(--ink)}
+.c-comp{margin:0 auto 18px;width:calc(100% - 56px);max-width:640px;min-height:92px;border-radius:22px;box-shadow:var(--shadow);padding:14px 16px;color:var(--ink-3);display:flex;flex-direction:column;justify-content:space-between}
+.c-comp textarea{border:0;outline:0;resize:none;background:transparent;color:var(--ink);font:13px/19px var(--font);height:40px}
+.c-comp .row{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.chip[hidden]{display:none}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;corner-shape:round;background:var(--surface-3);color:var(--ink-2);font-size:12px}
+
+/* dock tab strip (host chrome) */
+.strip{height:44px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px 0 10px;border-bottom:.5px solid var(--line)}
+.tab{height:30px;display:flex;align-items:center;gap:7px;padding:0 11px;border-radius:var(--r-sm);color:var(--ink-3);font-size:12.5px;white-space:nowrap}
+.tab.on{background:var(--surface-3);color:var(--ink)}
+.tab .tdot{width:7px;height:7px;border-radius:50%;corner-shape:round;display:none}
+.tab .tdot.on{display:inline-block}
+.tab .tdot.run{background:var(--run)} .tab .tdot.wait{background:var(--wait-fill);box-shadow:0 0 0 3px var(--wait-soft)} .tab .tdot.bad{background:var(--bad)} .tab .tdot.idle{background:var(--idle)} .tab .tdot.ok{background:var(--ok)}
+.tab .live{color:var(--ink-3)}
+.strip .sp{flex:1}
+.h-iconbtn{min-width:30px;height:30px;display:grid;place-items:center;border-radius:var(--r-sm);color:var(--ink-2);flex:none}
+.h-iconbtn:hover{background:var(--surface-3)}
+
+/* harness toast, used only with the placeholder pane */
+.h-toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,8px);background:var(--ink);color:var(--surface);padding:8px 14px;border-radius:999px;corner-shape:round;font-size:12.5px;opacity:0;transition:opacity .25s,transform .25s var(--ease);pointer-events:none;z-index:40;white-space:nowrap}
+.h-toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none !important;transition:none !important} }
+:root.reduce *,:root.reduce *::before,:root.reduce *::after{animation:none !important;transition:none !important}
+</style>
+</head>
+<body>
+<div class="frame" id="frame" data-mode="docked">
+  <section class="convo" id="convo" aria-label="Conversation"></section>
+  <aside class="pane" id="pane" aria-label="AIDLC">
+    <div class="strip" role="tablist" aria-label="Side panel tabs">
+      <div class="tab on" role="tab" aria-selected="true" id="tabChip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/></svg><span>AIDLC</span><i class="tdot" id="tabDot"></i><span class="live" id="tabLive"></span></div>
+      <div class="tab" role="tab" aria-selected="false">Files</div>
+      <div class="sp"></div>
+      <button class="h-iconbtn" id="fsBtn" data-act="fs" aria-label="Open full screen" title="Full screen (Ctrl+Shift+F)"></button>
+      <button class="h-iconbtn" aria-label="Collapse side panel" title="Collapse"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M14.5 4.5v15"/></svg></button>
+    </div>
+    <div class="pane-body" id="body"></div>
+    <div class="h-toast" id="h-toast" role="status" aria-live="off"></div>
+  </aside>
+</div>
+
+<nav class="demo" aria-label="Demo controls (not part of the design)">
+  <span class="tag">Demo controls</span>
+  <div class="grp"><b>Theme</b><button data-theme-set="auto">System</button><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button></div>
+  <div class="grp"><b>Layout</b><button data-mode-set="docked">Docked</button><button data-mode-set="full">Full screen</button></div>
+  <div class="grp"><b>Scenario</b><button data-scn="general">AIDLC run</button><button data-scn="translation">Translation</button><button data-scn="finished">Finished</button><button data-scn="paused">Paused</button><button data-scn="held">Held</button><button data-scn="question">Question</button><button data-scn="stale">Stale check</button><button data-scn="kit">Kit problem</button><button data-scn="loading">Loading</button><button data-scn="off">AIDLC off</button><button data-scn="notinit">Not set up</button></div>
+  <div class="grp"><b>Speed</b><button data-speed="0.5">0.5x</button><button data-speed="1">1x</button><button data-speed="2">2x</button><button data-speed="4">4x</button></div>
+  <div class="grp"><b>Motion</b><button id="rmBtn" aria-pressed="false">Reduced</button></div>
+</nav>
+<script src="harness.js"></script>
+</body>
+</html>

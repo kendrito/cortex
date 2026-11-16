@@ -327,6 +327,112 @@ describe('workspace-changes in a repository', () => {
   })
 })
 
+/** Whether a marker file exists; a program the repository names would have written it. */
+const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
+
+/** A marker path outside the repository, spelled with slashes so the shell git starts reads it on every platform. */
+async function markerPath(): Promise<string> {
+  return join(await scratchDir('cortex-workspace-changes-marker-', cleanups), 'ran').replaceAll('\\', '/')
+}
+
+describe('workspace-changes in a repository that names its own programs', () => {
+  it('snapshots a repository with a file-system monitor program without starting that program', async () => {
+    const cwd = await repository()
+    const marker = await markerPath()
+    git(cwd, 'config', 'core.fsmonitor', `echo ran > "${marker}"`)
+    // Control: an ordinary git command in this repository does start the program.
+    git(cwd, 'status')
+    expect(await exists(marker)).toBe(true)
+    await rm(marker)
+    const { ctx } = await boot()
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+    const session = ctx.sessions.create(SessionId('fsmonitor'), { meta: { cwd } })
+    startTurn(session, 1)
+    await settle(ctx, session)
+    await writeFile(join(cwd, 'x.txt'), 'x\n')
+    toolCall(session, 1, 'bash', { command: 'x' })
+    endTurn(session, 1)
+    await settle(ctx, session)
+    const [summary] = changes(ctx, session)
+    expect(summary).toMatchObject({ turn: 1, total: 1, files: [{ path: 'x.txt', added: 1, deleted: 0 }] })
+    expect(summary!.snapshot).toBeDefined()
+    expect(await exists(marker)).toBe(false)
+    expect(warn).not.toHaveBeenCalled()
+  }, 60_000)
+
+  it('takes no snapshot in a repository with its own filter program, lists file-tool edits only, and warns once', async () => {
+    const cwd = await repository()
+    const marker = await markerPath()
+    git(cwd, 'config', 'filter.mark.clean', `tee "${marker}"`)
+    await writeFile(join(cwd, '.gitattributes'), '* filter=mark\n')
+    // Control: an ordinary `git add` in this repository does start the program.
+    git(cwd, 'add', '-A')
+    git(cwd, 'commit', '-q', '-m', 'attributes')
+    expect(await exists(marker)).toBe(true)
+    await rm(marker)
+    const { ctx } = await boot()
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+    const session = ctx.sessions.create(SessionId('filter'), { meta: { cwd } })
+    for (const turn of [1, 2]) {
+      startTurn(session, turn)
+      await settle(ctx, session)
+      await writeFile(join(cwd, `shell-${turn}.txt`), 'x\n')
+      toolCall(session, turn, 'bash', { command: 'x' })
+      await mutate(ctx, session, turn, 'write', { file_path: `w${turn}.txt`, content: 'w\n' }, () => writeFile(join(cwd, `w${turn}.txt`), 'w\n'))
+      endTurn(session, turn)
+      await settle(ctx, session)
+    }
+    expect(changes(ctx, session)).toEqual([1, 2].map(turn => ({
+      turn, cwd, total: 1, added: 1, deleted: 0, files: [{ path: `w${turn}.txt`, display: `w${turn}.txt`, added: 1, deleted: 0 }],
+    })))
+    expect(await exists(marker)).toBe(false)
+    const own = warn.mock.calls.map(call => String(call[0])).filter(message => message.startsWith('workspace-changes:'))
+    expect(own).toHaveLength(1)
+    expect(own[0]).toContain('configures its own filter program (filter.mark.clean)')
+    expect(own[0]).toContain('only file-tool edits are summarized')
+  }, 60_000)
+
+  it('falls back to file-tool edits when a filter program is configured during the turn', async () => {
+    const cwd = await repository()
+    const marker = await markerPath()
+    const { ctx } = await boot()
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+    const session = ctx.sessions.create(SessionId('filter-late'), { meta: { cwd } })
+    startTurn(session, 1)
+    await settle(ctx, session)
+    // The agent configures the program and selects it for every file with one shell command.
+    git(cwd, 'config', 'filter.mark.process', `tee "${marker}"`)
+    await writeFile(join(cwd, '.gitattributes'), '* filter=mark\n')
+    toolCall(session, 1, 'bash', { command: 'git config' })
+    await mutate(ctx, session, 1, 'write', { file_path: 'w.txt', content: 'w\n' }, () => writeFile(join(cwd, 'w.txt'), 'w\n'))
+    endTurn(session, 1)
+    await settle(ctx, session)
+    expect(changes(ctx, session)).toEqual([{ turn: 1, cwd, total: 1, added: 1, deleted: 0, files: [{ path: 'w.txt', display: 'w.txt', added: 1, deleted: 0 }] }])
+    expect(await exists(marker)).toBe(false)
+    expect(warn).toHaveBeenCalledTimes(1)
+  }, 60_000)
+
+  it('snapshots a repository that carries the standard git-lfs filter values', async () => {
+    const cwd = await repository()
+    git(cwd, 'config', 'filter.lfs.clean', 'git-lfs clean -- %f')
+    git(cwd, 'config', 'filter.lfs.smudge', 'git-lfs smudge -- %f')
+    git(cwd, 'config', 'filter.lfs.process', 'git-lfs filter-process')
+    const { ctx } = await boot()
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+    const session = ctx.sessions.create(SessionId('lfs'), { meta: { cwd } })
+    startTurn(session, 1)
+    await settle(ctx, session)
+    await writeFile(join(cwd, 'x.txt'), 'x\n')
+    toolCall(session, 1, 'bash', { command: 'x' })
+    endTurn(session, 1)
+    await settle(ctx, session)
+    const [summary] = changes(ctx, session)
+    expect(summary).toMatchObject({ turn: 1, total: 1, files: [{ path: 'x.txt', added: 1, deleted: 0 }] })
+    expect(summary!.snapshot).toBeDefined()
+    expect(warn).not.toHaveBeenCalled()
+  }, 60_000)
+})
+
 describe('workspace-changes without a repository', () => {
   it('summarizes file-tool edits only for a working directory outside any git repository', async () => {
     const cwd = await scratchDir('cortex-workspace-changes-plain-', cleanups)

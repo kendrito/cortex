@@ -11,20 +11,31 @@ import type { SessionId } from '@cortex/session'
 
 export {
   ESCALATION_TARGETS,
+  SANDBOX_ESCALATION_ERROR_CODES,
+  SandboxEscalationError,
   WIDER_MODES,
   approveEscalation,
   escalationHintMarker,
+  repositoryGuardNotice,
   sandboxDenialMarker,
   sandboxPermissionsDescription,
   validateEscalationArgs,
 } from './escalation.ts'
-export type { EscalationApproval, EscalationApprover, EscalationOutcome, EscalationRequest } from './escalation.ts'
-export { canonicalPath, writableRoots } from './roots.ts'
+export type {
+  EscalationApproval,
+  EscalationApprover,
+  EscalationOutcome,
+  EscalationRequest,
+  SandboxEscalationErrorCode,
+} from './escalation.ts'
+export { canonicalPath, workspaceWritableRoots, writableRoots, SandboxInvalidRootError } from './roots.ts'
+export { assertReadOnlyPaths, gitGuardComparablePath, gitGuardCovers, gitGuardEntries, gitGuardGaps, gitIncludeTargets } from './git-guard.ts'
+export type { GitGuardEntry, GitGuardKind } from './git-guard.ts'
 
 /**
  * File-effect policy for confined processes. `read-only` permits only required
- * sinks such as `/dev/null`; `workspace-write` also permits the workspace and a
- * backend-defined temp area; `danger-full-access` bypasses confinement. Network
+ * sinks such as `/dev/null`; `workspace-write` also permits the workspace,
+ * explicit extra roots where supported, and backend-defined temp areas; `danger-full-access` bypasses confinement. Network
  * and process visibility are outside this vocabulary.
  */
 export type SandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
@@ -42,6 +53,36 @@ export interface SandboxExecutionPolicy {
   mode: SandboxMode
   /** Absolute root directory `workspace-write` may write under. */
   workspaceRoot: string
+  /**
+   * Extra physical absolute directories `workspace-write` may also write under.
+   * Absence means none. The enforcing host rejects missing, non-directory, and
+   * symlinked entries on each call. Remote paths are checked on the remote host.
+   * Windows process confinement ignores these; harness filesystem operations honor them.
+   * These grant nothing under `read-only` or `danger-full-access`.
+   */
+  additionalWritableRoots?: readonly string[]
+  /**
+   * Absolute paths inside the workspace root or an extra root that stay
+   * read-only for THIS call under `workspace-write`, although their root is
+   * writable: a folder (with everything in it, present or future), a file, or
+   * a name that does not exist yet. Absence means none. A caller uses it to
+   * keep its own records (a ledger, evidence, an integrity file) out of reach
+   * of the build, test or script it confines. The folders on the way from the
+   * root to such a path cannot be renamed, deleted or replaced either. Held
+   * the same way as the repository-metadata guard (`gitGuardEntries`): the
+   * filesystem fence and Seatbelt match names; bwrap and the Windows ACL
+   * backend hold existing file objects only, so a path that does not exist
+   * yet (or is a link) makes their wrap report `partial` enforcement: create
+   * the folder before confining. Landlock cannot hold these at all and
+   * reports `partial`. On Windows the protection is written on the file
+   * objects and stands after the call (later confined calls in the workspace
+   * stay denied there; host processes are not affected). A path outside every
+   * writable root is ignored (children cannot write there anyway); a relative
+   * path, or a writable root itself, is rejected with `SANDBOX_INVALID_ROOT`
+   * and the call does not run. These add nothing under `read-only` or
+   * `danger-full-access`.
+   */
+  readOnlyPaths?: readonly string[]
   /**
    * Opaque identity of the calling session (the branded `cortex-session`
    * SessionId). Backends key per-session state off it (e.g. windows-acl gives
@@ -144,6 +185,38 @@ export class SandboxUnavailableError extends HarnessError {
   }
 }
 
+/**
+ * Every {@link SandboxPreparationError} code:
+ * - `SANDBOX_PREPARATION_FAILED` — the provider could not set up host state the confined process needs, such as a
+ *   Windows ACL grant or a private temp directory; `cause` holds the platform failure.
+ * - `SANDBOX_INVALID_TEMP_ROOT` — the host temp root lies inside the workspace, so a private temp directory would
+ *   inherit the workspace grant; move the temp root or the workspace.
+ */
+export const SANDBOX_PREPARATION_ERROR_CODES = ['SANDBOX_PREPARATION_FAILED', 'SANDBOX_INVALID_TEMP_ROOT'] as const
+
+/** One code from {@link SANDBOX_PREPARATION_ERROR_CODES}. */
+export type SandboxPreparationErrorCode = typeof SANDBOX_PREPARATION_ERROR_CODES[number]
+
+/**
+ * Thrown by {@link SandboxProvider.confine} when host preparation for an
+ * enforceable mode fails. The provider rolls back what it prepared before
+ * throwing, and the command never runs.
+ */
+export class SandboxPreparationError extends HarnessError {
+  override readonly code: SandboxPreparationErrorCode
+
+  /**
+   * @param message - names the preparation step and the safe next step.
+   * @param code - the failure class consumers route on.
+   * @param options - the platform failure, or an `AggregateError` with the cleanup failures, as `cause`.
+   */
+  constructor(message: string, code: SandboxPreparationErrorCode, options?: ErrorOptions) {
+    super(message, code, options)
+    this.name = 'SandboxPreparationError'
+    this.code = code
+  }
+}
+
 declare module '@cortex/cordis' {
   interface Context {
     sandbox: SandboxProvider
@@ -175,6 +248,52 @@ export abstract class SandboxProvider extends Service {
    *   the selected backend achieves for it.
    */
   abstract confine(argv: readonly string[], policy: SandboxPolicy, signal?: AbortSignal): Promise<ConfinedArgv>
+
+  /**
+   * Re-establish the repository-metadata guard (see `gitGuardEntries`) for
+   * `policy` right before a HOST process runs git in its workspace, and
+   * report whether confined children under that policy are kept out of the
+   * repository metadata. Backends that express the guard in every wrap (a
+   * fresh mount namespace or path rules per call) have nothing to redo; a
+   * backend whose guard lives on the file objects (Windows security
+   * descriptors) re-applies it and refuses when a process already holds a
+   * guarded file or git folder open for writing or deleting.
+   * `full` only when every guard entry is held; `partial` when a backend
+   * cannot hold some of them (see `gitGuardGaps`), when the provider does not
+   * implement the guard (this default), and always under
+   * `danger-full-access`, whose unconfined children can rewrite anything.
+   * Under `read-only` children write nothing, so the answer is `full`.
+   *
+   * Without `repositoryRoot` the answer is about the workspace-owned roots of
+   * `policy` as a whole (the workspace root alone on a backend whose process
+   * confinement grants only that root). With it, the answer is about that one
+   * repository: the host is about to run git pinned to the repository whose
+   * work tree root is `repositoryRoot`, which may lie above the workspace
+   * root inside an extra writable root (workspace `repo/packages/app`, extra
+   * root `repo`). Then only the guard entries of that repository count
+   * (`gitGuardEntries([repositoryRoot])`), and of those only the ones a
+   * confined child or a file tool under `policy` can reach; names that would
+   * turn another root into a repository of its own play no part. A
+   * repository root that lies inside a workspace-owned root without being
+   * one is not held by the wraps and the fence, so the answer is `partial`.
+   * @param policy - the policy children of this workspace run under (any mode).
+   * @param signal - cancellation before the guard is applied.
+   * @param repositoryRoot - the work tree root of the repository the host
+   *   will run git in, when it is not the workspace root of `policy` (absolute).
+   * @returns `full` when children under `policy` cannot write the repository
+   *   metadata of its workspace-owned roots (or of `repositoryRoot`, when
+   *   given), `partial` when they can.
+   * @throws {SandboxPreparationError} The guard could not be applied, or a guarded path is held open for writing.
+   */
+  async guardRepositoryMetadata(
+    policy: SandboxExecutionPolicy,
+    signal?: AbortSignal,
+    repositoryRoot?: string,
+  ): Promise<SandboxEnforcement> {
+    void repositoryRoot
+    signal?.throwIfAborted()
+    return policy.mode === 'read-only' ? 'full' : 'partial'
+  }
 }
 
 export default SandboxProvider

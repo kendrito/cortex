@@ -17,7 +17,7 @@ import SessionProjectionRegistry from '@cortex/session-projection'
 import ToolRuntime from '@cortex/tools'
 import SystemPrompt from '@cortex/system-prompt'
 import AttachmentLocal from '@cortex/attachment-local'
-import { installModelSelectionProjection } from '@cortex/api-session-controller/src/model-selection-projection.ts'
+import { modelSelectionProjection } from '@cortex/api-session-controller/src/model-selection-projection.ts'
 import { expect, it, onTestFinished } from 'vitest'
 import TestyService from '../src/index.ts'
 
@@ -72,7 +72,7 @@ async function setup() {
   const includeId = await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(join(directory, 'cordis.yml')).href } })
   await ctx.loader.await()
   expect((await ctx.testy.status()).connected).toBe(true)
-  installModelSelectionProjection(ctx)
+  await ctx.sessionProjections.register(modelSelectionProjection)
   const adapter = new FixtureAdapter()
   ctx.effect(() => ctx.llm.registerAdapter(['fixture'], adapter))
   const sessions: Session[] = []

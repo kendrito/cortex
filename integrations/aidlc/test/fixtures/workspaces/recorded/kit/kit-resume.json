@@ -1,0 +1,18 @@
+﻿{
+  "next": {
+    "agent": [],
+    "human": []
+  },
+  "next_milestone": {
+    "complete": 2,
+    "due": "2026-11-13",
+    "members": 3,
+    "name": "Phase 6",
+    "plan": "plan-aidlc-human-gates-and-continuity.md"
+  },
+  "profile": "maintainer",
+  "runs": [],
+  "schema_version": 1,
+  "tasks": [],
+  "uncommitted": []
+}

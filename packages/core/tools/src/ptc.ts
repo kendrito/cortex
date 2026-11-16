@@ -22,7 +22,7 @@ import type { SandboxExecutionPolicy } from '@cortex/sandbox'
 import type { ApprovalService } from '@cortex/user-approval'
 import { deepFreeze, snapshotJsonValue, type JsonValue } from '@cortex/util-values'
 import { defineTool, parameterSchemaSpecToJsonSchema } from './schema.ts'
-import { TOOL_RUNTIME_SCHEDULER } from './index.ts'
+import { TOOL_ABORTED, TOOL_RUNTIME_SCHEDULER } from './index.ts'
 import type { PtcDispatchLog, ToolDefinition, ToolExecutionResult, ToolRuntime, ToolRunContext } from './index.ts'
 import type {} from './types.ts'
 
@@ -166,7 +166,8 @@ function resolveFlavor(peekRuntime: () => PtcRuntime | undefined): RunCodeFlavor
 
 /**
  * Thrown by `run_code` when the program run itself failed — a program
- * exception, a budget expiry, an abort, or substrate death. Extends
+ * exception, a budget expiry, a runtime-local abort, or substrate death. Caller
+ * cancellation uses the shared `AbortError` / `ABORTED` tool outcome. Extends
  * {@link HarnessError} (`code: 'CODE_RUN_FAILED'`); the registry's execution
  * pipeline converts it into a structured `isError` result whose text carries
  * the failure kind plus the captured logs, so the model can self-correct.
@@ -175,6 +176,25 @@ export class CodeRunFailedError extends HarnessError {
   constructor(message: string) {
     super(message, 'CODE_RUN_FAILED')
     this.name = 'CodeRunFailedError'
+  }
+}
+
+/**
+ * Host-only abort reason for an exhausted tool-call allowance; the excess call is never dispatched.
+ * `run_code` recognizes this class at settlement and reports CODE_RUN_FAILED to the model.
+ */
+class ToolCallLimitExceededError extends Error {
+  /**
+   * Describe the rejected call and how to correct the program.
+   * @param limit - Timeout-derived maximum tool-call attempts for one run_code invocation.
+   * @param callNumber - One-based attempt rejected without invoking the tool.
+   * @param callsPerMinute - Attempts granted per minute of run_code timeout.
+   */
+  constructor(limit: number, callNumber: number, callsPerMinute: number) {
+    super(`run_code exceeded its limit of ${limit} tool calls (${callsPerMinute} per minute of its timeout); `
+      + `call ${callNumber} was not dispatched. The run_code program may contain an infinite loop. `
+      + 'Check loop termination or split the work into smaller run_code calls.')
+    this.name = 'ToolCallLimitExceededError'
   }
 }
 
@@ -317,6 +337,11 @@ export interface RunCodeBridgeOptions {
   peekRuntime: () => PtcRuntime | undefined
   /** The run's overlap cap for parallel-classified sub-calls (the registry passes its validated `maxParallelSubCalls`). */
   maxParallel: number
+  /**
+   * Nested tool-call attempts allowed per minute of the run's resolved timeout
+   * (the registry passes its validated `maxSubCallsPerMinute`).
+   */
+  maxSubCallsPerMinute: number
   /** Runs the contained `tools/ptc-dispatch-log` waterfall over one settled sub-dispatch (the registry's private invoker). */
   shapeDispatchLog: (dispatch: PtcDispatchLog) => Promise<ContentBlock[]>
 }
@@ -333,7 +358,7 @@ export interface RunCodeBridgeOptions {
  * @returns the registry-ready definition.
  */
 export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeOptions): ToolDefinition {
-  const { requireRuntime, peekRuntime, maxParallel, shapeDispatchLog } = options
+  const { requireRuntime, peekRuntime, maxParallel, maxSubCallsPerMinute, shapeDispatchLog } = options
   const definition = defineTool({
     name: RUN_CODE_NAME,
     // The description and `code` parameter description are placeholders here:
@@ -416,7 +441,9 @@ export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeO
       const onOuterAbort = (): void => { runController.abort(exec.signal.reason) }
       exec.signal.addEventListener('abort', onOuterAbort, { once: true })
 
-      let dispatches = 0
+      let toolCallAttempts = 0
+      // Set from the resolved timeout before the program starts; bindings run only inside that program.
+      let maxSubCalls: number
       // The per-run scheduler uses the registry's staged interface and follows
       // the same concurrency rules as the native loop. It also follows the
       // native loop's SEQUENCING: every ordered stage (the dispatch-start
@@ -543,8 +570,14 @@ export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeO
         if (runOver()) {
           throw new Error(`run_code run is over (${String(runController.signal.reason)}); ${name} not dispatched`)
         }
+        // Count before validation and queuing so repeated failed calls also exhaust the allowance.
+        const n = ++toolCallAttempts
+        if (n > maxSubCalls) {
+          const error = new ToolCallLimitExceededError(maxSubCalls, n, maxSubCallsPerMinute)
+          runController.abort(error)
+          throw error
+        }
         const normalized = jsonNormalizeArgs(rawArgs)
-        const n = ++dispatches
         const subCallId = brandString<ToolCallId>(`${String(exec.callId)}:ptc:${n}`)
         const input = {
           callId: subCallId,
@@ -697,7 +730,7 @@ export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeO
       try {
         let result: PtcRunResult
         try {
-          result = await runtime.run(runtime.resolve({
+          const spec = runtime.resolve({
             program: args.code,
             bindings: [{
               global: 'tools',
@@ -708,7 +741,10 @@ export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeO
             ...cwd !== undefined ? { cwd } : {},
             ...policy !== undefined ? { sandboxPolicy: policy } : {},
             ...args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {},
-          }))
+          })
+          maxSubCalls = spec.timeoutMs === null ? Infinity
+            : Math.floor(spec.timeoutMs / 60_000 * maxSubCallsPerMinute)
+          result = await runtime.run(spec)
         } finally {
           // Abort sub-dispatches and drain every in-flight dispatch before
           // closing the turn (queued-unstarted ones are abandoned unlogged).
@@ -718,10 +754,20 @@ export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeO
         }
 
         if (result.error) {
+          const runReason: unknown = runController.signal.reason
+          const limitError = runReason instanceof ToolCallLimitExceededError ? runReason : undefined
+          // Caller cancellation is the shared tool abort outcome; an exhausted allowance stays a run failure.
+          if (result.error.kind === 'abort' && exec.signal.aborted && limitError === undefined) {
+            const error = new HarnessError('tool call aborted', TOOL_ABORTED)
+            error.name = 'AbortError'
+            throw error
+          }
           const logsText = result.logs.length > 0 ? `\nCaptured output:\n${result.logs.join('\n')}` : ''
           const sandboxText = result.sandbox === undefined ? ''
             : `\nFile sandbox: ${result.sandbox.mode}${result.sandbox.enforcement === undefined ? '' : `; enforcement: ${result.sandbox.enforcement}`}${result.sandbox.denied ? '; operation denied' : ''}.`
-          throw new CodeRunFailedError(`code run failed (${result.error.kind}): ${result.error.message}${logsText}${sandboxText}${result.sandbox?.denied ? escalationGuidance(runtime) : ''}`)
+          const failureText = limitError === undefined || limitError.message === result.error.message
+            ? result.error.message : `${limitError.message}\n${result.error.message}`
+          throw new CodeRunFailedError(`code run failed (${result.error.kind}): ${failureText}${logsText}${sandboxText}${result.sandbox?.denied ? escalationGuidance(runtime) : ''}`)
         }
         return {
           logs: result.logs,

@@ -30,7 +30,10 @@ export const GRANT_MASK = (FILE_GENERIC_WRITE | DELETE | FILE_DELETE_CHILD) & ~S
 export const FILE_ALL_ACCESS = 0x1F01FF
 /** CreateRestrictedToken flag that disables maximum privileges. */
 export const DISABLE_MAX_PRIVILEGE = 0x1
-/** CreateRestrictedToken limited-user flag. */
+/**
+ * CreateRestrictedToken limited-user flag. Kept for every caller except an
+ * unfiltered administrator token (see `isUnfilteredAdministratorToken`).
+ */
 export const LUA_TOKEN = 0x4
 /** Restrict write access to the listed restricting SIDs. */
 export const WRITE_RESTRICTED = 0x8
@@ -38,6 +41,14 @@ export const WRITE_RESTRICTED = 0x8
 export const WinWorldSid = 1
 /** TOKEN_INFORMATION_CLASS value for token groups. */
 export const TokenGroups = 2
+/** TOKEN_INFORMATION_CLASS value for the token's TOKEN_ELEVATION_TYPE (a DWORD). */
+export const TokenElevationType = 18
+/** TOKEN_ELEVATION_TYPE of a token without a linked token (no UAC split). */
+export const TokenElevationTypeDefault = 1
+/** Group attribute: the group is enabled for access checks. */
+export const SE_GROUP_ENABLED = 0x00000004
+/** Group attribute: the group is used only to deny access. */
+export const SE_GROUP_USE_FOR_DENY_ONLY = 0x00000010
 /** TOKEN_INFORMATION_CLASS value for the token default DACL. */
 export const TokenDefaultDacl = 6
 /** SECURITY_INFORMATION flag selecting the DACL. */
@@ -59,6 +70,8 @@ export const TokenIntegrityLevel = 25
 export const SE_GROUP_INTEGRITY = 0x00000020
 /** WELL_KNOWN_SID_TYPE value for the Low mandatory level (S-1-16-4096). */
 export const WinLowLabelSid = 66
+/** WELL_KNOWN_SID_TYPE value for the Medium mandatory level (S-1-16-8192), the repository-metadata guard label. */
+export const WinMediumLabelSid = 67
 /** x64 TOKEN_MANDATORY_LABEL byte size (the SID is referenced, not embedded). */
 export const TOKEN_MANDATORY_LABEL_SIZE = 16
 /** x64 ACL header byte size (AclRevision, Sbz1, AclSize, AceCount, Sbz2). */
@@ -105,6 +118,44 @@ export const FILE_SHARE_WRITE = 0x00000002
 export const FILE_SHARE_DELETE = 0x00000004
 /** CreateFile disposition that opens or creates the file. */
 export const OPEN_ALWAYS = 4
+/** CreateFile disposition that opens an existing file only. */
+export const OPEN_EXISTING = 3
+/** CreateFile flag required to open a directory handle. */
+export const FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
+/** Win32 error: another open handle's sharing mode conflicts with the request. */
+export const ERROR_SHARING_VIOLATION = 32
+/** Write file data; on a directory, add a file. */
+export const FILE_WRITE_DATA = 0x0002
+/** Append file data; on a directory, add a subdirectory. */
+export const FILE_APPEND_DATA = 0x0004
+/** Write extended attributes. */
+export const FILE_WRITE_EA = 0x0010
+/** Write basic attributes (times, read-only flag). */
+export const FILE_WRITE_ATTRIBUTES = 0x0100
+/** Change the object's DACL. */
+export const WRITE_DAC = 0x00040000
+/** Change the object's owner. */
+export const WRITE_OWNER = 0x00080000
+/** Inheritance flags for an ACE that applies to the object only. */
+export const NO_INHERITANCE = 0x0
+/**
+ * Repository-metadata guard, file entries: every write-class right a confined
+ * child could use to change, replace, rename or delete the file, or to edit
+ * its security descriptor (the deny names the workspace write SID only).
+ */
+export const GUARD_FILE_MASK = FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_EA | FILE_WRITE_ATTRIBUTES | DELETE | WRITE_DAC | WRITE_OWNER
+/** Repository-metadata guard, tree entries: the file rights plus removing children, inherited by the whole tree. */
+export const GUARD_TREE_MASK = GUARD_FILE_MASK | FILE_DELETE_CHILD
+/**
+ * Repository-metadata guard, anchor entries (a folder on the way from the
+ * workspace to a guarded path): no rename or delete, and no security
+ * descriptor edit that could give those back. Creating and changing what is
+ * inside stays allowed, and the deny is not inherited. A folder rename does
+ * not check its children's DELETE right, so the folder itself carries it;
+ * the parent's FILE_DELETE_CHILD cannot stand in for it, since every
+ * workspace grant denies that right to everyone.
+ */
+export const GUARD_ANCHOR_MASK = DELETE | WRITE_DAC | WRITE_OWNER
 /** LockFileEx exclusive-lock flag. */
 export const LOCKFILE_EXCLUSIVE_LOCK = 0x2
 /** LockFileEx immediate-failure flag. */

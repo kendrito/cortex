@@ -1,6 +1,6 @@
 ---
 name: diagnose-windows-sandbox-acl
-description: 'Use on Windows for unexpected CORTEX sandbox access denials: workspace writes or listing fail, or an ordinarily readable path cannot be read. One bundled command inspects the path and every ancestor and repairs the ACL problems it proves in that same run. Expected confinement denials need no ACL repair.'
+description: 'Use on Windows for unexpected CORTEX sandbox access denials: workspace writes or listing fail, or an ordinarily readable path cannot be read. One bundled command inspects the path and every ancestor and repairs the ACL problems it proves in that same run. Expected confinement denials, such as any write inside a .git folder, need no ACL repair.'
 ---
 
 # Diagnose Windows sandbox ACL failures
@@ -28,7 +28,7 @@ Substitute full, quoted paths. Keep `-Out` persistent and user-owned, preferably
 
 Repeat the failing operation once confined. The script writes permissions, which the confined token cannot do — run it there and it would report the sandbox's own restriction as a missing right — so request approval for that one command and run it unconfined. A confined run of the script is never useful. Unconfined does not elevate the Windows token.
 
-Diagnose unexpected denials of workspace writes, listing, or plainly readable paths; explain expected ones instead: writes outside the workspace, any write in `read-only`, piped grandchild `spawn EPERM`, ConstrainedLanguage errors. If approval is refused or unavailable, report the path as undiagnosed and stop.
+Diagnose unexpected denials of workspace writes, listing, or plainly readable paths; explain expected ones instead: writes outside the workspace, any write in `read-only`, any write inside a `.git` folder by a sandboxed command (`index.lock`, `config`, hooks, refs), piped grandchild `spawn EPERM`, ConstrainedLanguage errors. For a `.git` write never repair and never escalate: say that git writes are held by CORTEX. The script refuses a `-Path` inside a git folder. If approval is refused or unavailable, report the path as undiagnosed and stop.
 
 ## Read the output
 

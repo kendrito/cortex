@@ -2,14 +2,14 @@
  * Workflow-first guidance for the synthetic `workflows` reasoning-effort tier.
  *
  * The pi-ai adapter offers `workflows` as an adapter-owned reasoning effort.
- * While a Session's durable model selection names that effort, this function
+ * While the selection a step's request uses names that effort, this function
  * plugin contributes one system-prompt section that tells the model to run
  * non-trivial work through the shipped `workflow` tool. The section disappears
- * when the selection names another effort, when the durable selection is
- * unavailable, when the workflow tool is not visible in the assembly's scope,
- * or in a delegated child Session (which inherits the effort). The guidance
- * reaches the model only inside the logged system prompt,
- * so it is reconstructable from the session log.
+ * when the selection names another effort or leaves the effort to the adapter,
+ * when no selection is known, when the workflow tool is not visible in the
+ * assembly's scope, or in a delegated child Session (which inherits the
+ * effort). The guidance reaches the model only inside the logged system
+ * prompt, so it is reconstructable from the session log.
  *
  * @module @cortex/workflow-effort-guidance
  */
@@ -17,11 +17,10 @@
 import type { Context } from '@cortex/cordis'
 import type { Session } from '@cortex/session'
 import z from '@cortex/schemastery'
-import type {} from '@cortex/agent'
-// Type-only: this augmentation declares the durable `modelSelection` projection
-// key and the `model/selection` event the API Session Controller writes.
-import type {} from '@cortex/api-session-controller/types'
-import type {} from '@cortex/session-projection'
+import type { ModelSelection } from '@cortex/agent'
+// Type-only: this augmentation declares the optional `sessionController` service,
+// the owner of the durable `modelSelection` projection and its reader.
+import type {} from '@cortex/api-session-controller'
 import type {} from '@cortex/tools'
 
 /** Cordis plugin name. */
@@ -71,25 +70,32 @@ const GUIDANCE = 'This session is configured for workflow-first execution. Any m
   + ' session. Only a request that one answer or one tool call settles may be answered directly.'
 
 /**
- * Read the reasoning effort selected for a Session's next request.
+ * Read the reasoning effort the assembled step uses.
  *
- * The durable `modelSelection` projection is authoritative when the API Session
- * Controller composes it: `pending` is a selection not yet used by a request,
- * and `lastUsed` is the route of the latest recorded request. A composition
- * without that projection falls back to the latest logged request header,
- * honoring `adapterDefaults.reasoningEffort` (an adapter-defaulted effort is
- * not a conversation choice).
+ * An Agent step captures its selection before assembly and passes it as
+ * `AssembleContext.modelSelection`; that value is exactly what the step's
+ * request carries, including an effort that comes only from the Agent's live
+ * default options before any selection or request is recorded. An omitted
+ * effort there means adapter defaults, so no conversation choice is read.
  *
- * @param ctx - plugin context carrying the optional projection registry.
+ * Assemblies without a step selection (diagnostics, hand-built assemblies)
+ * fall back to the durable `modelSelection` projection when the API Session
+ * Controller composes it; the controller owns that unit and reads it through
+ * `sessionController.modelSelectionOf(session)`. `pending` is a selection not
+ * yet used by a request, and `lastUsed` is the route of the latest recorded
+ * request. A composition without the controller falls back to the latest
+ * logged request header, honoring `adapterDefaults.reasoningEffort` (an
+ * adapter-defaulted effort is not a conversation choice).
+ *
+ * @param ctx - plugin context carrying the optional Session Controller.
  * @param session - Session whose selection is read.
+ * @param step - the step-fixed selection of this assembly, when an Agent step assembles.
  * @returns the selected effort id, or `undefined` for provider/default behavior.
  */
-function selectedEffort(ctx: Context, session: Session): string | undefined {
-  const projections = ctx.get('sessionProjections')
-  if (projections !== undefined) {
-    const state = projections.stateOf(session, 'modelSelection')
-    if (state !== undefined) return state.pending?.reasoningEffort ?? state.lastUsed?.reasoningEffort
-  }
+function selectedEffort(ctx: Context, session: Session, step: Readonly<ModelSelection> | undefined): string | undefined {
+  if (step !== undefined) return step.reasoningEffort
+  const state = ctx.get('sessionController')?.modelSelectionOf(session)
+  if (state !== undefined) return state.pending?.reasoningEffort ?? state.lastUsed?.reasoningEffort
   const header = session.requestHeader()
   if (header === undefined || header.adapterDefaults?.reasoningEffort === true) return undefined
   return header.config.reasoningEffort
@@ -98,7 +104,7 @@ function selectedEffort(ctx: Context, session: Session): string | undefined {
 /**
  * Contribute the workflow-first policy section for the lifetime of the plugin
  * fiber. The section text is evaluated for every assembly, so the guidance
- * follows the Session's current selection without re-registration, and the
+ * follows the step's selection without re-registration, and the
  * fiber-owned registration removes it on unload.
  * @param ctx - plugin context.
  * @param config - validated {@link Config}.
@@ -117,7 +123,7 @@ export function apply(ctx: Context, config: Config): void {
       // effort but each execute one unit; only a top-level Session orchestrates.
       const { origin, delegationDepth } = agent.session.header
       if (origin === 'subagent' || (delegationDepth ?? 0) > 0) return ''
-      if (selectedEffort(ctx, agent.session) !== WORKFLOWS_EFFORT) return ''
+      if (selectedEffort(ctx, agent.session, assembly.modelSelection) !== WORKFLOWS_EFFORT) return ''
       return ctx.tools.get(toolName, assembly.scope) === undefined ? '' : GUIDANCE
     },
   })

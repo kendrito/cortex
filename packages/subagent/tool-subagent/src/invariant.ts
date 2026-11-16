@@ -6,7 +6,6 @@
 /* jscpd:ignore-start */
 import type { Context } from '@cortex/cordis'
 import type { InvariantFailure, InvariantInstaller } from '@cortex/invariants'
-import { subagentModelSelectionPolicy } from './model-selection-state.ts'
 
 const PACKAGE_NAME = '@cortex/tool-subagent'
 
@@ -15,30 +14,25 @@ export const name = 'tool-subagent-invariant'
 /** Service required before the companion can reserve package ownership. */
 export const inject = ['invariants']
 
-/** Assert that model-selectable definitions are complete and reconstructable. */
+/**
+ * Assert that a model-facing reasoning-effort field always comes with the
+ * complete route it requires. Route fields (`modelSelection`) and
+ * `list_subagent_models` (`modelDiscovery`) are independent composition
+ * switches, and a Session without a recorded policy is valid: execution then
+ * limits explicit selection to the parent route.
+ */
 const install: InvariantInstaller = Object.assign((ctx: Context, fail: InvariantFailure) => {
   ctx.on('agent/pre-step', async ({ agent }, next) => {
-    const schemas = ctx.tools.schemas(agent)
-    const selectable = schemas.some((schema) => {
+    for (const schema of ctx.tools.schemas(agent)) {
       const properties = (schema.parameters as { properties?: Record<string, unknown> }).properties
-      return properties?.['provider'] !== undefined
-        && properties['model'] !== undefined
-        && properties['reasoning_effort'] !== undefined
-    })
-    const discoverable = schemas.some(schema => schema.name === 'list_subagent_models')
-    if (
-      (selectable || discoverable)
-      && (
-        subagentModelSelectionPolicy(ctx.sessionProjections, agent.session) === undefined
-        || !selectable
-        || !discoverable
-      )
-    ) {
-      fail('model-selectable subagent definitions require a durable policy, route fields, and list_subagent_models')
+      if (properties?.['reasoning_effort'] === undefined) continue
+      if (properties['provider'] === undefined || properties['model'] === undefined) {
+        fail(`tool "${schema.name}" exposes \`reasoning_effort\` without both \`provider\` and \`model\``)
+      }
     }
     return next()
   }, { global: true })
-}, { inject: ['tools', 'sessionProjections'] })
+}, { inject: ['tools'] })
 
 /**
  * Register this package's invariant companion.

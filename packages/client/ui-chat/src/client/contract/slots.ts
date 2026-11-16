@@ -233,6 +233,11 @@ export interface ChatViewInjected {
   hooks: {
     /** Live presentation policy derived from the accepted work-details mode. */
     presentation: ObservableSnapshot<ChatPresentationPolicy>
+    /**
+     * Client connection lifecycle (`connected`, `connecting`, `disconnected`, or
+     * undefined before the first outcome); the running clock pauses while it is not connected.
+     */
+    connectionState: ObservableSnapshot<string | undefined>
   }
   keyedHooks: {
     /** Resolve the stable source for one Chat Node key. */

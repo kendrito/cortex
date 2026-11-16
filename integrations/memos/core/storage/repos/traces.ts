@@ -320,7 +320,7 @@ export function makeTracesRepo(db: StorageDb) {
      * dominated row size, so skipping them cuts per-row bytes by
      * ~1000× regardless of how many rows the episode contains.
      *
-     * Uses `stmt.iterate()` internally to avoid better-sqlite3's
+     * Uses `stmt.iterate()` internally to avoid the engine's
      * intermediate `.all()` allocation, but the result is still
      * materialised into a `TraceDedupRow[]` and returned to the
      * caller — this is not a streaming API. Peak JS memory therefore

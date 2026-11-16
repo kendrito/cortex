@@ -23,10 +23,12 @@
   "license": "MIT",
   "peerDependencies": {
     "@cortex/brand": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/cordis": "workspace:~"
   },
   "devDependencies": {
     "@cortex/brand": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/cordis": "workspace:~"
   }
 }

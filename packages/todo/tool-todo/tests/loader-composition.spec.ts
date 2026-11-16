@@ -17,7 +17,7 @@ import SystemPrompt from '@cortex/system-prompt'
 import ToolRuntime from '@cortex/tools'
 import SessionProjectionRegistry from '@cortex/session-projection'
 import * as ToolTodo from '@cortex/tool-todo'
-import { unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, unsupportedInbox } from '@cortex/agent-loop-testkit'
 
 let root: string | undefined
 let context: Context | undefined
@@ -34,7 +34,8 @@ async function agent(ctx: Context): Promise<Agent> {
   const id = SessionId('todo-loader-agent')
   const session = Session.create(id)
   const value: Agent = {
-    id, options: {}, session, inbox: unsupportedInbox(),
+    id, options: {}, session, model: unsupportedModel(),
+    inbox: unsupportedInbox(),
     status: 'idle', ctx: scope.ctx,
     followup: () => {}, steer: () => {}, inject: () => {}, send: () => {}, cancel() {},
     runMaintenance: task => task(new AbortController().signal),

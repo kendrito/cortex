@@ -101,7 +101,8 @@
     "@cortex/agent-preset": "workspace:*",
     "@cortex/experimental-voice-input-bundle": "workspace:*",
     "@cortex/experimental-auto-review": "workspace:*",
-    "@cortex/experimental-tool-worktree": "workspace:*"
+    "@cortex/experimental-tool-worktree": "workspace:*",
+    "@cortex/experimental-client-ui-stats": "workspace:*"
   },
   "devDependencies": {
     "@agentclientprotocol/sdk": "1.4.0",

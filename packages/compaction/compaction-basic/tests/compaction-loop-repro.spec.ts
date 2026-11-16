@@ -5,7 +5,7 @@ import { createUserMessage, createSystemMessage, CONTEXT_WINDOW_EXCEEDED_CODE, L
 import type { ContentBlock, GenerateOptions, LlmResolvedModelInfo, ResolvedRetryPolicy, StreamChunk } from '@cortex/llm'
 import { ToolCallId, LlmAdapter } from '@cortex/llm'
 import { defineContentToolFixture } from '@cortex/tools'
-import type { Agent } from '@cortex/agent'
+import { type Agent } from '@cortex/agent'
 import AgentLoop from '@cortex/agent-loop'
 import { mountAgentLoopTestDependencies } from '@cortex/agent-loop-testkit'
 import InvariantRegistry from '@cortex/invariants'
@@ -217,16 +217,14 @@ function overflowHistorySeed(): readonly SessionEvent[] {
 }
 
 describe('CBR-001: a real-loop checkpoint is a valid boundary on both sides', () => {
-  it('uses the model actually routed by agent/request for post-step pressure', async () => {
+  it('uses the recorded model selection for post-step pressure', async () => {
     const { ctx } = await harness(8)
-    ctx.on('agent/request', async (_payload, next) => ({
-      ...await next(), provider: 'mock', model: 'mock',
-    }))
     try {
       const agent = await ctx.agentLoop.create(SessionId('routed-pressure'), {
         provider: 'unconfigured-agent-fallback',
         model: 'unconfigured-agent-fallback',
       })
+      agent.model.select({ provider: 'mock', model: 'mock' })
       agent.followup(createUserMessage({ content: [{ type: 'text', text: 'do a routed multi-step task' }], source: { kind: 'user' } }))
       await waitForIdle(ctx, agent)
 
@@ -393,9 +391,6 @@ describe('context-overflow recovery across the real loop and compaction-basic', 
       await ctx.plugin(AgentLoop, { agents: [] })
       await ctx.plugin(TokenMeter)
       ctx.llm.registerAdapter(['mock'], adapter)
-      ctx.on('agent/request', async (_payload, next) => ({
-        ...await next(), provider: 'mock', model: 'mock',
-      }))
       await ctx.plugin(BasicCompactionEngine, {
         headroomTokens: 0,
         thresholdRatio: 1,
@@ -415,6 +410,7 @@ describe('context-overflow recovery across the real loop and compaction-basic', 
           },
         })
 
+        agent.model.select({ provider: 'mock', model: 'mock' })
         agent.followup(createUserMessage({ content: [{ type: 'text', text: 'continue from history' }], source: { kind: 'user' } }))
         await agent.whenIdle()
 

@@ -39,7 +39,7 @@ Mount this package as a Loader entry in a profile that serves browser configurat
 | Field | Default | Meaning |
 |---|---|---|
 
-The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aicortex-api-settings-controller) is the exhaustive source for accepted fields and their JSDoc.
+The generated [configuration catalog](../../../docs/config-catalog.md#cortexapi-settings-controller) is the exhaustive source for accepted fields and their JSDoc.
 
 -----
 

@@ -65,13 +65,18 @@ describe('llm-retry projection fold', () => {
   it('keeps one retry count per dispatch key across duplicate records', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
-    await ctx.plugin(AgentRegistry)
+    // The registry comes first: AgentRegistry and the retry plugin both inject it.
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(AgentRegistry)
     await ctx.plugin(retry)
     const session = ctx.sessions.create(SessionId('retry-dup'))
     session.append('llm/retry', { turn: 1, step: 1, ...normal })
+    // The keyed read is the only face that returns the live (not cloned) state, which the identity check needs;
+    // the plugin keeps its handle private.
+    // oxlint-disable-next-line typescript/no-deprecated -- reference identity of the folded state is asserted.
     const first = ctx.sessionProjections.stateOf(session, 'llmRetry')
     session.append('llm/retry', { turn: 1, step: 1, ...normal })
+    // oxlint-disable-next-line typescript/no-deprecated -- reference identity of the folded state is asserted.
     const second = ctx.sessionProjections.stateOf(session, 'llmRetry')
     expect(second).toBe(first)
     expect(second).toEqual({

@@ -43,6 +43,7 @@
     "@cortex/app-boot": "workspace:*",
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",
+    "@cortex/tools": "workspace:*",
     "@cortex/http-proxy": "workspace:*"
   }
 }

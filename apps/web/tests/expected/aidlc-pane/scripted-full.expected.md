@@ -1,0 +1,44 @@
+- complementary "AIDLC":
+  - heading "Streaming invoice export" [level=2]
+  - paragraph: billing-service, standard profile, 0 of 6 tasks complete
+  - button "AIDLC settings for this repo"
+  - list "Lifecycle phases":
+    - listitem "G-REQ Intake, hard gate, passed": Intake
+    - listitem "G-DES Design, soft gate, passed with a warning": Design
+    - 'listitem "Design approval: passed"': Approval
+    - listitem "G-PLN Planning, hard gate, passed": Planning
+    - listitem "G-IMP Implementation, hard gate, in progress": Implementation
+    - listitem "G-VAL Validation, soft gate, not started": Validation
+    - listitem "G-MRG Integration, hard gate, not started": Integration
+    - listitem "G-DEP Deploy readiness, soft gate, not started": Deploy
+    - listitem "G-AUD Audit, hard gate, not started": Audit
+  - region "Now":
+    - text: Implementation {{clock}}
+    - heading "Implementation, 3 agents working" [level=3]
+    - paragraph: Tasks 41, 42 and 43 are in progress. Each task closes only when its own gates pass.
+    - text: Nothing needed from you.
+  - region "Tasks and agents":
+    - heading "Tasks" [level=3]
+    - 'button "Orchestrator, running: 3 agents working"': Orchestrator 3 agents working
+    - group:
+      - button "Task 41, Define export schema v2, in review. 5 of 8 gates passed.": 41Define export schema v2 In review
+      - 'button "Python developer, finished: 12 passed in {{duration}}"': Python developer 12 passed in {{duration}} {{duration}}
+      - 'button "Correctness reviewer, working: Reviewing diff: 4 files, 212 lines"': "Correctness reviewer Reviewing diff: 4 files, 212 lines {{duration}}"
+      - button "Task 42, Streaming writer for CSV and Parquet, in progress. 3 of 8 gates passed.": 42Streaming writer for CSV and Parquet In progress
+      - 'button "Test author, finished: 2 parity tests written"': Test author 2 parity tests written {{duration}}
+      - 'button "Python developer, working: Writing row groups of 50k"': Python developer Writing row groups of 50k {{duration}}
+      - button "Task 43, Resumable backfill job, checking implementation. 3 of 8 gates passed.": 43Resumable backfill job Checking Implementation
+      - 'button "Database developer, working: Running pytest tests/backfill"': Database developer Running pytest tests/backfill {{duration}}
+  - heading "Up next 3" [level=3]
+  - text: Wave 2, due Nov 20
+  - button "Task 44, Rate-limit the export API, ready. 3 of 8 gates passed.": 44Rate-limit the export API
+  - button "Task 45, Audit log for downloads, up next. 3 of 8 gates passed.": 45Audit log for downloads after 42
+  - button "Task 46, Rollout runbook and feature flag, up next. 3 of 8 gates passed.": 46Rollout runbook and feature flag after 42, 45
+  - button "9 requirements"
+  - text: 2 covered by passing tests Last gate check {{clock}}, passed with 1 warning Kit 0.2.0, orchestrated
+  - button "Activity"
+  - text: 15 events, 7 agents, 69.2k tokens
+  - button "9 requirements, 2 passing"
+  - text: Checked {{clock}}
+  - button "Activity"
+  - status

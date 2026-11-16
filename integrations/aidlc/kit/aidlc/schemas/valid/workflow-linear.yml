@@ -1,0 +1,23 @@
+# Two nodes, one edge, derived from `inputs`. Edges are never declared twice.
+schema_version: 1
+id: "implement-then-test"
+version: "1.0.0"
+summary: "Implement, then verify."
+budgets:
+  max_attempts_per_node: 3
+  max_concurrent_nodes: 3
+nodes:
+  - id: "implement"
+    capability: "python"
+    inputs: []
+    write_scope:
+      - "src/**"
+    outputs:
+      - "impl"
+  - id: "verify"
+    capability: "testing"
+    inputs:
+      - "impl"
+    write_scope: []
+    outputs:
+      - "verdict"

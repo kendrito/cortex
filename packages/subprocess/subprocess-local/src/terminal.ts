@@ -39,6 +39,26 @@ async function raceWithDelay<T, U>(operation: Promise<T>, ms: number, timeout: U
   }
 }
 
+/**
+ * The conout reader of node-pty's Windows agent. With the bundled console
+ * (`useConptyDll`) node-pty ends that worker thread only from an output event
+ * that follows its own kill(), so a terminal that ended by itself would keep
+ * one idle worker for the life of the Host. The field is private to node-pty,
+ * hence the structural guard: an unknown shape yields `undefined`.
+ * @param terminal - the allocated node-pty process.
+ * @returns the reader's disposer, or `undefined` when this node-pty has none.
+ */
+function conoutReader(terminal: IPty): { dispose: () => void } | undefined {
+  if (!('_agent' in terminal)) return undefined
+  const agent: unknown = terminal._agent
+  if (typeof agent !== 'object' || agent === null || !('_conoutSocketWorker' in agent)) return undefined
+  const reader: unknown = agent._conoutSocketWorker
+  if (typeof reader !== 'object' || reader === null || !('dispose' in reader)) return undefined
+  const dispose: unknown = reader.dispose
+  if (typeof dispose !== 'function') return undefined
+  return { dispose: () => { Reflect.apply(dispose, reader, []) } }
+}
+
 function signalName(number: number | undefined): NodeJS.Signals | null {
   if (number === undefined || number === 0) return null
   for (const [name, value] of Object.entries(constants.signals)) {
@@ -73,6 +93,7 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
   private activityKey = ''
   private quiescent = false
   private managedRangeEmpty = false
+  private conoutReleased = false
   /** The spawned shell's start identity; scans stop adopting members once the root pid no longer carries it. */
   private rootIdentity: ProcessIdentity | undefined
 
@@ -118,6 +139,7 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
         })
       }
       this.output.end()
+      this.releaseWindowsConout()
       const outcome = {
         exitCode: exitSignal === undefined || exitSignal === 0 ? exitCode : null,
         signal: signalName(exitSignal),
@@ -490,6 +512,24 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
     if (this.rootIdentity !== undefined && this.inspector.isAlive(this.rootIdentity)) return
     this.exited = true
     this.output.end()
+    this.releaseWindowsConout()
     this.outcome.resolve({ exitCode: null, signal: null })
+  }
+
+  /**
+   * End node-pty's Windows conout reader once the shell is gone. node-pty
+   * drains late output for one second before it stops the worker, and the
+   * exit event already follows the close of the output socket, so nothing a
+   * consumer reads is cut short. Runs once; a failure here must never change
+   * the terminal's outcome.
+   */
+  private releaseWindowsConout(): void {
+    if (this.platform !== 'win32' || this.conoutReleased) return
+    this.conoutReleased = true
+    try {
+      conoutReader(this.terminal)?.dispose()
+    } catch (_conoutAlreadyEnded) {
+      // The reader is node-pty's; an ended or changed one leaves nothing to release.
+    }
   }
 }

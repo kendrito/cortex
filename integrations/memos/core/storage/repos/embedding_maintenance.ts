@@ -119,7 +119,7 @@ function normalizeRow(row: CountRow | undefined): EmbeddingCountsBucket {
  * MUST NOT read or decode any BLOB into JS. Total wall-clock work is
  * `O(rows)` SQL scan touching only BLOB header bytes.
  *
- * @param db - open storage handle (better-sqlite3 wrapper).
+ * @param db - open storage handle (`StorageDb`).
  * @param opts.expectedByteLen - `dimensions * 4` for a known Float32
  *   dimension, or `0` when the dimension has not been probed yet. In the
  *   `0` fallback every non-NULL vector counts as ready and dimMismatch

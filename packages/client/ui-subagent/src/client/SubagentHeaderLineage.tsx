@@ -16,7 +16,7 @@ import type {} from '@cortex/token-meter/client'
 import css from './SubagentHeaderLineage.module.css'
 
 type SubagentCatalogSnapshot = Omit<SessionProjectionSnapshot, 'values' | 'state'> & {
-  state: 'loading' | 'ready' | 'error'
+  state: 'idle' | 'loading' | 'ready' | 'error'
   entries: (SessionProjectionMap['subagentCatalog'][number] & { activity: 'running' | 'inactive' })[]
 }
 type Catalogs = Readonly<Record<SessionId, SubagentCatalogSnapshot>>
@@ -26,6 +26,8 @@ export interface SubagentCatalogInjected {
   openChild: (address: SubagentAddress) => void
   openChildAside: (address: SubagentAddress) => void
   refreshProjection: (parentSessionId: SessionId) => void
+  /** Read this catalog and its direct children after explicit activation or retry. */
+  prepareCatalog: (parentSessionId: SessionId) => Promise<void>
 }
 
 /** Full props for the session-header lineage renderer. */
@@ -192,9 +194,9 @@ function CatalogLoadingRows({ t }: { t: TranslateNS<typeof NS> }) {
   return <div className={css.notice}>{t('loading.label')}</div>
 }
 
-/** A child becomes a known leaf only after its own authoritative catalog loads empty. */
-function isKnownLeaf(catalog: SubagentCatalogSnapshot | undefined): boolean {
-  return catalog?.state === 'ready' && catalog.entries.length === 0
+/** Only confirmed child membership exposes a branch disclosure. */
+function canExpandCatalog(entry: SubagentCatalogSnapshot['entries'][number], catalogs: Catalogs): boolean {
+  return entry.mode !== 'external' && (catalogs[entry.id]?.entries.length ?? 0) > 0
 }
 
 /** Render one catalog level and recurse only through explicitly expanded rows. */
@@ -210,9 +212,12 @@ function CatalogRows({
     return () => { clearInterval(timer) }
   }, [running])
   const emptyLoading = catalog.state === 'loading' && catalog.entries.length === 0
-  const reserveDisclosure = catalog.entries.some(entry => entry.mode !== 'external' && !isKnownLeaf(catalogs[entry.id]))
+  const reserveDisclosure = catalog.entries.some(entry => canExpandCatalog(entry, catalogs))
   return (
     <>
+      {catalog.state === 'idle' && catalog.entries.length === 0 && (
+        <div className={css.notice}>{t('load.idle')}</div>
+      )}
       {emptyLoading && (
         <CatalogLoadingRows t={t} />
       )}
@@ -233,10 +238,9 @@ function CatalogRows({
         const childCatalog = catalogs[entry.id]
         const external = entry.mode === 'external'
         const isCurrent = entry.id === currentSessionId
-        const isExpanded = expanded.has(entry.id)
-        const knownLeaf = external || isKnownLeaf(childCatalog)
-        const childLoading = childCatalog === undefined
-          || (childCatalog.state === 'loading' && childCatalog.entries.length === 0)
+        const canExpand = canExpandCatalog(entry, catalogs)
+        const knownLeaf = !canExpand
+        const isExpanded = canExpand && expanded.has(entry.id)
         const summary = summaries[entry.id]
         const label = entry.label ?? entry.id
         const mode = entry.mode === 'unknown' ? t('mode.unknown')
@@ -355,46 +359,52 @@ function CatalogRows({
                     )}
                   </span>
                 )}
-                {!isCurrent && !external && (
-                  <Tooltip label={t('open.sidebar')} side="bottom" align="end">
-                    <button
-                      type="button"
-                      className={css.sidebarButton}
-                      aria-label={t('open.sidebar.aria', { label })}
-                      onClick={openAside}
-                      onKeyDown={(event) => { event.stopPropagation() }}
-                    >
-                      <IconChevronRightOutlineRegular />
-                    </button>
-                  </Tooltip>
-                )}
+                {isCurrent || external
+                  ? <span className={css.sidebarSpace} />
+                  : (
+                    <Tooltip label={t('open.sidebar')} side="bottom" align="end">
+                      <button
+                        type="button"
+                        className={css.sidebarButton}
+                        aria-label={t('open.sidebar.aria', { label })}
+                        onClick={openAside}
+                        onKeyDown={(event) => { event.stopPropagation() }}
+                      >
+                        <IconChevronRightOutlineRegular />
+                      </button>
+                    </Tooltip>
+                  )}
               </div>
             </div>
-            {isExpanded && !knownLeaf && (
+            {!isExpanded && !external && childCatalog?.state === 'error' && (
+              <div className={css.error} role="alert">
+                <span>{t('load.error')}</span>
+                <button type="button" className={css.refresh} onClick={() => { refreshProjection(entry.id) }}>
+                  <IconRefreshOutlineRegular size={14} />
+                  {t('retry')}
+                </button>
+              </div>
+            )}
+            {childCatalog !== undefined && isExpanded && (
               <div
                 role="group"
                 className={css.children}
-                aria-busy={childLoading || undefined}
               >
-                {childCatalog === undefined
-                  ? <CatalogLoadingRows t={t} />
-                  : (
-                    <CatalogRows
-                      parentSessionId={entry.id}
-                      currentSessionId={currentSessionId}
-                      catalog={childCatalog}
-                      catalogs={catalogs}
-                      summaries={summaries}
-                      expanded={expanded}
-                      level={level + 1}
-                      openChild={openChild}
-                      openChildAside={openChildAside}
-                      refreshProjection={refreshProjection}
-                      toggleBranch={toggleBranch}
-                      closeCatalog={closeCatalog}
-                      t={t}
-                    />
-                  )}
+                <CatalogRows
+                  parentSessionId={entry.id}
+                  currentSessionId={currentSessionId}
+                  catalog={childCatalog}
+                  catalogs={catalogs}
+                  summaries={summaries}
+                  expanded={expanded}
+                  level={level + 1}
+                  openChild={openChild}
+                  openChildAside={openChildAside}
+                  refreshProjection={refreshProjection}
+                  toggleBranch={toggleBranch}
+                  closeCatalog={closeCatalog}
+                  t={t}
+                />
               </div>
             )}
           </div>
@@ -450,7 +460,7 @@ function catalogMenuPosition(trigger: HTMLButtonElement): CSSProperties {
 /** One trigger-plus-tree dropdown over the catalog rooted at `rootSessionId`. */
 function CatalogDropdown({
   rootSessionId, currentSessionId, displayTitle, openTitle, variant,
-  useSessions, useSessionStatus, openChild, openChildAside, refreshProjection, t,
+  useSessions, useSessionStatus, openChild, openChildAside, prepareCatalog, t,
 }: CatalogDropdownProps) {
   const ancestorSwitcher = variant === 'switcher' && openTitle !== undefined
   const projections = useSessions(state => state.projectionsBySession)
@@ -458,7 +468,7 @@ function CatalogDropdown({
   const statuses = useSessionStatus(value => value)
   const catalogs = useMemo<Catalogs>(() => Object.fromEntries(Object.entries(projections).map(([id, snapshot]) => [id, {
     state: snapshot.state === 'idle'
-      ? snapshot.values.subagentCatalog === undefined ? 'loading' : 'ready'
+      ? snapshot.values.subagentCatalog === undefined ? 'idle' : 'ready'
       : snapshot.state,
     error: snapshot.error,
     entries: (snapshot.values.subagentCatalog ?? []).map(entry => ({
@@ -466,6 +476,11 @@ function CatalogDropdown({
     })),
   }])), [projections, summaries, statuses])
   const catalog = catalogs[rootSessionId]
+  const prepareLevel = (sessionId: SessionId): void => {
+    void prepareCatalog(sessionId).catch((error: unknown) => {
+      console.error('[ui-subagent] catalog discovery failed:', error)
+    })
+  }
   const [open, setOpen] = useState(false)
   const [menuPosition, setMenuPosition] = useState<CSSProperties>()
   const [expanded, setExpanded] = useState<ReadonlySet<SessionId>>(() => new Set())
@@ -488,7 +503,7 @@ function CatalogDropdown({
   const totalCountKey = directCount === 1 ? 'count.total.one' : 'count.total.other'
   const runningCountKey = runningCount === 1 ? 'count.running.one' : 'count.running.other'
   const presentedCatalog: SubagentCatalogSnapshot | undefined = catalog ?? (variant === 'switcher'
-    ? { entries: [], state: 'loading', error: null }
+    ? { entries: [], state: 'idle', error: null }
     : undefined)
 
   const cancelHoverClose = (): void => {
@@ -562,7 +577,7 @@ function CatalogDropdown({
       return
     }
     setExpanded(current => new Set(current).add(childSessionId))
-    refreshProjection(childSessionId)
+    prepareLevel(childSessionId)
   }
 
   useEffect(() => {
@@ -674,6 +689,7 @@ function CatalogDropdown({
             cancelHoverClose()
             pinnedRef.current = true
             if (!open) changeOpen(true)
+            prepareLevel(rootSessionId)
           }
           : () => {
             cancelHoverOpen()
@@ -684,6 +700,7 @@ function CatalogDropdown({
           if (event.key !== 'ArrowDown') return
           event.preventDefault()
           if (!open) changeOpen(true)
+          prepareLevel(rootSessionId)
           queueMicrotask(() => { focusAt(0) })
         }}
       >
@@ -722,7 +739,7 @@ function CatalogDropdown({
               level={1}
               openChild={openChild}
               openChildAside={openChildAside}
-              refreshProjection={refreshProjection}
+              refreshProjection={prepareLevel}
               toggleBranch={toggleBranch}
               closeCatalog={() => { changeOpen(false) }}
               t={t}
@@ -747,7 +764,7 @@ export type SubagentCatalogActionProps =
  * @returns The count dropdown, or null on a child session.
  */
 export function SubagentCatalogAction({
-  sessionId, useSessions, useSessionStatus, openChild, openChildAside, refreshProjection, t,
+  sessionId, useSessions, useSessionStatus, openChild, openChildAside, refreshProjection, prepareCatalog, t,
 }: SubagentCatalogActionProps) {
   const isChild = useSessions(state => state.byId[sessionId]?.origin === 'subagent')
   if (isChild) return null
@@ -761,6 +778,7 @@ export function SubagentCatalogAction({
       openChild={openChild}
       openChildAside={openChildAside}
       refreshProjection={refreshProjection}
+      prepareCatalog={prepareCatalog}
       t={t}
     />
   )
@@ -773,7 +791,7 @@ export function SubagentCatalogAction({
  */
 export function SubagentHeaderLineage({
   lineageSessionId, displayTitle, openTitle,
-  useSessions, useSession, useSessionStatus, openChild, openChildAside, refreshProjection, t,
+  useSessions, useSession, useSessionStatus, openChild, openChildAside, refreshProjection, prepareCatalog, t,
 }: SubagentHeaderLineageProps) {
   const address = useSession(session => session.subagent?.address)
   const parentId = useSessions((state) => {
@@ -783,7 +801,7 @@ export function SubagentHeaderLineage({
     }
     return undefined
   })
-  const shared = { useSessions, useSessionStatus, openChild, openChildAside, refreshProjection, t }
+  const shared = { useSessions, useSessionStatus, openChild, openChildAside, refreshProjection, prepareCatalog, t }
   // Root sessions carry no breadcrumb; their descendant count lives in the
   // header actions band (SubagentCatalogAction).
   if (parentId === undefined) return null

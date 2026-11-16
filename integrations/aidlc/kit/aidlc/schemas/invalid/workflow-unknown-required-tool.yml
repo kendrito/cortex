@@ -1,0 +1,17 @@
+# expect: requires_tools names unknown tool
+# A required tool outside the closed AgentSpec vocabulary can never be held,
+# and silently ignoring it would let the router staff the node with an agent
+# that cannot do the job. A typo is refused, naming the tool.
+schema_version: 1
+id: "misspelt-tool"
+version: "1.0.0"
+summary: "A verifier requiring a tool that does not exist."
+nodes:
+  - id: "verify"
+    capability: "testing"
+    requires_tools:
+      - "pytest"
+    inputs: []
+    write_scope: []
+    outputs:
+      - "verdict"

@@ -5,6 +5,7 @@ import type { ConversationTimelineSnapshot, TurnLocation } from '@cortex/client-
 import type { ChatConversationViewNode, ChatNode } from '../src/client/contract/chat-nodes.ts'
 import { ChatSnapshotBuilder } from '../src/client/conversation-nodes/chat-snapshot-builder.ts'
 import { ProcessState } from '../src/client/conversation-nodes/process-groups.ts'
+import { processActivity } from '../src/client/conversation-nodes/process-activity.ts'
 import { ConversationGroupStore } from '../../ui-conversation/src/client/conversation/group-store.ts'
 import type { ProcessGroupData } from '../src/client/contract/process-groups.ts'
 
@@ -79,6 +80,20 @@ function harness(nodes: readonly ChatConversationViewNode[], currentTimeline = t
 }
 
 describe('Definition-owned Chat process groups', () => {
+  it('names a group by its Context only when no tool or Assistant evidence exists', () => {
+    const context = {
+      key: 'context', id: 'context', kind: 'context', target: 'chat', anchorSeq: 1,
+      location: { kind: 'turn', turn }, visibility: 'visible',
+      data: {
+        kind: 'context', seq: 1, time: 1, content: [{ type: 'text', text: 'context' }], source: null,
+        producer: { role: 'inject', label: null }, form: null,
+      },
+    } as unknown as ChatNode<'context'>
+    expect(processActivity([context, { ...context, key: 'second' }]).counts).toEqual([{ kind: 'context', count: 2 }])
+    expect(processActivity([context, tool('call', 2)]).counts).toEqual([{ kind: 'commands', count: 1 }])
+    expect(processActivity([context, assistant('thinking')]).counts).toEqual([])
+  })
+
   it('clears preparation from a closed group while retaining its recorded activity', () => {
     const preparing: ChatNode<'tool-call'> = {
       ...tool('call', 2, 'write'),
@@ -129,20 +144,35 @@ describe('Definition-owned Chat process groups', () => {
     expect(source.getSnapshot()?.data.summary).toEqual({ counts: [{ kind, count: 1 }], running: undefined, runningDetail: '' })
   })
 
-  it.each(['a-trigger', 'z-trigger'])('renders one question reply without splitting its group for duplicate %s', (key) => {
+  it.each(['a-trigger', 'z-trigger'])('renders one Turn-level question reply for duplicate %s', (key) => {
     const [generic, reply] = replyNodes(true)
     const trigger = { ...generic, key }
     const h = harness([tool('before', 4), trigger, reply, tool('after', 8)])
-    expect(h.store.entries.map(entry => entry.kind)).toEqual(['group'])
-    const group = h.store.entries[0]!
-    if (group.kind !== 'group') throw new Error('expected group')
-    expect(h.store.groupSource(group.key).getSnapshot()?.members.map(member => member.key))
-      .toEqual(['before', reply.key, 'after'])
+    // The reply stays outside the process groups; its duplicate trigger never renders.
+    expect(h.store.entries.map(entry => entry.kind)).toEqual(['group', 'node', 'group'])
+    expect(h.store.entries[1]).toEqual({ kind: 'node', key: reply.key })
     expect(h.snapshot.nodes.get(trigger.key)).toBeDefined()
     expect(h.snapshot.nodes.get(reply.key)).toBeDefined()
   })
 
-  it.each([0.9, 5])('keeps the Turn control before its coalesced opening reply at seq %s', (anchorSeq) => {
+  it('tool call, answered bubble, tool call, final answer gives group, bubble, group, answer', () => {
+    const [, reply] = replyNodes(true)
+    const answer: ChatNode<'assistant-step'> = {
+      ...assistant('', 'final answer'), anchorSeq: 9,
+      data: { status: 'settled', turn: 1, step: 2, time: 9, blocks: [{ kind: 'text', text: 'final answer' }] },
+    }
+    const h = harness([tool('before', 4), reply, tool('after', 8), answer])
+    expect(h.store.entries.map(entry => entry.kind)).toEqual(['group', 'node', 'group', 'node'])
+    const [first, bubble, second, last] = h.store.entries
+    if (first?.kind !== 'group' || second?.kind !== 'group') throw new Error('expected groups')
+    expect(h.store.groupSource(first.key).getSnapshot()?.members.map(member => member.key)).toEqual(['before'])
+    expect(h.store.groupSource(first.key).getSnapshot()?.data.closed).toBe(true)
+    expect(bubble).toEqual({ kind: 'node', key: reply.key })
+    expect(h.store.groupSource(second.key).getSnapshot()?.members.map(member => member.key)).toEqual(['after'])
+    expect(last).toEqual({ kind: 'node', key: answer.key, groupPart: 'response' })
+  })
+
+  it.each([0.9, 5])('keeps the Turn control between its opening reply and the process at seq %s', (anchorSeq) => {
     const control: ChatNode<'turn-process'> = {
       key: 'control', id: '1', kind: 'turn-process', target: 'chat', anchorSeq,
       location: { kind: 'turn', turn }, visibility: 'visible',
@@ -152,8 +182,9 @@ describe('Definition-owned Chat process groups', () => {
       },
     }
     const h = harness([control, ...replyNodes(true), tool('after', 8)])
-    expect(h.store.entries.map(entry => entry.kind)).toEqual(['node', 'group'])
-    expect(h.store.entries[0]).toEqual({ kind: 'node', key: control.key })
+    expect(h.store.entries.map(entry => entry.kind)).toEqual(['node', 'node', 'group'])
+    expect(h.store.entries[0]).toEqual({ kind: 'node', key: 'question-reply' })
+    expect(h.store.entries[1]).toEqual({ kind: 'node', key: control.key })
   })
 
   it('aggregates a newly projected reply with its existing trigger', () => {
@@ -161,11 +192,8 @@ describe('Definition-owned Chat process groups', () => {
     const h = harness([tool('before', 4), trigger, tool('after', 8)])
     h.builder.apply({ upserts: [reply], timeline })
     h.commit()
-    expect(h.store.entries.map(entry => entry.kind)).toEqual(['group'])
-    const group = h.store.entries[0]!
-    if (group.kind !== 'group') throw new Error('expected group')
-    expect(h.store.groupSource(group.key).getSnapshot()?.members.map(member => member.key))
-      .toEqual(['before', reply.key, 'after'])
+    expect(h.store.entries.map(entry => entry.kind)).toEqual(['group', 'node', 'group'])
+    expect(h.store.entries[1]).toEqual({ kind: 'node', key: reply.key })
 
     h.builder.apply({ upserts: [{ ...reply, visibility: 'hidden' }], timeline })
     h.commit()

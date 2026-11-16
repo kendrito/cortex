@@ -14,7 +14,7 @@ import type { Context } from '@cortex/cordis'
 import type {
   ISessions, SessionBinding, SessionFace,
 } from '@cortex/api-session-controller/client'
-import type { SessionId } from '@cortex/session/types'
+import type { SessionId, SessionSeq } from '@cortex/session/types'
 import type { TranslateNS } from '@cortex/client-locale/client'
 import type { InboxState } from '@cortex/agent/types'
 import type { ObservableSnapshot } from '@cortex/client-store'
@@ -22,9 +22,11 @@ import type {
   DraftAttachmentId, DraftAttachmentSerializationResult, InputTriggerController,
   SessionInputResolver, SessionInput, SubmitOutcome,
 } from '../contract/input.ts'
+import type { ComposerBlocks } from '../contract/composer-blocks.ts'
 import type { ComposerKeyboard } from '../contract/draft-editor.ts'
-import type { InputSubmitMode } from '../contract/composer-submission.ts'
+import type { BusyEnterBehavior, InputSubmitMode } from '../contract/composer-submission.ts'
 import type { PopupDismissFace } from './facade.ts'
+import { DEFAULT_BUSY_ENTER_BEHAVIOR, resolveSubmitMode } from './submission-policy.ts'
 import { SessionInputShell } from './facade.ts'
 import { reportMessageSubmission } from './submission-analytics.ts'
 
@@ -50,19 +52,26 @@ interface ConversationAttachmentFace {
   ): Promise<SubmitOutcome>
   serializeDraftAttachments(attachmentIds: readonly DraftAttachmentId[]): Promise<DraftAttachmentSerializationResult>
   releaseDraftAttachment(id: DraftAttachmentId): void
+  /** Per-Session composer blocks; an active block holds manual continuation. */
+  readonly blocks: Pick<ComposerBlocks, 'storeFor'>
 }
 
 /** Session-addressed input facade registry (SessionInputResolver face + composer-layer extras). */
 export class InputHub implements SessionInputResolver {
   private readonly shells = new WeakMap<SessionBinding, SessionInputShell>()
+  /** Sessions whose empty continuation prompt is in flight; a detached send leaves the composer plain. */
+  private readonly continuing = new WeakSet<SessionFace>()
 
   /**
    * @param ctx - client root context (services resolved lazily per call — boot order stays free).
    * @param t - conversation-namespace translate thunk (reads the active locale at call time).
+   * @param busyEnter - the live busy-Enter preference (`ComposerSubmissionPolicy.busyEnter`) that
+   *   `InputActions.submitEnter` applies; omitted = the default preference.
    */
   constructor(
     private readonly rootCtx: Context,
     private readonly t: TranslateNS<'conversation'>,
+    private readonly busyEnter?: ObservableSnapshot<BusyEnterBehavior>,
   ) {}
 
   /**
@@ -116,6 +125,15 @@ export class InputHub implements SessionInputResolver {
       inbox: session.projections.faceOf('inbox') as ObservableSnapshot<InboxState | undefined>,
       defaultSink: (text, attachmentIds, mode, signal) => this.sink(session, text, attachmentIds, mode, signal),
       steerQueue: () => { void this.steerQueue(session, shell) },
+      // Same rule as the composer bar (InputBar primarySubmitMode): Enter gesture, live preference, the
+      // Session's `running`, steering only for a root Session or a continuable subagent.
+      enterMode: () => {
+        const state = session.getSnapshot()
+        const steeringAvailable = state.subagent === null || state.subagent.address.mode === 'continuable'
+        return resolveSubmitMode(
+          this.busyEnter?.getSnapshot() ?? DEFAULT_BUSY_ENTER_BEHAVIOR, state.running, 'enter', steeringAvailable,
+        )
+      },
       commandAttachments: {
         serialize: async (ids) => {
           const result = await this.conversation().serializeDraftAttachments(ids)
@@ -183,6 +201,30 @@ export class InputHub implements SessionInputResolver {
   }
 
   /**
+   * Submit empty input to retry a failed generation through the ordinary composer. Stale
+   * failures, active work, and drafts keep their current input unchanged.
+   * @param id - retained ordinary Session identity.
+   * @param failureSeq - failed turn/end sequence the displayed button addresses.
+   */
+  retry(id: SessionId, failureSeq: SessionSeq): void {
+    const binding = this.sessions().binding(id)
+    if (binding === undefined
+      || binding.session.projections.faceOf('conversationContinuation').getSnapshot() !== failureSeq) return
+    const session = binding.session.getSnapshot()
+    const shell = this.shellFor(binding)
+    const input = shell.snapshot
+    const inbox = binding.session.projections.faceOf('inbox').getSnapshot() as InboxState | undefined
+    if (session.running || session.removed || session.openState !== 'open' || session.subagent !== null
+      || session.pendingSubmissions.length > 0 || input.phase !== 'plain'
+      || input.draft.trim() !== '' || input.attachmentIds.length > 0
+      || (inbox?.['next-turn'].length ?? 0) > 0
+      || inbox?.['next-step'].some(message => message.source.kind === 'user')
+      || this.continuing.has(binding.session)
+      || this.conversation().blocks.storeFor(id).getSnapshot() !== undefined) return
+    shell.submit('queue', 'click', true)
+  }
+
+  /**
    * Query file intake without creating a Session input.
    * @param id - target Session.
    * @returns whether its mounted composer currently accepts files.
@@ -225,7 +267,13 @@ export class InputHub implements SessionInputResolver {
     mode: InputSubmitMode,
     signal: AbortSignal,
   ): Promise<SubmitOutcome> {
-    if (text === '' && attachmentIds.length === 0) return Promise.resolve({ kind: 'success' })
+    // Only an explicit continuation reaches the sink empty; its prompt carries no content.
+    if (text === '' && attachmentIds.length === 0) {
+      this.continuing.add(session)
+      return session.prompt([], mode, signal)
+        .then((result): SubmitOutcome => result.ok ? { kind: 'success' } : { kind: 'error' })
+        .finally(() => { this.continuing.delete(session) })
+    }
     return this.conversation().sendSession(session, text, attachmentIds, mode, signal)
   }
 

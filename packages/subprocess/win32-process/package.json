@@ -27,13 +27,15 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@cortex/cordis": "workspace:~"
+    "@cortex/cordis": "workspace:~",
+    "@cortex/error": "workspace:*"
   },
   "dependencies": {
     "@cortex/lazy-require": "workspace:*",
     "koffi": "3.1.1"
   },
   "devDependencies": {
-    "@cortex/cordis": "workspace:~"
+    "@cortex/cordis": "workspace:~",
+    "@cortex/error": "workspace:*"
   }
 }

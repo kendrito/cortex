@@ -1,0 +1,127 @@
+﻿{
+  "schema_version": 1,
+  "profile": "standard",
+  "result": "failed",
+  "gates": [
+    {
+      "gate": "intake",
+      "state": "hard",
+      "status": "PASS",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "findings": [
+        {
+          "level": "info",
+          "message": "no REQ-IDs found under docs/requirements/ \u2014 intake check has nothing to verify against",
+          "location": null
+        }
+      ]
+    },
+    {
+      "gate": "design",
+      "state": "soft",
+      "status": "WARN",
+      "errors": 1,
+      "warnings": 0,
+      "infos": 0,
+      "findings": [
+        {
+          "level": "error",
+          "message": "design ref does not resolve: docs/design/lld/example.md",
+          "location": "aidlc/tasks/task-2-port-parser.md"
+        }
+      ]
+    },
+    {
+      "gate": "planning",
+      "state": "hard",
+      "status": "FAIL",
+      "errors": 1,
+      "warnings": 0,
+      "infos": 0,
+      "findings": [
+        {
+          "level": "error",
+          "message": "task 2 is in_progress but its design is not approved (no sealed human design record; and not every cited design is approved: docs/design/lld/example.md (needs Status: Approved)) \u2014 a human approves it with: ! python aidlc/cli review init --human --task 2 --gate design, fill it in, then ! python aidlc/cli review finalize --task 2 --gate design",
+          "location": "aidlc/tasks/task-2-port-parser.md"
+        }
+      ]
+    },
+    {
+      "gate": "implementation",
+      "state": "hard",
+      "status": "PASS",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "findings": [
+        {
+          "level": "info",
+          "message": "1 kit-owned test file(s) under aidlc/ skipped by the test-tag check (aidlc/core/ownership.yml)",
+          "location": "aidlc/examples/reference-stack/tests/test_api.py"
+        }
+      ]
+    },
+    {
+      "gate": "validation",
+      "state": "soft",
+      "status": "PASS",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "findings": [
+        {
+          "level": "info",
+          "message": "no REQs or tests found \u2014 RTM check has nothing to verify",
+          "location": null
+        }
+      ]
+    },
+    {
+      "gate": "integration",
+      "state": "hard",
+      "status": "PASS",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "findings": [
+        {
+          "level": "info",
+          "message": "CI green-ness and human approval remain delegated to host CI / branch protection",
+          "location": null
+        }
+      ]
+    },
+    {
+      "gate": "deployment",
+      "state": "soft",
+      "status": "PASS",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 1,
+      "findings": [
+        {
+          "level": "info",
+          "message": "diff range merge-base(master)=71a918b634bf..HEAD: no migrations or API routes added \u2014 deployment check passes",
+          "location": null
+        }
+      ]
+    },
+    {
+      "gate": "audit",
+      "state": "hard",
+      "status": "FAIL",
+      "errors": 1,
+      "warnings": 0,
+      "infos": 0,
+      "findings": [
+        {
+          "level": "error",
+          "message": "rtm artifact is required but neither docs/verification/RTM.md nor docs/verification/RTM-waivers.md exists \u2014 regenerate the RTM or record a waiver",
+          "location": "docs/verification/RTM.md"
+        }
+      ]
+    }
+  ]
+}

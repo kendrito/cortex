@@ -7,7 +7,7 @@ kind: "package-bundle"
 
 ## Summary
 
-Add Git Worktrees from the GUI plugin manager to let a model create and enter a new Git worktree with one call. This optional bundle is installed with Cortex and stays off until selected. Native tool calls and PTC programs receive the same typed result, and the existing file policy governs creation.
+Add Git Worktrees from the GUI plugin manager to let a model create and enter a new Git worktree with one call. This optional bundle is installed with Cortex and stays off until selected. Native tool calls and PTC programs receive the same typed result. Creation needs a full-access Session; a sandboxed Session gets a plain refusal before any Git command.
 
 ## Table of Contents
 
@@ -32,7 +32,7 @@ For an explicit composition, mount this function plugin after the worktree runti
 - name: '@cortex/experimental-tool-worktree'
 ```
 
-Call `create_worktree({ name?: string, from?: string })`. Success returns the canonical checkout `path`, new `branch`, pinned `baseCommit`, and source `repositoryRoot`, and changes the calling Session's current working directory. To leave, call `working_directory({ cd: path })`; the checkout and branch remain. The [generated tool catalog](../../../docs/tool-catalog.md#cortexexperimental-tool-worktree) owns the exact schema and model-facing description.
+Call `create_worktree({ name?: string, from?: string })`. Success returns the canonical checkout `path`, new `branch`, pinned `baseCommit`, and source `repositoryRoot`, and changes the calling Session's current working directory. Under `read-only` or `workspace-write` the call fails at once and tells the model to ask the person for full access or for a manual `git worktree add`, because sandboxed commands cannot write the repository folder (`.git`). To leave, call `working_directory({ cd: path })`; the checkout and branch remain. The [generated tool catalog](../../../docs/tool-catalog.md#cortexexperimental-tool-worktree) owns the exact schema and model-facing description.
 
 -----
 

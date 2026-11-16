@@ -1,0 +1,14 @@
+# expect: permissions.tools is required
+# A missing allowlist must never mean "all tools". This is the fixture that
+# pins the rule: deleting one line may not silently grant every capability.
+schema_version: 1
+id: "unbounded"
+name: "Unbounded worker"
+version: "1.0.0"
+role: "implementer"
+summary: "Has no declared tool allowlist."
+capabilities:
+  - "python"
+permissions:
+  write_scope:
+    - "src/**"

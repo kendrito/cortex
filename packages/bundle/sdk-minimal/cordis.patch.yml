@@ -156,3 +156,6 @@
       config:
         root: !!js cortexHomePath('sessions')
         compression: none
+
+    - id: session-checkpoint-policy
+      name: '@cortex/session-checkpoint-policy'

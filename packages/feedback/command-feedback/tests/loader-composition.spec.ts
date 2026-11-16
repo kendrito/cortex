@@ -6,13 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@cortex/cordis'
 import Loader from '@cortex/cordis-plugin-loader'
 import Include from '@cortex/cordis-plugin-include'
+import SessionProjectionRegistry from '@cortex/session-projection'
 import AgentRegistry from '@cortex/agent'
 import type { Agent, AgentStatus } from '@cortex/agent'
 import CommandRuntime from '@cortex/commands'
 import SessionStore, { SessionId } from '@cortex/session'
 import * as CommandFeedback from '@cortex/command-feedback'
 import { getOrCreateAnonymousUserId } from '@cortex/anonymous-user-id'
-import { unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, unsupportedInbox } from '@cortex/agent-loop-testkit'
 
 let root: string | undefined
 let context: Context | undefined
@@ -35,6 +36,7 @@ async function agent(ctx: Context): Promise<Agent> {
     id,
     options: {},
     session,
+    model: unsupportedModel(),
     inbox: unsupportedInbox(),
     ctx: scope.ctx,
     get status() { return status },
@@ -56,7 +58,9 @@ describe('/feedback real Loader composition through cordis.yml', () => {
     vi.stubEnv('CORTEX_HOME', root)
     const configPath = join(root, 'cordis.yml')
     await writeFile(configPath, [
+      "- name: '@cortex/session-projection'",
       "- name: '@cortex/agent'",
+      "- name: '@cortex/session-projection'",
       "- name: '@cortex/session'",
       "- name: '@cortex/commands'",
       "- name: '@cortex/command-feedback'",
@@ -68,7 +72,9 @@ describe('/feedback real Loader composition through cordis.yml', () => {
     await context.plugin(Loader)
     context.loader.builtins.include = Include
     const modules = new Map<string, unknown>([
+      ['@cortex/session-projection', SessionProjectionRegistry],
       ['@cortex/agent', AgentRegistry],
+      ['@cortex/session-projection', SessionProjectionRegistry],
       ['@cortex/session', SessionStore],
       ['@cortex/commands', CommandRuntime],
       ['@cortex/command-feedback', CommandFeedback],

@@ -21,11 +21,11 @@ This private MemOS fork gives Cortex persistent memory, automatic recall, reflec
 
 Use Node 22.19 or newer and a built Cortex checkout with its dependencies installed. Provision a compatible 384-dimensional MiniLM embedding model separately. Its absolute local directory must contain `config.json`, `tokenizer.json`, `tokenizer_config.json`, and `onnx/model_quantized.onnx`. The setup script does not download or run the model.
 
-From this package directory, install the locked dependencies and explicitly rebuild the two native dependencies:
+From this package directory, install the locked dependencies and explicitly rebuild the native embedding runtime (storage uses Node's built-in `node:sqlite`, so it needs no native add-on):
 
 ```sh
 npm ci --ignore-scripts --legacy-peer-deps
-npm rebuild better-sqlite3 onnxruntime-node
+npm rebuild onnxruntime-node
 ```
 
 Dependency installation and native rebuilds can access package or binary distribution servers. Runtime privacy does not make dependency provisioning offline; use preprovisioned caches when provisioning must also stay offline. The upstream postinstall script is not part of this setup.

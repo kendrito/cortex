@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": [
+    "../../src/contract/**/*.ts",
+    "../../src/snapshot/**/*.ts",
+    "../fixtures/contract/**/*.ts",
+    "../fixtures/workspaces/**/*.ts",
+    "./**/*.ts"
+  ]
+}

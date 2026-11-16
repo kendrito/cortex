@@ -24,6 +24,10 @@ import type { ToolCallView, ToolResultView } from './presentation.ts'
 import { assertSupportedJsonSchema, validateJsonSchemaValue } from './json-schema.ts'
 import type { JsonSchemaNode } from './json-schema.ts'
 import { createRunCodeTool, RUN_CODE_NAME } from './ptc.ts'
+import {
+  APPROVAL_CANCELLED, APPROVAL_ERROR_NAME, APPROVAL_REJECTED, APPROVAL_UNAVAILABLE, TOOL_CONTEXT_UNAVAILABLE,
+  type ApprovalErrorCode,
+} from './error-codes.ts'
 import type { PtcSdkLanguage } from './ptc.ts'
 import { renderToolsSdk } from './ts-types.ts'
 import type { ToolSdkSchema } from './ts-types.ts'
@@ -526,6 +530,23 @@ export class ToolNotFoundError extends HarnessError {
   }
 }
 
+/**
+ * Thrown by a tool body when its composition or call lacks context the tool
+ * requires, such as a calling Agent, an injected service, or an open turn.
+ * The failure is not an argument the model can correct; `message` names the
+ * missing context.
+ */
+export class ToolContextUnavailableError extends HarnessError {
+  /**
+   * @param message - names the tool and the missing context.
+   * @param options - standard `cause` chaining.
+   */
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, TOOL_CONTEXT_UNAVAILABLE, options)
+    this.name = 'ToolContextUnavailableError'
+  }
+}
+
 /** Thrown when a tool body or post-policy value violates its declared output. */
 export class ToolOutputError extends HarnessError {
   /** Schema/value violations in validation order. */
@@ -613,12 +634,13 @@ export type PreToolDecision =
 
 /**
  * Post-dispatch decision: accept, replace one projection, attach context for the
- * next request, or block by turning corrective feedback into an error result.
+ * next request, or block by turning corrective feedback into an error result
+ * whose optional `info` is its structured error identity.
  */
 export type PostToolDecision =
   | { kind: 'accept'; content?: ContentBlock[]; value?: never; additionalContexts?: UserMessage[] }
   | { kind: 'accept'; value: JsonValue; content?: never; additionalContexts?: UserMessage[] }
-  | { kind: 'block'; feedback: ContentBlock[]; additionalContexts?: UserMessage[] }
+  | { kind: 'block'; feedback: ContentBlock[]; info?: ToolErrorInfo; additionalContexts?: UserMessage[] }
 
 /**
  * Best-effort human-readable message from an arbitrary thrown value: Error
@@ -692,6 +714,14 @@ export interface Config {
    * restores strictly serial dispatch. Must be a positive integer.
    */
   maxParallelSubCalls?: number
+  /**
+   * Nested tool-call attempts a `run_code` program may make per minute of its
+   * resolved timeout, failed calls included (default 1024, so a two-minute
+   * program may make 2048 calls). An attempt past the allowance is not
+   * dispatched and terminates the program; a runtime that resolves no
+   * deadline imposes no finite allowance. Must be a positive integer.
+   */
+  maxSubCallsPerMinute?: number
 }
 
 /**
@@ -727,9 +757,17 @@ interface ToolView {
  * returning `undefined` leaves it unchanged. Because guards have no allow
  * result, listener ordering cannot turn a denial back into permission.
  * @param execution - the identity-protected call after extensible pre-execute policy completed.
- * @returns a final denial reason, or `undefined` to leave the call allowed.
+ * @returns a final denial reason, a denial with structured error identity, or `undefined` to leave the call allowed.
  */
-export type ToolGuard = (execution: Readonly<ToolExecution>) => string | undefined
+export type ToolGuard = (execution: Readonly<ToolExecution>) => string | ToolGuardDenial | undefined
+
+/** A guard denial: the model-facing reason and optional structured error identity recorded on the result. */
+export interface ToolGuardDenial {
+  /** Model-facing reason rendered as the failed call's content. */
+  readonly reason: string
+  /** Structured error identity persisted beside the reason. */
+  readonly info?: ToolErrorInfo
+}
 
 /** One scope's complete tool-registry contribution. */
 class ToolLayer implements ScopeLayer {
@@ -764,11 +802,11 @@ class ToolLayer implements ScopeLayer {
     return true
   }
 
-  /** First monotonic denial from this layer's live guard registrations. */
-  guardReason(exec: ToolExecution): string | undefined {
+  /** First monotonic denial from this layer's live guard registrations, with its optional structured identity. */
+  guardDenial(exec: ToolExecution): ToolGuardDenial | undefined {
     for (const guard of this.guards.values()) {
-      const reason = guard(exec)
-      if (reason !== undefined) return reason
+      const denial = guard(exec)
+      if (denial !== undefined) return typeof denial === 'string' ? { reason: denial } : denial
     }
     return undefined
   }
@@ -801,6 +839,15 @@ function resolveMaxParallelSubCalls(value: number | undefined): number {
   return maxParallelSubCalls
 }
 
+/** Resolve the run_code call allowance rate at the owning config boundary (direct construction bypasses the Loader schema). */
+function resolveMaxSubCallsPerMinute(value: number | undefined): number {
+  const maxSubCallsPerMinute = value ?? 1024
+  if (!Number.isSafeInteger(maxSubCallsPerMinute) || maxSubCallsPerMinute < 1) {
+    throw new Error('maxSubCallsPerMinute must be a positive integer')
+  }
+  return maxSubCallsPerMinute
+}
+
 /**
  * Tool registry and execution pipeline. Scoped registrations shadow globals;
  * one visibility resolver feeds presentation, lookup, and dispatch.
@@ -811,6 +858,7 @@ export class ToolRuntime extends Service {
   static Config: z<Config> = z.object({
     mode: z.union(['native', 'ptc', 'both'] as const).default('native'),
     maxParallelSubCalls: z.natural().min(1).default(10),
+    maxSubCallsPerMinute: z.natural().min(1).default(1024),
   })
 
   /** Internal staged view consumed by `cortex-agent-loop`'s parallel scheduler. */
@@ -838,6 +886,7 @@ export class ToolRuntime extends Service {
   /** Presentation for scopes that declare none; {@link presentAs} shadows it per scope. */
   private readonly defaultMode: ToolPresentationMode
   private readonly maxParallelSubCalls: number
+  private readonly maxSubCallsPerMinute: number
   /**
    * Reserved presentation transport, kept outside the filterable registration
    * layers. Built on first need rather than at construction: which agents run
@@ -852,6 +901,7 @@ export class ToolRuntime extends Service {
     // optional-input type for direct (non-Loader) construction in tests.
     this.defaultMode = config.mode ?? 'native'
     this.maxParallelSubCalls = resolveMaxParallelSubCalls(config.maxParallelSubCalls)
+    this.maxSubCallsPerMinute = resolveMaxSubCallsPerMinute(config.maxSubCallsPerMinute)
     ctx.systemPrompt.tools(context => this.wireSchemas(context.scope))
     if (this.defaultMode !== 'native') {
       ctx.systemPrompt.section(this.collapseSection())
@@ -964,6 +1014,7 @@ export class ToolRuntime extends Service {
       // the transport for an agent that chose code.
       peekRuntime: () => this.ctx.get('ptcRuntime'),
       maxParallel: this.maxParallelSubCalls,
+      maxSubCallsPerMinute: this.maxSubCallsPerMinute,
       shapeDispatchLog: dispatch => this.shapeDispatchLog(dispatch),
     })
     return this.ptcTransport
@@ -1139,7 +1190,7 @@ export class ToolRuntime extends Service {
    * returning a reason, while no guard can force-allow a call another guard
    * denied. The exact effect disposer is returned for ordered ownership and
    * HMR cleanup.
-   * @param guard - synchronous check; a returned string denies the execution.
+   * @param guard - synchronous check; a returned reason or `{ reason, info }` denies the execution.
    * @returns the exact disposer that unregisters the guard.
    */
   guard(guard: ToolGuard): () => void {
@@ -1150,14 +1201,14 @@ export class ToolRuntime extends Service {
     )
   }
 
-  /** First monotonic denial from the global then the scope chain's guard layers, farthest first. */
-  private guardReason(exec: ToolExecution): string | undefined {
-    const globalReason = this.layers.global.guardReason(exec)
-    if (globalReason !== undefined) return globalReason
+  /** First monotonic denial, with its optional structured identity, from the global then the scope chain's guard layers, farthest first. */
+  private guardDenial(exec: ToolExecution): ToolGuardDenial | undefined {
+    const globalDenial = this.layers.global.guardDenial(exec)
+    if (globalDenial !== undefined) return globalDenial
     if (exec.agent === undefined) return undefined
     for (const layer of this.layers.chainLayers(exec.agent)) {
-      const reason = layer.guardReason(exec)
-      if (reason !== undefined) return reason
+      const denial = layer.guardDenial(exec)
+      if (denial !== undefined) return denial
     }
     return undefined
   }
@@ -1525,9 +1576,9 @@ export class ToolRuntime extends Service {
       if (decision.kind === 'cancel') {
         return await next({ kind: 'post-result', exec, result: toolAbortedBeforeDispatchResult() })
       }
-      const denialReason = decision.kind === 'allow' ? this.guardReason(exec) : decision.reason
-      const denialInfo = decision.kind === 'deny' ? decision.info : undefined
-      if (denialReason !== undefined) {
+      const denial = decision.kind === 'allow' ? this.guardDenial(exec) : decision
+      if (denial !== undefined) {
+        const { reason: denialReason, info: denialInfo } = denial
         return await next({
           kind: 'post-result',
           exec,
@@ -1569,6 +1620,10 @@ export class ToolRuntime extends Service {
    * Dispatch the registered body with the original caller signal fused back
    * into any around-wrapper replacement. Cancellation never abandons the body:
    * a started promise reaches quiescence before its outcome becomes `ABORTED`.
+   * After cancellation, a thrown signal reason or an `Error` named
+   * `AbortError` without `HarnessError` identity keeps its message and gains
+   * the `ABORTED` identity, whichever operation inside the body aborted; a
+   * thrown `HarnessError` and any other failure stay unchanged.
    */
   private async dispatchToolBody(exec: MutableToolRunContext): Promise<ToolExecutionResult> {
     const state = this.cancellationStates.get(exec)
@@ -1593,7 +1648,9 @@ export class ToolRuntime extends Service {
         ? toolAbortedResult(result)
         : result
     } catch (error: unknown) {
-      return toolErrorResult(error)
+      return isAborted(signal) && isUnclassifiedCancellation(error, signal)
+        ? toolErrorResult(error, { name: 'AbortError', code: TOOL_ABORTED })
+        : toolErrorResult(error)
     } finally {
       fused.dispose()
       exec.signal = wrapperSignal
@@ -1731,7 +1788,8 @@ export class ToolRuntime extends Service {
    * session to audit to and no UI to route to. Otherwise the outcome maps
    * one-to-one — `allowed-once` proceeds; the three non-grants deny with
    * distinct reasons so the model can tell a human "no" from an absent
-   * approval channel.
+   * approval channel. Every denial carries `ApprovalError` with
+   * `APPROVAL_REJECTED`, `APPROVAL_CANCELLED`, or `APPROVAL_UNAVAILABLE`.
    */
   private async serviceAsk(
     exec: ToolExecution,
@@ -1740,13 +1798,13 @@ export class ToolRuntime extends Service {
     const approval = this.ctx.get('approval')
     if (approval === undefined) {
       return {
-        decision: { kind: 'deny', reason: ask.reason ?? `tool "${exec.name}" requires approval (not yet supported)` },
+        decision: approvalDenial(ask.reason ?? `tool "${exec.name}" requires approval (not yet supported)`, APPROVAL_UNAVAILABLE),
         approvalCancelled: false,
       }
     }
     if (exec.agent === undefined) {
       return {
-        decision: { kind: 'deny', reason: `tool "${exec.name}" requires approval, but the call has no agent to route it through` },
+        decision: approvalDenial(`tool "${exec.name}" requires approval, but the call has no agent to route it through`, APPROVAL_UNAVAILABLE),
         approvalCancelled: false,
       }
     }
@@ -1761,15 +1819,15 @@ export class ToolRuntime extends Service {
     switch (outcome) {
       case 'allowed-once': return { decision: { kind: 'allow' }, approvalCancelled: false }
       case 'rejected': return {
-        decision: { kind: 'deny', reason: `the user rejected tool "${exec.name}"` },
+        decision: approvalDenial(`the user rejected tool "${exec.name}"`, APPROVAL_REJECTED),
         approvalCancelled: false,
       }
       case 'cancelled': return {
-        decision: { kind: 'deny', reason: `approval for tool "${exec.name}" was cancelled` },
+        decision: approvalDenial(`approval for tool "${exec.name}" was cancelled`, APPROVAL_CANCELLED),
         approvalCancelled: true,
       }
       case 'unavailable': return {
-        decision: { kind: 'deny', reason: `tool "${exec.name}" requires approval, but no approval channel is available` },
+        decision: approvalDenial(`tool "${exec.name}" requires approval, but no approval channel is available`, APPROVAL_UNAVAILABLE),
         approvalCancelled: false,
       }
       default: return assertNever(outcome, 'ApprovalOutcome')
@@ -1798,7 +1856,7 @@ export class ToolRuntime extends Service {
       return this.markCanonical(exec, {
         content: decision.feedback,
         isError: true,
-        error: { message },
+        error: { message, ...decision.info === undefined ? {} : { info: decision.info } },
         ...decisionContexts.length > 0 ? { additionalContexts: decisionContexts } : {},
       })
     }
@@ -1910,13 +1968,28 @@ export class ToolRuntime extends Service {
   }
 }
 
+/** Materialize a non-granting approval outcome as a denial with routable `ApprovalError` identity. */
+function approvalDenial(reason: string, code: ApprovalErrorCode): Extract<PreToolDecision, { kind: 'deny' }> {
+  return { kind: 'deny', reason, info: { name: APPROVAL_ERROR_NAME, code } }
+}
+
+/** Whether a value thrown after cancellation is that cancellation and carries no identity of its own. */
+function isUnclassifiedCancellation(error: unknown, signal: AbortSignal): boolean {
+  if (errorInfo(error) !== undefined) return false
+  try {
+    return error === signal.reason || (error instanceof Error && error.name === 'AbortError')
+  } catch {
+    // A value whose prototype or `name` cannot be read is not a recognizable cancellation.
+    return false
+  }
+}
+
 /** Mint a same-process correlation token whose identity is its value. */
 function createExecutionToken(): ToolExecutionToken {
   return Symbol('cortex.tool.execution') as ToolExecutionToken
 }
 
-function toolErrorResult(error: unknown): ToolExecutionResult {
-  const info = errorInfo(error)
+function toolErrorResult(error: unknown, info = errorInfo(error)): ToolExecutionResult {
   const message = errorMessage(error)
   return {
     content: [{ type: 'text', text: `Error: ${message}` }],

@@ -3,7 +3,9 @@
 import { Context, Service } from '@cortex/cordis'
 import z from '@cortex/schemastery'
 import type { Agent } from '@cortex/agent'
+import type { Session } from '@cortex/session'
 import type {} from '@cortex/session-persistence'
+import type { ProjectionHandle } from '@cortex/session-projection'
 import { createUserMessage } from '@cortex/llm'
 import { steerHostSubagentPrompt } from '@cortex/subagent/internal'
 import { TeamActivity } from './activity.ts'
@@ -11,6 +13,7 @@ import { errorMessage, TeamError } from './error.ts'
 import { TeamJournal } from './journal.ts'
 import { TeamRuntimeLifecycle } from './lifecycle.ts'
 import { teamProjectionDefinition } from './projection.ts'
+import type { TeamProjectionState } from './projection.ts'
 import { resolveActiveMember, TeamRoster } from './roster.ts'
 import type { TeamMembership } from './roster.ts'
 import { TeamTaskBoard } from './task-board.ts'
@@ -68,9 +71,11 @@ export class TeamService extends Service {
 
   private readonly activity: TeamActivity
   private readonly lifecycle: TeamRuntimeLifecycle
-  private readonly journal: TeamJournal
-  private readonly roster: TeamRoster
-  private readonly tasks: TeamTaskBoard
+  /** Awaited `agentTeam` registration; unset until service initialization has registered the unit. */
+  private teamProjectionHandle: ProjectionHandle<TeamProjectionState> | undefined
+  private journal!: TeamJournal
+  private roster!: TeamRoster
+  private tasks!: TeamTaskBoard
 
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'agentTeams')
@@ -86,26 +91,34 @@ export class TeamService extends Service {
 
     this.activity = new TeamActivity()
     this.lifecycle = new TeamRuntimeLifecycle(this.config.disposalTimeoutMs)
-    this.journal = new TeamJournal(ctx, (root) => { this.activity.notify(TeamId(root.id)) })
+  }
+
+  protected async [Service.init](): Promise<void> {
+    const ctx = this.ctx
+    const teamProjectionHandle = await ctx.sessionProjections.register(teamProjectionDefinition)
+    this.teamProjectionHandle = teamProjectionHandle
+    this.journal = new TeamJournal(ctx, teamProjectionHandle, (root) => { this.activity.notify(TeamId(root.id)) })
     this.roster = new TeamRoster(ctx, this.journal, this.lifecycle, this.config.maxMembers)
     this.tasks = new TeamTaskBoard(this.journal, this.config.maxTasks)
+    ctx.effect(() => () => this.disposeRuntime(), 'agentTeams.runtimeLifecycle()')
 
     ctx.on('agent/created', ({ agent }) => { this.scheduleRecovery(agent) })
     ctx.on('agent/status', ({ agent }) => {
       const membership = this.roster.tryMembership(agent)
       if (membership !== undefined) this.activity.notify(membership.id)
     })
-    ctx.effect(() => {
-      const disposeProjection = ctx.root.sessionProjections.register(teamProjectionDefinition)
-      return async () => {
-        try {
-          await this.disposeRuntime()
-        } finally {
-          disposeProjection()
-        }
-      }
-    }, 'agentTeams.runtimeLifecycle()')
     for (const agent of ctx.agents.list()) this.scheduleRecovery(agent)
+  }
+
+  /**
+   * Read the raw projected Team state of one Session through the service-owned registration. Unlike the Team
+   * operations it does not throw on a failed fold; the invariant companion replays candidate events against it.
+   * The returned state is live; do not mutate it.
+   * @param session - Session whose committed Team events are folded.
+   * @returns the projected state, or `undefined` while the service has not registered the unit yet.
+   */
+  projectedState(session: Session): TeamProjectionState | undefined {
+    return this.teamProjectionHandle?.stateOf(session)
   }
 
   /**

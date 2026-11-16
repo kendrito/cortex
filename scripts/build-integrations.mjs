@@ -21,7 +21,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** Build order: Brain reads MemOS's build output. */
 const INTEGRATIONS = [
-  { name: 'memos', install: 'ci', rebuild: ['better-sqlite3', 'onnxruntime-node'], build: 'build:package' },
+  { name: 'memos', install: 'ci', rebuild: ['onnxruntime-node'], build: 'build:package' },
   { name: 'memos-brain', install: 'ci', build: 'build' },
   { name: 'progress-board', install: 'ci', build: 'build' },
   { name: 'aidlc', install: 'ci', build: 'build' },

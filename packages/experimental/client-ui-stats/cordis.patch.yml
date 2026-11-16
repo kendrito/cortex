@@ -1,0 +1,3 @@
+- insert:
+    - id: client-ui-stats
+      name: '@cortex/experimental-client-ui-stats'

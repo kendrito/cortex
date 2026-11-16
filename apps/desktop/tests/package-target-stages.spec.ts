@@ -1,6 +1,8 @@
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { packageTarget, parseDesktopPackageInvocation } from '../scripts/package-target.ts'
+import { DESKTOP_INTEGRATIONS } from '../scripts/prepare-package-set.ts'
 import { withMacOSNotarizationProxy } from '../scripts/macos-notarization-proxy.ts'
 import { packageMacOSArtifacts } from '../scripts/package-macos.ts'
 import { withWindowsSigningStage } from '../scripts/windows-signing-stage.mjs'
@@ -27,6 +29,8 @@ vi.mock('node:fs', async importOriginal => ({
 }))
 
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks() })
+
+const REPOSITORY_ROOT = resolve(import.meta.dirname, '..', '..', '..')
 
 const environment = { CORTEX_DESKTOP_APP_ID: 'com.example.test', CORTEX_DESKTOP_AUTO_UPDATE_ENV: 'test',
   DOWNLOAD_TEST_ORIGIN: 'https://updates.example.com', DOWNLOAD_TEST_RELEASE_ID: '0123456789abcdef0123456789abcdef',
@@ -77,6 +81,24 @@ it('initializes shared storage only after acquiring the preflight stage lock', a
     expect(prepareWindowsSignatureCacheDirectory).toHaveBeenCalledOnce()
   })
   await packageTarget(parseDesktopPackageInvocation(['win-x64'], 'win32', 'x64'), environment, run)
+})
+
+it('builds the bundled integrations after the workspace build and before their packages are prepared', async () => {
+  const installed = DESKTOP_INTEGRATIONS.every(folder => existsSync(join(REPOSITORY_ROOT, 'integrations', folder, 'node_modules')))
+  const integrations = `run build:integrations${installed ? ' --skip-install' : ''}`
+  const { run, stages } = supervisor()
+  await packageTarget(parseDesktopPackageInvocation(['win-x64', '--unsigned'], 'win32', 'x64'), environment, run)
+  expect(stages.slice(0, 2)).toEqual(['run build:official', integrations])
+  expect(stages.filter(stage => stage.startsWith('run build:integrations'))).toEqual([integrations])
+  expect(stages.indexOf(integrations)).toBeLessThan(stages.indexOf('run prepare:packages'))
+  const call = run.run.mock.calls.find(([stage]) => stage === integrations)!
+  expect(call[3]).toMatchObject({ cwd: REPOSITORY_ROOT })
+  expect(call[3].env).not.toHaveProperty('CORTEX_DESKTOP_WINDOWS_TOKEN_PIN')
+  const failed = supervisor(integrations)
+  await expect(packageTarget(parseDesktopPackageInvocation(['win-x64', '--unsigned'], 'win32', 'x64'), environment, failed.run))
+    .rejects.toThrow('stage refused')
+  expect(failed.stages).toEqual(['run build:official', integrations])
+  expect(writeFileSync).not.toHaveBeenCalled()
 })
 
 it.each(['preflight:windows-signing', 'run build:official', 'run sign:primary-runtime', 'run prepare:cortex --defer-runtime-smoke', 'run sign:primary-runtime --cortex',

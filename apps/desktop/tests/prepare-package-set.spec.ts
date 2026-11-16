@@ -38,9 +38,9 @@ describe('desktop package-set selection', () => {
       ['@deepseek-ai/unused', packed('@deepseek-ai/unused')],
     ])
     expect(selectDesktopPackageClosure(available).map(entry => entry.manifest.name)).toEqual([
+      '@cortex/base',
       '@cortex/cordis',
       '@cortex/cortex',
-      '@cortex/base',
       '@cortex/desktop-host',
       '@deepseek-ai/platform-package',
     ])

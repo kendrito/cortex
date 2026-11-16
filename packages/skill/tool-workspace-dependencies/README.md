@@ -86,7 +86,7 @@ A container can copy both directories into an immutable image layer and set `COR
 
 #### What the model sees
 
-The model sees the generated [`load_workspace_dependencies` schema](../../../docs/tool-catalog.md#deepseek-aicortex-tool-workspace-dependencies).
+The model sees the generated [`load_workspace_dependencies` schema](../../../docs/tool-catalog.md#cortextool-workspace-dependencies).
 
 #### Token effect
 

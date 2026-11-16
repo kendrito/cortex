@@ -1,0 +1,10 @@
+- dialog "AIDLC settings for this repo":
+  - button "Close the settings"
+  - heading "AIDLC settings for this repo" [level=2]
+  - group "Before saving":
+    - heading "Before saving" [level=3]
+    - list:
+      - listitem: Turn off Validation checks?
+  - paragraph: Saved in aidlc/aidlc.config.toml in this repo. Every chat in this repo uses it.
+  - button "Back"
+  - button "Confirm and save"

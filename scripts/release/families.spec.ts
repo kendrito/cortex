@@ -50,6 +50,7 @@ describe('release families', () => {
       .map(member => member.name)).toEqual([
       '@cortex/experimental-agent-team-profile',
       '@cortex/experimental-agent-team',
+      '@cortex/experimental-aidlc',
       '@cortex/experimental-api-speech-to-text',
       '@cortex/experimental-auto-review',
       '@cortex/experimental-browser-use-chrome-devtools-mcp',
@@ -57,6 +58,7 @@ describe('release families', () => {
       '@cortex/experimental-browser-use-runtime',
       '@cortex/experimental-browser-use-stagehand-native',
       '@cortex/experimental-client-ui-agent-team',
+      '@cortex/experimental-client-ui-stats',
       '@cortex/experimental-client-ui-voice-input',
       '@cortex/experimental-computer-use-cua-driver-mcp',
       '@cortex/experimental-computer-use-cua-driver-native',
@@ -66,9 +68,11 @@ describe('release families', () => {
       '@cortex/experimental-speech-to-text-sensevoice',
       '@cortex/experimental-speech-to-text',
       '@cortex/experimental-tool-agent-team',
+      '@cortex/experimental-tool-worktree',
       '@cortex/experimental-voice-input-bundle',
       '@cortex/experimental-webworker-packer',
       '@cortex/experimental-webworker-runtime',
+      '@cortex/experimental-worktree',
     ])
   })
 

@@ -46,6 +46,7 @@
   },
   "devDependencies": {
     "@cortex/cordis-plugin-loader": "workspace:~",
+    "@cortex/cordis-plugin-timer": "workspace:~",
     "@cortex/api-remotes": "workspace:*",
     "@cortex/client-modules": "workspace:*",
     "@cortex/client-ui-renderer": "workspace:*",

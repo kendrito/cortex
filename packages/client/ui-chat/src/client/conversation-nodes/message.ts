@@ -31,7 +31,7 @@ declare module '../contract/chat-nodes.ts' {
     steering: ReferencedSteeringMessageNode
     /** Non-user context injected into model history. */
     context: ContextMessageNode
-    /** Non-human input that starts a Turn. */
+    /** Recorded notification or manual continuation that starts a Turn. */
     'turn-trigger': ContextMessageNode
   }
 }
@@ -112,6 +112,11 @@ export const messageDefinition: ConversationNodeDefinition<MessageNode> = {
   update: context => context.state,
   buildViewNode: (context) => {
     if (context.state === undefined) return null
+    // An empty manual-continuation input renders as a compact receipt in the Turn trigger seat.
+    if (context.state.kind === 'context' && context.start?.event.type === 'user/message'
+      && context.start.event.data.source.kind === 'retry' && context.start.event.data.content.length === 0) {
+      return chatNode(context, 'turn-trigger', context.state.seq, context.state)
+    }
     const waking = context.state.kind === 'context'
       && context.start?.event.type === 'user/message'
       && context.state.waking === true

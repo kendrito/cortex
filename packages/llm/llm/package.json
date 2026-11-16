@@ -61,6 +61,7 @@
   ],
   "license": "MIT",
   "peerDependencies": {
+    "@cortex/error": "workspace:*",
     "@cortex/cordis": "workspace:~"
   },
   "dependencies": {
@@ -74,6 +75,7 @@
   },
   "devDependencies": {
     "@cortex/attachment": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/invariants": "workspace:*",
     "@cortex/cordis": "workspace:~"
   }

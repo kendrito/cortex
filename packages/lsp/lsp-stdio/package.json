@@ -29,6 +29,7 @@
   "peerDependencies": {
     "@cortex/cordis": "workspace:~",
     "@cortex/brand": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/fs": "workspace:*",
     "@cortex/llm": "workspace:*",
     "@cortex/lsp": "workspace:*",
@@ -42,6 +43,7 @@
   "devDependencies": {
     "@cortex/cordis": "workspace:~",
     "@cortex/brand": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/fs": "workspace:*",
     "@cortex/fs-local": "workspace:*",
     "@cortex/llm": "workspace:*",

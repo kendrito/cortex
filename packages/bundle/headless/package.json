@@ -55,7 +55,18 @@
     "@cortex/session": "workspace:*",
     "@cortex/session-query": "workspace:*",
     "@cortex/fs": "workspace:*",
-    "@cortex/subagent": "workspace:*"
+    "@cortex/subagent": "workspace:*",
+    "@cortex/permission-presets": "workspace:*",
+    "@cortex/sandbox-policy": "workspace:*",
+    "@cortex/user-approval": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@cortex/permission-presets": {
+      "optional": true
+    },
+    "@cortex/sandbox-policy": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@cortex/cordis": "workspace:~",
@@ -68,6 +79,9 @@
     "@cortex/session": "workspace:*",
     "@cortex/session-query": "workspace:*",
     "@cortex/fs": "workspace:*",
-    "@cortex/subagent": "workspace:*"
+    "@cortex/subagent": "workspace:*",
+    "@cortex/permission-presets": "workspace:*",
+    "@cortex/sandbox-policy": "workspace:*",
+    "@cortex/user-approval": "workspace:*"
   }
 }

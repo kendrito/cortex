@@ -35,10 +35,13 @@
     "@cortex/agent": "workspace:*",
     "@cortex/attachment": "workspace:*",
     "@cortex/llm": "workspace:*",
+    "@cortex/schedule": "workspace:*",
     "@cortex/scope": "workspace:*",
     "@cortex/sdk-protocol": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/subagent": "workspace:*",
+    "@cortex/user-approval": "workspace:*",
+    "@cortex/user-questions": "workspace:*",
     "@cortex/working-directory": "workspace:*"
   },
   "devDependencies": {
@@ -49,6 +52,7 @@
     "@cortex/agent-loop-testkit": "workspace:*",
     "@cortex/attachment": "workspace:*",
     "@cortex/llm": "workspace:*",
+    "@cortex/schedule": "workspace:*",
     "@cortex/scope": "workspace:*",
     "@cortex/sdk-protocol": "workspace:*",
     "@cortex/session": "workspace:*",
@@ -56,6 +60,8 @@
     "@cortex/session-projection": "workspace:*",
     "@cortex/subagent": "workspace:*",
     "@cortex/llm-pi-ai": "workspace:*",
+    "@cortex/user-approval": "workspace:*",
+    "@cortex/user-questions": "workspace:*",
     "@cortex/working-directory": "workspace:*"
   }
 }

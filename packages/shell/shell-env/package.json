@@ -31,7 +31,8 @@
     "@cortex/app-boot": "workspace:*",
     "@cortex/home-paths": "workspace:*",
     "@cortex/shell": "workspace:*",
-    "@cortex/tools": "workspace:*"
+    "@cortex/tools": "workspace:*",
+    "@cortex/error": "workspace:*"
   },
   "dependencies": {
     "@cortex/schemastery": "workspace:~"
@@ -41,6 +42,7 @@
     "@cortex/agent": "workspace:*",
     "@cortex/app-boot": "workspace:*",
     "@cortex/home-paths": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/llm": "workspace:*",
     "@cortex/shell": "workspace:*",
     "@cortex/tools": "workspace:*"

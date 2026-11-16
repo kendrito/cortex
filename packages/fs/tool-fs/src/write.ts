@@ -6,7 +6,7 @@
  */
 
 import type { Context } from '@cortex/cordis'
-import { defineTool } from '@cortex/tools'
+import { ToolArgsError, defineTool } from '@cortex/tools'
 import type { DiffCallView, DiffResultView, ToolResult } from '@cortex/tools'
 import type { FsWriteOutcome } from '@cortex/fs'
 import type {} from '@cortex/fs'
@@ -22,7 +22,7 @@ import type { FsSandboxController } from './sandbox.ts'
  * @returns the camelCased input; `content` passes through untouched.
  */
 export function parseWriteArgs(args: { file_path: string; content: string }): { filePath: string; content: string } {
-  if (args.file_path.trim().length === 0) throw new Error('file_path must be a non-empty string')
+  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
   return { filePath: args.file_path, content: args.content }
 }
 

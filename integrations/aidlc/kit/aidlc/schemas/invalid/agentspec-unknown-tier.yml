@@ -1,0 +1,17 @@
+# expect: unknown model_tier
+# Task 73: `model_tier` is a closed vocabulary (fast | balanced | deep). A
+# misspelt tier that fell back to the role default would change cost and
+# quality with no finding anywhere; a model name here is a vendor ID in a
+# portable spec.
+schema_version: 1
+id: "opus-worker"
+name: "Opus worker"
+version: "1.0.0"
+role: "implementer"
+model_tier: "opus"
+summary: "Names a model where a capability tier belongs."
+capabilities:
+  - "python"
+permissions:
+  tools:
+    - "read"

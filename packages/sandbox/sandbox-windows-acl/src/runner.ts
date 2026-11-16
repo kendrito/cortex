@@ -11,7 +11,9 @@
  *   [node, runner.js, '--workspace', <dir>, '--temp', <dir>,
  *    '--mode', <read-only|workspace-write>,
  *    ['--write-sid', <S-1-4-…>,
- *     '--temp-write-sid', <S-1-4-…>], '--', <argv...>]
+ *     '--temp-write-sid', <S-1-4-…>],
+ *    ['--guard-file' | '--guard-tree' | '--guard-anchor', <path>]...,
+ *    '--', <argv...>]
  *
  * Modes:
  *  - workspace-write: the workspace and temp directories carry distinct
@@ -37,6 +39,14 @@
  * CreateProcessAsUserW, verified empirically). Read-only leaves the ambient
  * temp entries untouched (writes there are denied anyway).
  *
+ * `--guard-file` / `--guard-tree` / `--guard-anchor` (repeatable, standalone
+ * workspace-write only): the repository-metadata guard paths the seam
+ * computed for the workspace (`gitGuardEntries` in `@cortex/sandbox`). The
+ * runner applies them as standing deny ACEs (and, for files and trees,
+ * Medium labels) right after the workspace grant; each must exist inside
+ * `--workspace`. The seam-managed
+ * flow applies its own guards and passes none.
+ *
  * Failure contract: every runner-side failure (bad args, missing
  * directories, token/grant/spawn errors) prints `windows-acl-run: <detail>`
  * to stderr and exits 127 — the seam's RUNNER_FAILURE_RULES matches that
@@ -50,6 +60,7 @@ import { join } from 'node:path'
 
 import { win32 } from './ffi.ts'
 import { AclSandbox, assertTempRootOutsideWorkspace } from './index.ts'
+import type { GuardKind } from './index.ts'
 import { tempWriteSid, workspaceWriteSid } from './workspace-sid.ts'
 
 const RUNNER_SIGNATURE = 'windows-acl-run'
@@ -69,6 +80,7 @@ interface ParsedArgs {
   mode: 'read-only' | 'workspace-write'
   writeSid: string | undefined
   tempWriteSid: string | undefined
+  guards: Array<{ path: string; kind: GuardKind }>
   command: string
   args: string[]
 }
@@ -79,6 +91,7 @@ function parseArgs(raw: string[]): ParsedArgs {
   let mode: string | undefined
   let writeSid: string | undefined
   let parsedTempWriteSid: string | undefined
+  const guards: Array<{ path: string; kind: GuardKind }> = []
   let index = 0
   for (; index < raw.length; index++) {
     const token = raw[index]
@@ -95,6 +108,9 @@ function parseArgs(raw: string[]): ParsedArgs {
       case '--mode': mode = value; break
       case '--write-sid': writeSid = value; break
       case '--temp-write-sid': parsedTempWriteSid = value; break
+      case '--guard-file': guards.push({ path: value, kind: 'file' }); break
+      case '--guard-tree': guards.push({ path: value, kind: 'tree' }); break
+      case '--guard-anchor': guards.push({ path: value, kind: 'anchor' }); break
       default: fail(`unknown argument: ${token}`)
     }
   }
@@ -104,7 +120,7 @@ function parseArgs(raw: string[]): ParsedArgs {
   const argv = raw.slice(index)
   const command = argv[0]
   if (command === undefined) fail('missing command after --')
-  return { workspace, temp, mode, writeSid, tempWriteSid: parsedTempWriteSid, command, args: argv.slice(1) }
+  return { workspace, temp, mode, writeSid, tempWriteSid: parsedTempWriteSid, guards, command, args: argv.slice(1) }
 }
 
 function requireDirectory(label: string, path: string): void {
@@ -123,6 +139,9 @@ async function main(): Promise<number> {
   const seamManaged = parsed.writeSid !== undefined || parsed.tempWriteSid !== undefined
   if (parsed.mode === 'read-only' && seamManaged) {
     fail('read-only does not accept --write-sid or --temp-write-sid')
+  }
+  if (parsed.guards.length > 0 && (parsed.mode !== 'workspace-write' || seamManaged)) {
+    fail('--guard-* flags require standalone workspace-write (the seam applies its own guards)')
   }
   if (parsed.mode === 'workspace-write' && (parsed.writeSid === undefined) !== (parsed.tempWriteSid === undefined)) {
     fail('workspace-write requires --write-sid and --temp-write-sid together')
@@ -166,6 +185,7 @@ async function main(): Promise<number> {
       ...writeSid === undefined ? {} : { writeSid },
       ...privateTempSid === undefined ? {} : { tempWriteSid: privateTempSid },
       manageDacls: !seamManaged,
+      ...parsed.guards.length === 0 ? {} : { guards: parsed.guards },
     })
     await sandbox.init()
     initialized = true

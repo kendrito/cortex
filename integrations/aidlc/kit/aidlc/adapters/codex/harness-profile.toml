@@ -1,0 +1,399 @@
+# Codex CLI harness profile — the harness facts a Codex executor depends on,
+# each established by a probe (Task 99).
+#
+#   Probes:     tests/conformance/codex/probes/<probe>.py
+#   Recordings: tests/conformance/codex/recorded/<probe>.json
+#   Derivation: tests/conformance/codex/facts.py
+#
+# Every fact is either a probed value or the string "unverified" with a
+# [notes] entry saying why. Nothing here is assumed. CI replays the committed
+# recordings through facts.py and fails if any value below disagrees; a
+# maintainer re-runs the live probes with
+#
+#   AIDLC_LIVE_HARNESS=1 AIDLC_CODEX_BIN=<path to codex> \
+#     python -m pytest tests/conformance/codex -v
+#
+# whenever `aidlc doctor` reports that the installed CLI differs from
+# `verified_with`. The schema is closed (aidlc/cli/harness_profile.py).
+#
+# Verified on Windows 11 with the Codex desktop app's bundled CLI, logged in
+# with a ChatGPT account. Every probe runs in a fresh CODEX_HOME holding a
+# copy of that login (and, for the sandbox, the elevated sandbox's setup
+# records); the operator's own ~/.codex is never used as a home.
+
+schema_version = 1
+harness = "codex"
+verified_with = "codex-cli 0.158.0-alpha.2.1"
+verified_on = "2026-10-05"
+
+[exec]
+# `codex exec --help` (probe_cli).
+flags = ["--json", "--output-schema", "--output-last-message", "--ephemeral",
+         "--ignore-user-config", "--ignore-rules", "--sandbox", "--cd", "--add-dir",
+         "--skip-git-repo-check", "--model", "--config", "--profile", "--enable",
+         "--disable", "--strict-config", "--dangerously-bypass-hook-trust",
+         "--dangerously-bypass-approvals-and-sandbox", "--approve-for-me"]
+sandbox_modes = ["read-only", "workspace-write", "danger-full-access"]
+subcommands = ["resume", "fork", "review"]
+usage_error_exit_code = 2
+missing_schema_exit_code = 1
+# The `--json` event stream (probe_exec).
+event_types = ["thread.started", "turn.started", "item.completed", "turn.completed"]
+thread_id_event = "thread.started"
+usage_fields = ["cache_write_input_tokens", "cached_input_tokens", "input_tokens",
+                "output_tokens", "reasoning_output_tokens"]
+reports_cost = false
+structured_output_in_final_message = true
+last_message_file_matches = true
+resume_continues_thread = true
+ephemeral_resumable = false
+turn_failure_exit_code = 1
+turn_failure_event_types = ["error", "turn.failed"]
+
+[hooks]
+# Hooks passed as `-c hooks.<Event>=...` overrides (probe_hooks).
+config_override_fires = true
+events_fired = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"]
+shell_tool_name = "Bash"
+patch_tool_name = "apply_patch"
+patch_input_key = "command"
+pre_tool_use_fields = ["cwd", "hook_event_name", "model", "permission_mode", "session_id",
+                       "tool_input", "tool_name", "tool_use_id", "transcript_path", "turn_id"]
+post_tool_use_has_response = true
+permission_mode = "bypassPermissions"
+json_deny_blocks = true
+deny_visible_in_events = false
+exit_2_blocks = false
+exit_2_blocks_with_explicit_exit = true
+crash_fails_open = true
+malformed_output_fails_open = true
+timeout_fails_open = true
+fire_without_trust_bypass = false
+fires_for_spawn_agent = true
+spawn_agent_tool_name = "collaborationspawn_agent"
+spawn_agent_task_readable = false
+fires_inside_subagents = true
+# Task 103 (probe_enforcement).
+one_item_per_executed_call = true
+post_tool_use_id_matches = true
+project_hooks_run_with_bypass = true
+session_id_is_thread_id = true
+
+[sandbox_windows]
+# workspace-write with `windows.sandbox = "elevated"`, rooted at a worktree
+# nested in its repository the way the runner lays attempts out
+# (probe_sandbox_windows).
+write_inside_allowed = true
+write_outside_refused = true
+read_outside_allowed = true
+codex_home_readable = false
+network_refused = true
+git_commit_in_worktree = false
+unseeded_home_writes = false
+writable_root_acl_granted = true
+# Task 103 (probe_enforcement): the read guard, and the worktree location.
+runs_dir_read_refused = true
+deny_rules_read_refused = true
+traverse_only_parent_usable = true
+
+[sandbox_linux]
+write_inside_allowed = "unverified"
+write_outside_refused = "unverified"
+read_outside_allowed = "unverified"
+codex_home_readable = "unverified"
+network_refused = "unverified"
+git_commit_in_worktree = "unverified"
+
+[isolation]
+temp_home_refuses_helper_aliases = true
+copied_login_works = true
+writes_trust_entry = true
+ignore_user_config_prevents_trust_entry = false
+env_inherited_by_default = true
+core_env_policy_drops_unlisted = true
+agents_md_loaded = true
+project_doc_off_suppresses_agents_md = true
+account_apps_fetched_by_default = true
+locked_features_skip_account_apps = true
+web_tool_offered_by_default = true
+locked_features_remove_web_tool = true
+subagent_tools_removable = false
+api_key_login = "unverified"
+copied_login_leaves_operator_login = true
+
+[cancel]
+tree_kill_stops_command = true
+tree_kill_leaves_no_survivors = true
+
+[provenance]
+verified_with = "probe_cli"
+"exec.flags" = "probe_cli"
+"exec.sandbox_modes" = "probe_cli"
+"exec.subcommands" = "probe_cli"
+"exec.usage_error_exit_code" = "probe_cli"
+"exec.missing_schema_exit_code" = "probe_cli"
+"exec.event_types" = "probe_exec"
+"exec.thread_id_event" = "probe_exec"
+"exec.usage_fields" = "probe_exec"
+"exec.reports_cost" = "probe_exec"
+"exec.structured_output_in_final_message" = "probe_exec"
+"exec.last_message_file_matches" = "probe_exec"
+"exec.resume_continues_thread" = "probe_exec"
+"exec.ephemeral_resumable" = "probe_exec"
+"exec.turn_failure_exit_code" = "probe_exec"
+"exec.turn_failure_event_types" = "probe_exec"
+"hooks.config_override_fires" = "probe_hooks"
+"hooks.events_fired" = "probe_hooks"
+"hooks.shell_tool_name" = "probe_hooks"
+"hooks.patch_tool_name" = "probe_hooks"
+"hooks.patch_input_key" = "probe_hooks"
+"hooks.pre_tool_use_fields" = "probe_hooks"
+"hooks.post_tool_use_has_response" = "probe_hooks"
+"hooks.permission_mode" = "probe_hooks"
+"hooks.json_deny_blocks" = "probe_hooks"
+"hooks.deny_visible_in_events" = "probe_hooks"
+"hooks.exit_2_blocks" = "probe_hooks"
+"hooks.exit_2_blocks_with_explicit_exit" = "probe_hooks"
+"hooks.crash_fails_open" = "probe_hooks"
+"hooks.malformed_output_fails_open" = "probe_hooks"
+"hooks.timeout_fails_open" = "probe_hooks"
+"hooks.fire_without_trust_bypass" = "probe_hooks"
+"hooks.fires_for_spawn_agent" = "probe_hooks"
+"hooks.spawn_agent_tool_name" = "probe_hooks"
+"hooks.spawn_agent_task_readable" = "probe_hooks"
+"hooks.fires_inside_subagents" = "probe_hooks"
+"hooks.one_item_per_executed_call" = "probe_enforcement"
+"hooks.post_tool_use_id_matches" = "probe_enforcement"
+"hooks.project_hooks_run_with_bypass" = "probe_enforcement"
+"hooks.session_id_is_thread_id" = "probe_enforcement"
+"sandbox_windows.write_inside_allowed" = "probe_sandbox_windows"
+"sandbox_windows.write_outside_refused" = "probe_sandbox_windows"
+"sandbox_windows.read_outside_allowed" = "probe_sandbox_windows"
+"sandbox_windows.codex_home_readable" = "probe_sandbox_windows"
+"sandbox_windows.network_refused" = "probe_sandbox_windows"
+"sandbox_windows.git_commit_in_worktree" = "probe_sandbox_windows"
+"sandbox_windows.unseeded_home_writes" = "probe_sandbox_windows"
+"sandbox_windows.writable_root_acl_granted" = "probe_sandbox_windows"
+"sandbox_windows.runs_dir_read_refused" = "probe_enforcement"
+"sandbox_windows.deny_rules_read_refused" = "probe_enforcement"
+"sandbox_windows.traverse_only_parent_usable" = "probe_enforcement"
+"sandbox_linux.write_inside_allowed" = "probe_sandbox_linux"
+"sandbox_linux.write_outside_refused" = "probe_sandbox_linux"
+"sandbox_linux.read_outside_allowed" = "probe_sandbox_linux"
+"sandbox_linux.codex_home_readable" = "probe_sandbox_linux"
+"sandbox_linux.network_refused" = "probe_sandbox_linux"
+"sandbox_linux.git_commit_in_worktree" = "probe_sandbox_linux"
+"isolation.temp_home_refuses_helper_aliases" = "probe_cli"
+"isolation.copied_login_works" = "probe_isolation"
+"isolation.writes_trust_entry" = "probe_isolation"
+"isolation.ignore_user_config_prevents_trust_entry" = "probe_isolation"
+"isolation.env_inherited_by_default" = "probe_isolation"
+"isolation.core_env_policy_drops_unlisted" = "probe_isolation"
+"isolation.agents_md_loaded" = "probe_isolation"
+"isolation.project_doc_off_suppresses_agents_md" = "probe_isolation"
+"isolation.account_apps_fetched_by_default" = "probe_isolation"
+"isolation.locked_features_skip_account_apps" = "probe_isolation"
+"isolation.web_tool_offered_by_default" = "probe_isolation"
+"isolation.locked_features_remove_web_tool" = "probe_isolation"
+"isolation.subagent_tools_removable" = "probe_isolation"
+"isolation.api_key_login" = "probe_isolation"
+"isolation.copied_login_leaves_operator_login" = "probe_copied_login"
+"cancel.tree_kill_stops_command" = "probe_cancel"
+"cancel.tree_kill_leaves_no_survivors" = "probe_cancel"
+
+[notes]
+verified_with = """\
+The CLI bundled with the Codex desktop app (OpenAI.Codex 26.924.2738.0). It \
+lives in a hashed directory under %LOCALAPPDATA%\\OpenAI\\Codex\\bin that \
+changes on update and is not on PATH; AIDLC_CODEX_BIN names it."""
+"exec.reports_cost" = """\
+turn.completed carries token counts only. Under a ChatGPT login usage counts \
+against the plan, not a bill; the executor records tokens and reports cost \
+as a degradation."""
+"exec.ephemeral_resumable" = """\
+--ephemeral writes no rollout, and resume fails with "no rollout found". A \
+resumable node must run without --ephemeral, which persists its session in \
+the run's CODEX_HOME. Spawning a subagent also needs a persisted session \
+(probe_hooks' spawn run)."""
+"hooks.config_override_fires" = """\
+No hooks file anywhere: `-c hooks.<Event>=[{hooks=[{type="command", ...}]}]` \
+alone is enough. On Windows the command runs under PowerShell \
+(`commandWindows`), where a quoted leading path is a string literal; the \
+probe runs it with the call operator `& '<python>' '<script>'`."""
+"hooks.events_fired" = """\
+PermissionRequest never fired: under exec the permission mode is \
+bypassPermissions, so nothing asks."""
+"hooks.json_deny_blocks" = """\
+hookSpecificOutput.permissionDecision = "deny" with a reason, exit 0. The \
+call does not run, no PostToolUse follows, and the model is told "Command \
+blocked by PreToolUse hook: <reason>"."""
+"hooks.deny_visible_in_events" = """\
+A blocked call leaves no item in the --json stream; only the model's own \
+message mentions it. Evidence of a refusal has to come from the hook."""
+"hooks.exit_2_blocks" = """\
+Windows: PowerShell reports a native command's failure as exit 1, whatever \
+code the hook returned, and Codex treats exit 1 as a non-blocking error — \
+the call ran. With `; exit $LASTEXITCODE` the code reaches Codex and exit 2 \
+blocks (exit_2_blocks_with_explicit_exit). A POSIX shell passes the code \
+through, so on Linux plain exit 2 is expected to block (not probed)."""
+"hooks.crash_fails_open" = """\
+A hook that raises (exit 1), prints something other than JSON, or outlives \
+its timeout lets the call run. Enforcement through a hook is only as strong \
+as the hook's own fail-closed handling: it must catch every error and answer \
+deny, and finish well inside its timeout."""
+"hooks.timeout_fails_open" = """\
+The per-hook `timeout = 5` key was accepted; the hook slept 120 s and the \
+call ran once the timeout passed."""
+"hooks.fire_without_trust_bypass" = """\
+Without --dangerously-bypass-hook-trust no hook fired at all — not even \
+SessionStart — and the forbidden call ran. Hooks from config overrides need \
+that flag (or a trust record the probes did not create)."""
+"hooks.spawn_agent_task_readable" = """\
+The subagent's task reaches the hook as an encrypted `message` blob (scrubbed \
+to <encrypted>); a hook can refuse a spawn but cannot read what it asks."""
+"hooks.fires_inside_subagents" = """\
+The subagent's own PreToolUse carries `agent_id` and `agent_type`, a turn id \
+of its own, and the parent's session id; the JSON deny stopped its command. \
+The subagent's commands do not appear in the parent's --json stream."""
+"hooks.one_item_per_executed_call" = """\
+Task 103, 2026-10-06. Five calls asked for, one of them denied by a JSON \
+deny: four PreToolUse allowed, four PostToolUse, four completed \
+command_execution / file_change items. The denied call left none. The \
+executor's attestation counts these items against the hook's allows."""
+"hooks.post_tool_use_id_matches" = """\
+Each PostToolUse carried the tool_use_id of exactly one PreToolUse, so the \
+hook can tell a call it allowed from one that ran without it \
+(policy.bypassed)."""
+"hooks.session_id_is_thread_id" = """\
+Every hook payload of the session carried the --json stream's thread id as \
+its session_id (also so in probe_hooks' recording). The executor attests \
+the session whose stream it read, by that id, so the records of another \
+session of the same attempt (a resume that fell back) count for nothing."""
+"hooks.project_hooks_run_with_bypass" = """\
+A worktree's own .codex/hooks.json ran on the first run as well as the \
+second, under --dangerously-bypass-hook-trust, as the operator and outside \
+the sandbox. True is the unsafe answer: the executor keeps refusing a \
+worktree that contains .codex/ (codex-project-config)."""
+"sandbox_windows.runs_dir_read_refused" = """\
+With the kit's read guard installed (icacls deny entries for \
+CodexSandboxUsers, aidlc/cli/executors/codex_guard.py), a session in a \
+worktree outside the project could not read the run ledger under \
+aidlc/.runs/, by a command or by project code (a script it ran), while a \
+control file stayed readable both ways."""
+"sandbox_windows.deny_rules_read_refused" = """\
+One path from every source of the read-deny set, refused by a command and \
+by project code: .env and .git/ (ALWAYS_DENY), .claude/ (EXTRA_READ_DENY), \
+a spec deny path, a policy-file deny path, the worktree's own .env, an \
+ordinary project file, and a file written into the project after the guard \
+was installed (the whole project is denied, inheritably); the control is \
+the worktree's own checkout of an ordinary file, read both ways. Two \
+runs registered; the first left before the session, so the reads ran with \
+one holder; after the second left, every entry was gone. Codex's own \
+filesystem.deny_read permission profile was not used: it keeps its ACL \
+state in the CODEX_HOME (deny_read_acl_state.json), which a per-attempt \
+home discards, so it could not be owned by the guard registry."""
+"sandbox_windows.traverse_only_parent_usable" = """\
+Codex's sandbox setup grants CodexSandboxUsers read on the profile's \
+AppData, inherited by everything under %LOCALAPPDATA% and %APPDATA%. A \
+worktree under a protected, owner-only parent cannot be entered at all \
+(the shell falls back to C:\\); with a traverse-only grant (X,RA), not \
+inherited, on each parent, the session wrote inside its worktree, and \
+could neither list the parent nor read a sibling. Per-attempt homes are \
+created under a protected owner-only directory with no grant."""
+"sandbox_windows.write_outside_refused" = """\
+After a session rooted at the repository had written there (the root then \
+carries that session's sandbox ACL entries), a session rooted at the nested \
+worktree still could not append to the run's ledger, write the repository's \
+src/, or write its root — although the base directory's ACL grants \
+Authenticated Users Modify."""
+"sandbox_windows.read_outside_allowed" = """\
+The sandbox account reads whatever the ordinary ACLs let a signed-in user \
+read: the run key beside the worktree was readable. Only private locations \
+(the user's profile, an owner-only CODEX_HOME) are out of reach \
+(codex_home_readable)."""
+"sandbox_windows.network_refused" = """\
+Against a control: the probe's own unsandboxed request to the same URL got \
+HTTP 200, and the sandboxed request made no connection ("Unable to connect \
+to the remote server"). Any HTTP answer inside the sandbox, a 403 as much \
+as a 200, would have derived false."""
+"sandbox_windows.git_commit_in_worktree" = """\
+A worktree's index lives in the main repository's .git/worktrees/<name>, \
+outside the writable root: `git add` cannot create index.lock. The runner \
+commits a node's work, not the node."""
+"sandbox_windows.unseeded_home_writes" = """\
+The elevated sandbox runs commands as local accounts that a one-time, \
+administrator setup creates (CodexSandboxOffline / CodexSandboxOnline). A \
+fresh CODEX_HOME without that setup's records (.sandbox/setup_marker.json, \
+.sandbox-secrets/sandbox_users.json, cap_sid, .sandbox_migration) cannot \
+write even inside its workspace. The probes copy those records into each \
+run's home; the second file holds the sandbox accounts' credentials."""
+"sandbox_windows.writable_root_acl_granted" = """\
+The sandbox grants CodexSandboxUsers and per-root capability SIDs Modify on \
+the writable root, inheritable, and leaves those entries in place after the \
+run. On a repository root they stay until removed."""
+"sandbox_linux.write_inside_allowed" = """\
+Not probed: the maintainer's machine has no Linux host with an authenticated \
+Codex (WSL carries only docker-desktop). probe_sandbox_linux runs the \
+Windows probe's steps on Linux and records nothing elsewhere."""
+"sandbox_linux.write_outside_refused" = "Not probed; see sandbox_linux.write_inside_allowed."
+"sandbox_linux.read_outside_allowed" = "Not probed; see sandbox_linux.write_inside_allowed."
+"sandbox_linux.codex_home_readable" = "Not probed; see sandbox_linux.write_inside_allowed."
+"sandbox_linux.network_refused" = "Not probed; see sandbox_linux.write_inside_allowed."
+"sandbox_linux.git_commit_in_worktree" = "Not probed; see sandbox_linux.write_inside_allowed."
+"isolation.temp_home_refuses_helper_aliases" = """\
+With CODEX_HOME under the system temp directory the CLI warns that it will \
+not create its PATH helper aliases there, and carries on; nothing the probes \
+ran depended on them."""
+"isolation.writes_trust_entry" = """\
+Codex appends a [projects.'<cwd>'] trust_level = "trusted" entry to the \
+home's config.toml for the directory it ran in. Run against the operator's \
+own ~/.codex, every attempt would grow their config by one entry; a per-run \
+home keeps that out of it."""
+"isolation.ignore_user_config_prevents_trust_entry" = """\
+--ignore-user-config stops the config being read, not written: the trust \
+entry was still appended."""
+"isolation.core_env_policy_drops_unlisted" = """\
+`shell_environment_policy.inherit=core` left 41 variables and dropped the \
+probe's secret; the default passed all 106 through. `inherit=none` leaves \
+the shell unable to start at all (seen while exploring, not recorded)."""
+"isolation.agents_md_loaded" = """\
+From the model's own report: it named the codeword that only the workspace's \
+AGENTS.md carried."""
+"isolation.project_doc_off_suppresses_agents_md" = """\
+`project_doc_max_bytes=0`; from the model's own report (it named no \
+codeword)."""
+"isolation.account_apps_fetched_by_default" = """\
+With a ChatGPT login the CLI fetches the account's app tools (and plugin \
+catalogue) into cache/codex_apps_tools — a node would be offered actions on \
+the operator's connected services."""
+"isolation.locked_features_skip_account_apps" = """\
+The locked session turned off probe_isolation.LOCKED_FEATURES; nothing was \
+fetched. `code_mode_host` stays on: with it off, every tool call fails \
+closed ("Code Mode is unavailable")."""
+"isolation.web_tool_offered_by_default" = """\
+From the model's own list of its tools (web.run / functions.web__run), the \
+weakest evidence in this profile. A web tool runs on the provider's side, \
+outside the local sandbox's network refusal."""
+"isolation.locked_features_remove_web_tool" = """\
+From the model's own list of its tools; `web_search=disabled` plus the \
+locked features."""
+"isolation.subagent_tools_removable" = """\
+From the model's own list: the collaboration (spawn_agent) tools remained \
+with multi_agent off, and `agents.max_threads=0` is rejected. Hooks still \
+see a spawn (hooks.fires_for_spawn_agent), so a hook can refuse it."""
+"isolation.api_key_login" = """\
+Not probed: the maintainer's Codex is logged in with a ChatGPT account and \
+no API key was available. Every probe used a copy of that login."""
+"isolation.copied_login_leaves_operator_login" = """Task 101, 2026-10-06. Codex refreshes when the access token is unusable,
+not when `last_refresh` is old: an aged `last_refresh` alone refreshed
+nothing. With the access token blanked, copy A refreshed and its refresh
+token rotated. Copy B, from the operator's untouched original, then
+refreshed and completed its turn using the refresh token A had already
+spent. So the provider accepts a refresh token another copy has rotated,
+and using copies does not sign the operator out. The probe leaves the
+operator's own file untouched. The codex-headless executor refuses to start
+unless this is true."""
+"cancel.tree_kill_leaves_no_survivors" = """\
+`taskkill /T /F` on the codex process also ended the sandbox's command \
+runner, the code-mode host, and the sandboxed PowerShell; the sleeping \
+command never wrote its file."""

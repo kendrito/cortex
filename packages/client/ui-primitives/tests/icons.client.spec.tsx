@@ -17,8 +17,8 @@ const icons = Object.fromEntries(
 const iconNames = Object.keys(icons)
 
 describe('product icon set', () => {
-  it('exports regular and medium variants for all 94 public glyphs', () => {
-    expect(iconNames.length).toBe(188)
+  it('exports regular and medium variants for all 97 public glyphs', () => {
+    expect(iconNames.length).toBe(194)
     expect(iconNames.some(name => /\d+$/.test(name))).toBe(false)
     const regular = iconNames.filter(name => name.endsWith('Regular')).map(name => name.slice(0, -'Regular'.length))
     const medium = iconNames.filter(name => name.endsWith('Medium')).map(name => name.slice(0, -'Medium'.length))
@@ -27,6 +27,7 @@ describe('product icon set', () => {
       'IconMicrophoneOutlineRegular',
       'IconPlanOutlineRegular', 'IconCompactOutlineRegular', 'IconShieldOutlineRegular', 'IconDeliverDocRegular',
       'IconWarningTriangleOutlineRegular', 'IconCompareSplitOutlineRegular', 'IconCloseCircleFillRegular',
+      'IconEyeOutlineRegular', 'IconEyeOffOutlineRegular',
     ]))
   })
 
@@ -42,6 +43,26 @@ describe('product icon set', () => {
       expect(paths[0]!.getAttribute('stroke')).toBeNull()
       expect(container.querySelector('svg')!.getAttribute('width')).toBe('16')
       unmount()
+    }
+  })
+
+  it('draws the open eye as an outline with a pupil and the closed eye with a slash through the same contour', () => {
+    const pairs = [
+      [primitives.IconEyeOutlineRegular, primitives.IconEyeOffOutlineRegular, primitives.ICON_REGULAR_STROKE],
+      [primitives.IconEyeOutlineMedium, primitives.IconEyeOffOutlineMedium, primitives.ICON_MEDIUM_STROKE],
+    ] as const
+    for (const [Eye, EyeOff, stroke] of pairs) {
+      const eye = render(<Eye />)
+      expect(eye.container.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 16 16')
+      expect(eye.container.querySelector('svg')?.getAttribute('stroke-width')).toBe(String(stroke))
+      expect(eye.container.querySelector('circle')?.getAttribute('r')).toBe('2.25')
+      const off = render(<EyeOff />)
+      expect(off.container.querySelector('circle')).toBeNull()
+      expect(off.container.querySelector('path')?.getAttribute('d')).toBe('M2.25 2.25L13.75 13.75')
+      for (const view of [eye, off]) {
+        expect([...view.container.querySelectorAll('path, circle')].every(node => node.getAttribute('fill') === null)).toBe(true)
+        view.unmount()
+      }
     }
   })
 

@@ -28,8 +28,18 @@ export {
   buildUpdate,
   chunkIn,
   buildInClause,
-  isBetterSqliteError,
+  isSqliteError,
 } from "./tx.js";
+export {
+  openSqlite,
+  sqliteCodeName,
+  SqliteConnection,
+  type RunResult,
+  type SqliteDatabase,
+  type SqliteError,
+  type SqliteStatement,
+  type TransactionMode,
+} from "./sqlite.js";
 export {
   encodeVector,
   decodeVector,

@@ -6,13 +6,13 @@ The experimental [`cortex-experimental-worktree`](../../packages/experimental/wo
 
 The calling Session's current directory selects the source repository. Creation pins the requested local commit, branch, or tag before allocating the checkout; omission selects `HEAD`. Each name must identify a new branch and an unused checkout path. The operation neither fetches missing objects nor copies staged, unstaged, untracked, or ignored files from the source checkout.
 
-The default destination is `<current checkout root>/.agents/worktrees/<name>`. `repositoryRoot` is the top-level directory of the caller’s current checkout; a linked checkout therefore contains its own pool. The service writes a `.gitignore` containing `*` and a trailing newline only when its allocation creates the configured pool directory. Existing files and ignore rules are preserved. The calling Session’s existing sandbox policy must permit writes to the destination and shared Git administration directory. Successful Git setup precedes the working-directory change.
+The default destination is `<current checkout root>/.agents/worktrees/<name>`. `repositoryRoot` is the top-level directory of the caller’s current checkout; a linked checkout therefore contains its own pool. The service writes a `.gitignore` containing `*` and a trailing newline only when its allocation creates the configured pool directory. Existing files and ignore rules are preserved. Creation needs a full-access Session: under `read-only` or `workspace-write` the service rejects before any Git command with `worktreeNeedsFullAccess(mode)`, because the [repository guard](sandbox.md#repository-metadata-guard) keeps `.git` read-only for sandboxed commands; the person switches the Session to full access or runs `git worktree add` themselves. Successful Git setup precedes the working-directory change.
 
 Leaving through `working_directory({ cd: path })` retains the checkout and branch. Cancellation or failure can also retain partial artifacts; the error identifies their location. The service aborts and drains pending operations on disposal. The [package README](../../packages/experimental/worktree/README.md) owns configuration and Git requirements.
 
 ## Request and result
 
-The request selects only the new name and local revision. The result identifies the created checkout and exact commit; it does not change the Session's original project or write permissions.
+The request selects only the new name and local revision. The result identifies the created checkout and exact commit; it does not change the Session's original project or sandbox mode.
 
 ```ts type-equiv
 /** A new checkout from a locally available Git commit, branch, or tag. */
@@ -50,11 +50,13 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.worktrees` — `WorktreeService`
 
-Creates retained Git worktrees under the mounted filesystem and sandbox providers.
+Creates retained Git worktrees for full-access Sessions; a sandboxed Session is refused before any command runs.
 
 ```ts cordis-catalog
 /**
  * Create a fresh branch and checkout at a pinned local revision, then enter it.
+ * Requires a full-access Session: under read-only or workspace-write the call fails before any
+ * Git command with {@link worktreeNeedsFullAccess}, because confined Git cannot write `.git`.
  * Existing branches or checkout paths fail. Uncommitted files stay in the source checkout.
  * Checkout disables configured clean, smudge, and process filters without changing Git config.
  * Repository-local replacement refs still apply; baseCommit reports the resolved object name.

@@ -1,5 +1,6 @@
+import SessionProjectionRegistry from '@cortex/session-projection'
 import { afterEach, describe, expect, it } from 'vitest'
-import { provideWorkingDirectoryFixture, unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox } from '@cortex/agent-loop-testkit'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -56,6 +57,7 @@ async function setup(home: string, config: toolSkill.Config = {}): Promise<Conte
   provideWorkingDirectoryFixture(ctx, home)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(SkillRegistry)
   await ctx.plugin(SkillFileSystem, { cortexHome: join(home, '.cortex'), agentsHome: join(home, '.agents'), watch: false })
@@ -73,6 +75,7 @@ function agentForCwd(cwd: string): Agent {
     id,
     options: {},
     session,
+    model: unsupportedModel(),
     inbox: unsupportedInbox(),
     status: 'idle',
     send: () => {},
@@ -90,6 +93,7 @@ function sessionAgent(session: Session, id = 'tool-skill-agent'): Agent {
     id: SessionId(id),
     options: {},
     session,
+    model: unsupportedModel(),
     inbox: unsupportedInbox(),
     status: 'running',
     ctx: new Context(),
@@ -116,7 +120,7 @@ async function fireStep(ctx: Context, agent: Agent, turn: number, step: number):
   const signal = new AbortController().signal
   const decision = await agentEvents(ctx, agent).waterfall(
     'agent/pre-step',
-    { messages: [], turn, step, signal },
+    { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn, step, signal },
     () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
   )
   if (decision.kind === 'enter') {
@@ -134,7 +138,7 @@ async function proposeStep(
   const signal = new AbortController().signal
   return await agentEvents(ctx, agent).waterfall(
     'agent/pre-step',
-    { messages, turn: 1, step: 1, signal },
+    { modelSelection: { provider: 'mock', model: 'mock' }, messages, turn: 1, step: 1, signal },
     () => Promise.resolve({ kind: 'enter' as const, messages }),
   )
 }
@@ -166,7 +170,7 @@ async function composePrefix(ctx: Context, cwd: string, signal = new AbortContro
 async function composePrefixForAgent(ctx: Context, agent: Agent, signal = new AbortController().signal): Promise<Message[]> {
   const decision = await agentEvents(ctx, agent).waterfall(
     'agent/pre-step',
-    { messages: [], turn: 1, step: 1, signal },
+    { modelSelection: { provider: 'mock', model: 'mock' }, messages: [], turn: 1, step: 1, signal },
     () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
   )
   if (decision.kind === 'enter') {
@@ -192,6 +196,7 @@ describe('cortex-tool-skill', () => {
     provideWorkingDirectoryFixture(ctx)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     const home = await tempDir('tool-schema')
     await ctx.plugin(SkillRegistry)
@@ -349,7 +354,7 @@ describe('cortex-tool-skill', () => {
     expect(await composePrefixForAgent(ctx, agent)).toEqual([])
   })
 
-  it('omits an incomplete initial catalog and retries on a later request boundary', async () => {
+  it('reports incomplete empty discovery and publishes recovery without an entry change', async () => {
     const home = await tempDir('tool-incomplete-prefix')
     const ctx = await setup(home)
     let failing = true
@@ -373,12 +378,59 @@ describe('cortex-tool-skill', () => {
     openMessageTurn(session)
 
     await composePrefixForAgent(ctx, agent)
-    expect(catalogMessages(session)).toEqual([])
+    expect(catalogMessages(session)).toMatchObject([{ data: { source: { entries: [], incomplete: true } } }])
+    const initial = JSON.stringify(catalogMessages(session)[0]?.data.content)
+    expect(initial).toContain('No skills could be confirmed in this discovery attempt.')
+    expect(initial).toContain('Discovery will be retried on the next request.')
+    expect(initial).not.toContain('The following skills are available')
+    expect(initial).not.toContain('If the user names a skill')
+    await fireStep(ctx, agent, 1, 1)
+    expect(catalogMessages(session)).toHaveLength(1)
     failing = false
     invalidate()
     await fireStep(ctx, agent, 1, 1)
 
-    expect(catalogMessages(session)).toEqual([])
+    expect(catalogMessages(session)).toHaveLength(2)
+    expect(catalogMessages(session)[1]?.data.source).toEqual({
+      kind: 'skill-catalog', form: 'catalog', update: true, entries: [],
+    })
+  })
+
+  it('distinguishes an incomplete empty replacement from confirmed removal and republishes recovery', async () => {
+    const home = await tempDir('tool-incomplete-empty-update')
+    const ctx = await setup(home)
+    const definition = { name: 'recovering-skill', description: 'Recovering skill', source: 'runtime' as const, content: 'Recovered body.' }
+    const unregister = ctx.skills.register(definition)
+    const session = Session.create(SessionId('incomplete-empty-update'))
+    const agent = sessionAgent(session)
+    openMessageTurn(session)
+    await composePrefixForAgent(ctx, agent)
+    unregister()
+    const unregisterFailure = ctx.skills.registerProvider(() => ({
+      name: 'unavailable',
+      async list() { throw new Error('temporarily unavailable') },
+      async get() { return undefined },
+    }))
+
+    await fireStep(ctx, agent, 1, 1)
+    const update = catalogMessages(session)[1]
+    expect(update?.data.source).toMatchObject({ update: true, incomplete: true, entries: [] })
+    const text = JSON.stringify(update?.data.content)
+    expect(text).toContain('No skills could be confirmed in this discovery attempt.')
+    expect(text).toContain('Discovery will be retried on the next request.')
+    expect(text).toContain('Do not use names from earlier skill catalogs.')
+    expect(text).not.toContain('No skills are currently available')
+    expect(text).not.toContain('Listed skills remain available')
+    await fireStep(ctx, agent, 1, 2)
+    expect(catalogMessages(session)).toHaveLength(2)
+
+    unregisterFailure()
+    ctx.skills.register(definition)
+    await fireStep(ctx, agent, 1, 3)
+    expect(catalogMessages(session)[2]?.data.source).toEqual({
+      kind: 'skill-catalog', form: 'catalog', update: true,
+      entries: [{ name: 'recovering-skill', description: 'Recovering skill' }],
+    })
   })
 
   it('records an empty baseline across repeated step observations', async () => {
@@ -720,7 +772,7 @@ describe('cortex-tool-skill', () => {
     await scope.dispose()
   })
 
-  it('retains the last-good catalog while any provider discovery is incomplete', async () => {
+  it('keeps readable skills loadable and publishes additions during incomplete discovery', async () => {
     const home = await tempDir('tool-incomplete-catalog')
     const ctx = await setup(home)
     const disposeStable = ctx.skills.register({
@@ -743,10 +795,53 @@ describe('cortex-tool-skill', () => {
         return undefined
       },
     }))
-    disposeStable()
     await fireStep(ctx, agent, 1, 1)
 
+    expect(catalogMessages(session)).toHaveLength(2)
+    expect(catalogMessages(session)[1]?.data.source).toMatchObject({
+      incomplete: true, entries: [{ name: 'stable-skill' }],
+    })
+    expect(JSON.stringify(catalogMessages(session)[1]?.data.content)).toContain('Some skills could not be checked')
+    const result = await ctx.tools.execute({
+      signal: testToolSignal, callId: ToolCallId('partial-load'),
+      name: 'skill', arguments: { name: 'stable-skill' }, agent,
+    })
+    expect(result.isError).toBe(false)
+    expect(JSON.stringify(result.content)).toContain('Stable body.')
+    ctx.skills.register({ name: 'new-skill', description: 'New skill', source: 'runtime', content: 'New body.' })
+    disposeStable()
+    await fireStep(ctx, agent, 1, 2)
+    expect(catalogMessages(session)[2]?.data.source).toMatchObject({
+      incomplete: true, entries: [{ name: 'new-skill' }],
+    })
+    await fireStep(ctx, agent, 1, 3)
+    expect(catalogMessages(session)).toHaveLength(3)
+  })
+
+  it('publishes an incomplete initial catalog and clears its notice after recovery', async () => {
+    const home = await tempDir('tool-partial-initial')
+    const ctx = await setup(home)
+    let complete = false
+    ctx.skills.registerProvider(() => ({
+      name: 'partial',
+      async list() { return { candidates: [], complete } },
+      async get() { return undefined },
+    }))
+    ctx.skills.register({ name: 'readable-skill', description: 'Readable', source: 'runtime', content: 'Body.' })
+    const session = Session.create(SessionId('partial-initial'))
+    const agent = sessionAgent(session)
+    openMessageTurn(session)
+    await composePrefixForAgent(ctx, agent)
+    expect(catalogMessages(session)[0]?.data.source).toMatchObject({
+      incomplete: true, entries: [{ name: 'readable-skill' }],
+    })
+    await fireStep(ctx, agent, 1, 1)
     expect(catalogMessages(session)).toHaveLength(1)
+    complete = true
+    await fireStep(ctx, agent, 1, 2)
+    expect(catalogMessages(session)).toHaveLength(2)
+    expect(catalogMessages(session)[1]?.data.source).not.toHaveProperty('incomplete')
+    expect(JSON.stringify(catalogMessages(session)[1]?.data.content)).not.toContain('Some skills could not be checked')
   })
 
   it('omits catalog guidance when the calling agent restricts away the shipped skill tool', async () => {
@@ -794,6 +889,7 @@ describe('cortex-tool-skill', () => {
     provideWorkingDirectoryFixture(ctx, home)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(SkillRegistry)
     await ctx.plugin(SkillFileSystem, { cortexHome: join(home, '.cortex'), agentsHome: join(home, '.agents'), watch: false })
@@ -1104,7 +1200,7 @@ describe('user-explicit invocation injection', () => {
     const signal = new AbortController().signal
     const decision = await agentEvents(ctx, agent).waterfall(
       'agent/pre-step',
-      { messages: [gesture('/hidden-demo blocked step')], turn: 1, step: 1, signal },
+      { modelSelection: { provider: 'mock', model: 'mock' }, messages: [gesture('/hidden-demo blocked step')], turn: 1, step: 1, signal },
       () => Promise.resolve({ kind: 'reject' as const }),
     )
     expect(decision).toEqual({ kind: 'reject' })

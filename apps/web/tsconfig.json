@@ -132,6 +132,7 @@
     "tests/fork-mid-turn.e2e.ts",
     "tests/message-feedback.e2e.ts",
     "tests/markdown-images.e2e.ts",
+    "tests/markdown-image-refresh.e2e.ts",
     "tests/markdown-file-links.e2e.ts",
     "tests/reference-composer.e2e.ts",
     "tests/markdown-wide-table.e2e.ts",
@@ -185,7 +186,8 @@
     "tests/window-drag-coverage.e2e.ts",
     "tests/complex-history.perf.ts",
     "tests/pwsh-terminal.e2e.ts",
-    "tests/workflow-run.e2e.ts"
+    "tests/workflow-run.e2e.ts",
+    "tests/aidlc-pane.e2e.ts"
   ],
   "references": [
     { "path": "../../packages/experimental/auto-review" },

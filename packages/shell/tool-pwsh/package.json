@@ -38,7 +38,8 @@
     "@cortex/system-prompt": "workspace:*",
     "@cortex/tools": "workspace:*",
     "@cortex/user-approval": "workspace:*",
-    "@cortex/working-directory": "workspace:*"
+    "@cortex/working-directory": "workspace:*",
+    "@cortex/subprocess": "workspace:*"
   },
   "dependencies": {
     "@cortex/schemastery": "workspace:~"
@@ -65,6 +66,7 @@
     "@cortex/tools": "workspace:*",
     "@cortex/user-approval": "workspace:*",
     "@cortex/working-directory": "workspace:*",
-    "@cortex/fs-local": "workspace:*"
+    "@cortex/fs-local": "workspace:*",
+    "@cortex/subprocess": "workspace:*"
   }
 }

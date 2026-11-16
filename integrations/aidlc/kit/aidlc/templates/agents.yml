@@ -1,0 +1,56 @@
+# Starter AgentSpec — copy to aidlc/agents/<id>.yml and edit.
+#
+# One spec per file. See docs/design/lld/DES-AIDLC-V2-REGISTRY-LLD.md for the
+# field rules, and aidlc/schemas/valid/ for worked examples.
+
+schema_version: 1
+
+# Stable and lowercase: workflows reference this, so it is API.
+id: "example-implementer"
+name: "Example implementer"
+version: "1.0.0"
+
+# One of: planner | implementer | tester | reviewer | integrator | analyst.
+# Only planner, implementer, and integrator may hold the 'write' tool — a
+# reviewer that can write is a reviewer that can fix what it was meant to
+# report.
+role: "implementer"
+
+summary: "Describe in one line what this specialist is for."
+
+# Free-form tags. Work is routed to a spec by matching these.
+capabilities:
+  - "example"
+
+# Capability packs assembled into this worker's context, in order.
+packs: []
+
+permissions:
+  # REQUIRED, even when empty. An absent allowlist never means "every tool".
+  # Known tools: read, write, run-tests, run-build, run-shell, network,
+  # search, review, approve.  run-shell, network, and approve are sensitive.
+  tools:
+    - "read"
+    - "write"
+    - "run-tests"
+
+  # Where this worker may modify files. Required whenever 'write' is granted:
+  # an unbounded writer defeats the isolation the scheduler depends on.
+  write_scope:
+    - "src/**"
+    - "tests/**"
+
+  # Evaluated after write_scope. Deny always wins.
+  deny:
+    - "**/*.env"
+
+budgets:
+  max_attempts: 3
+  max_context_bytes: 120000
+
+# Optional link into aidlc/team.json. Identity, not capability.
+owner: ""
+
+# Namespaced adapter preferences. Preserved and ignored by adapters that do
+# not recognize the key. May NOT contain permissions.
+extensions: {}

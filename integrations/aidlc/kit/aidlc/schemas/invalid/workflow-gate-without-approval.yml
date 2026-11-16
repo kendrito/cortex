@@ -1,0 +1,14 @@
+# expect: a gate must declare approval
+# A gate runs no agent and completes only when a human approves it. A gate
+# nobody has to approve would never complete, so it is refused rather than
+# left to hang the run at "in progress".
+schema_version: 1
+id: "unapproved-gate"
+version: "1.0.0"
+summary: "A gate with no approval."
+nodes:
+  - id: "sign-off"
+    kind: "gate"
+    inputs: []
+    outputs:
+      - "approval"

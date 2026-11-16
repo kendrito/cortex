@@ -12,7 +12,8 @@
  * @module @cortex/sandbox-windows-acl/grant
  */
 
-import { grantWrite, revokeWrite } from './acl.ts'
+import { assertNoOpenWriters, grantWrite, guardPath, revokeWrite } from './acl.ts'
+import type { GuardKind } from './acl.ts'
 import { allocPtrSlot, decodePtr, isNullPtr, throwLastError, win32Sync } from './ffi.ts'
 import type { NativePtr, Win32Bindings } from './ffi.ts'
 import { makeWellKnownSid } from './token.ts'
@@ -38,6 +39,8 @@ export class AclWriteGrant {
   private readonly worldSidPtr: NativePtr
   private readonly revocablePaths: string[] = []
   private readonly standingPaths: string[] = []
+  /** The Medium label SID the repository-metadata guard labels with; created on the first {@link guard}. */
+  private mediumLabelSidPtr: NativePtr | undefined
 
   private constructor(
     api: Win32Bindings,
@@ -107,6 +110,37 @@ export class AclWriteGrant {
     grantWrite(this.api, path, this.sidPtr, this.lowLabelSidPtr, this.worldSidPtr)
   }
 
+  /**
+   * Apply the repository-metadata guard ({@link guardPath}) to existing paths
+   * inside this grant's workspace: a deny of every write-class right for this
+   * write SID plus an explicit Medium no-write-up label, inherited by
+   * everything below a tree (an anchor: a rename, delete and re-ACL deny on
+   * the folder alone). Standing (never revoked, like the workspace
+   * grant) and idempotent (an exact deny and label skip the apply). With
+   * `probeWriters`, every guarded file and folder (and each of `probeFiles`)
+   * is then opened sharing only reads, so a handle a process opened for
+   * writing or deleting before the guard applied is refused instead of
+   * silently kept.
+   * @param entries - the existing, non-link guard entries, parents first.
+   * @param options - `probeWriters`: also refuse a held writer (host pre-run
+   *   use); `probeFiles`: existing files inside guarded trees to probe as
+   *   well (the settings files git reads).
+   */
+  guard(
+    entries: ReadonlyArray<{ path: string; kind: GuardKind }>,
+    options: { probeWriters?: boolean; probeFiles?: readonly string[] } = {},
+  ): void {
+    if (entries.length === 0) return
+    this.mediumLabelSidPtr ??= makeWellKnownSid(this.api, abi.WinMediumLabelSid)
+    for (const entry of entries) guardPath(this.api, entry.path, entry.kind, this.sidPtr, this.mediumLabelSidPtr)
+    if (options.probeWriters === true) {
+      // Trees and anchors are folders (a backup semantics open also accepts
+      // the rare anchor that is a file).
+      for (const entry of entries) assertNoOpenWriters(this.api, entry.path, entry.kind !== 'file')
+      for (const file of options.probeFiles ?? []) assertNoOpenWriters(this.api, file, false)
+    }
+  }
+
   /** Every directory currently carrying the grant, in grant order. */
   get paths(): readonly string[] {
     return [...this.standingPaths, ...this.revocablePaths]
@@ -122,11 +156,14 @@ export class AclWriteGrant {
         failures.push(error)
       }
     }
-    for (const [label, sidPtr] of [
+    const sids: Array<readonly [string, NativePtr]> = [
       ['write SID', this.sidPtr],
       ['Low label SID', this.lowLabelSidPtr],
       ['world SID', this.worldSidPtr],
-    ] as const) {
+    ]
+    if (this.mediumLabelSidPtr !== undefined) sids.push(['Medium label SID', this.mediumLabelSidPtr])
+    this.mediumLabelSidPtr = undefined
+    for (const [label, sidPtr] of sids) {
       try {
         const freed = this.api.localFree(sidPtr)
         if (!isNullPtr(freed)) throwLastError(this.api, 'LocalFree', label)

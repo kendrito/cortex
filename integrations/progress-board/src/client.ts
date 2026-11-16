@@ -3,10 +3,15 @@
  * the composer with the rest of the composer stack. It takes the built-in todo card's seat
  * (same id, lower priority) because it shows the same list, plus the turn's estimated
  * progress and a live row per subagent joined from each child session's own board.
+ *
+ * The board, its todo list included, is read from the opened session (`useProjection`),
+ * never from session-list rows, which carry summary values only. A child's board comes
+ * from the client's per-session store; a finished child the host has not loaded is
+ * read once on demand through the sessions service.
  */
-import { createElement as h, useEffect, useState, type ReactNode } from 'react'
+import { createElement as h, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type { Board, BoardRow, SessionListState, Statuses, Tone } from './board.js'
-import { buildBoard, collectAgents, isRunning, readBoard } from './board.js'
+import { boardsToLoad, buildBoard, collectAgents, isRunning, readBoard } from './board.js'
 
 export const name = '@cortex/progress-board'
 export const inject = ['slots']
@@ -18,11 +23,24 @@ export interface ProgressDockProps {
   useSessionStatus<T>(select: (state: Statuses) => T): T
 }
 
+/**
+ * Reads one session's full projection values into the client store. Returns
+ * undefined while the sessions service is not there, so the read can be asked again.
+ */
+export type LoadBoard = (sessionId: string) => Promise<void> | undefined
+
 export interface ClientContext {
   slots: {
     inject(name: string, register: () => unknown): unknown
     register(options: { name: string; id: string; order: number; priority?: number }, component: (props: ProgressDockProps) => ReactNode): unknown
   }
+  inject(names: string[], callback: (scope: SessionsScope) => void): unknown
+}
+
+/** The part of the client sessions service the card uses. */
+export interface SessionsScope {
+  sessions: { refreshProjections(sessionId: string): Promise<void> }
+  effect(execute: () => () => void, label?: string): unknown
 }
 
 const CLASS = 'cortex-progress-board'
@@ -105,7 +123,7 @@ function ensureStyles(): void {
   document.head.appendChild(style)
 }
 
-export function ProgressDock({ useProjection, useSessions, useSessionStatus }: ProgressDockProps): ReactNode {
+export function ProgressDock({ useProjection, useSessions, useSessionStatus, loadBoard }: ProgressDockProps & { loadBoard?: LoadBoard }): ReactElement | null {
   const raw = useProjection('progressBoard')
   const catalog = useProjection('subagentCatalog')
   const projections = useSessions(state => state.projectionsBySession)
@@ -113,10 +131,22 @@ export function ProgressDock({ useProjection, useSessions, useSessionStatus }: P
   const statuses = useSessionStatus(state => state)
   const [now, setNow] = useState(() => Date.now())
   const [isCollapsed, setCollapsed] = useState(false)
+  const listId = useId()
+  const requested = useRef(new Set<string>())
 
+  // A well-formed board reads back as the same object, so these memos hold between frames.
   const state = readBoard(raw)
-  const agents = collectAgents(catalog, { byId, projectionsBySession: projections }, statuses, state.startedAt - 1_000)
+  const since = state.startedAt - 1_000
+  const agents = useMemo(
+    () => collectAgents(catalog, { byId, projectionsBySession: projections }, statuses, since),
+    [catalog, byId, projections, statuses, since],
+  )
   const isActive = isRunning(state, agents)
+  const board = buildBoard(state, agents, isActive ? Math.max(now, Date.now()) : Date.now())
+  const hasList = board !== undefined && !isCollapsed && board.rows.length > 0
+  // Only rows on screen load their child's board; a folded "n agents finished" line does not.
+  const toLoad = hasList ? boardsToLoad(agents, board.rows) : []
+  const toLoadKey = toLoad.join(' ')
 
   useEffect(() => {
     if (!isActive) return undefined
@@ -124,22 +154,41 @@ export function ProgressDock({ useProjection, useSessions, useSessionStatus }: P
     return () => clearInterval(timer)
   }, [isActive])
 
-  const board = buildBoard(state, agents, isActive ? Math.max(now, Date.now()) : Date.now())
+  // Each missing child board is asked for once per mount; a failed read is not retried here.
+  useEffect(() => {
+    if (loadBoard === undefined || toLoadKey === '') return
+    for (const id of toLoadKey.split(' ')) {
+      if (requested.current.has(id)) continue
+      let pending: Promise<void> | undefined
+      try {
+        pending = loadBoard(id)
+      } catch {
+        // A read that cannot start leaves the row as it is; the card never breaks over it.
+        pending = undefined
+      }
+      if (pending === undefined) continue
+      requested.current.add(id)
+      pending.catch(() => undefined)
+    }
+  }, [loadBoard, toLoadKey])
+
   if (board === undefined) return null
 
   return h('section', { className: CLASS, 'data-testid': 'progress-board', 'aria-label': 'Progress' },
     h('div', { className: `${CLASS}__body` },
-      head(board, isActive, isCollapsed, () => setCollapsed(value => !value)),
-      !isCollapsed && board.rows.length > 0 && h('ul', { className: `${CLASS}__list` }, board.rows.map(row)),
+      head(board, isActive, isCollapsed, hasList ? listId : undefined, () => setCollapsed(value => !value)),
+      hasList && h('ul', { id: listId, className: `${CLASS}__list` }, board.rows.map(row)),
     ),
   )
 }
 
-function head(board: Board, isActive: boolean, isCollapsed: boolean, toggle: () => void): ReactNode {
+function head(board: Board, isActive: boolean, isCollapsed: boolean, listId: string | undefined, toggle: () => void): ReactNode {
   const pct = Math.floor(board.p * 100)
   const color = TONE_COLOR[board.tone]
 
-  return h('button', { type: 'button', className: `${CLASS}__head`, 'aria-expanded': !isCollapsed, onClick: toggle },
+  return h('button', {
+    type: 'button', className: `${CLASS}__head`, 'aria-expanded': !isCollapsed, 'aria-controls': listId, onClick: toggle,
+  },
     h('span', {
       className: `${CLASS}__track`, role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct,
     }, h('span', { className: `${CLASS}__fill`, 'data-active': isActive, style: { width: `${Math.max(pct, 2)}%`, background: color } })),
@@ -168,7 +217,17 @@ function row(item: BoardRow): ReactNode {
 
 export function apply(ctx: ClientContext): void {
   ensureStyles()
+  // The sessions service, once it is there, loads a finished child's board on demand.
+  const sessions: { load: LoadBoard | undefined } = { load: undefined }
+  const loadBoard: LoadBoard = id => sessions.load?.(id)
+  ctx.inject(['sessions'], scope => {
+    scope.effect(() => {
+      sessions.load = id => scope.sessions.refreshProjections(id)
+      return () => { sessions.load = undefined }
+    }, 'progress-board: child boards')
+  })
+  const Dock = (props: ProgressDockProps): ReactNode => h(ProgressDock, { ...props, loadBoard })
   // Same id as the built-in todo card, ranked ahead of it: the board shows that list too.
   ctx.slots.inject('conversation.input.dock', () =>
-    ctx.slots.register({ name: 'conversation.input.dock', id: 'todo', order: 0, priority: -1 }, ProgressDock))
+    ctx.slots.register({ name: 'conversation.input.dock', id: 'todo', order: 0, priority: -1 }, Dock))
 }

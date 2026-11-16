@@ -9,6 +9,11 @@ vi.mock('../scripts/windows-asar-unpack.mjs', async importOriginal => ({
   ...await importOriginal<typeof import('../scripts/windows-asar-unpack.mjs')>(),
   verifyWindowsAsarUnpack: async () => undefined,
 }))
+// The hook's kit check reads a real assembled archive, which this context only names.
+vi.mock('../scripts/aidlc-kit-unpack.mjs', async importOriginal => ({
+  ...await importOriginal<typeof import('../scripts/aidlc-kit-unpack.mjs')>(),
+  verifyAidlcKitUnpack: async () => [],
+}))
 
 const ENVIRONMENT = {
   CORTEX_DESKTOP_APP_ID: 'com.example.installer',

@@ -4,7 +4,7 @@
  * text-storage mechanics — resolve, stat, read/stream, list, the atomic
  * write and the read-match-write edit critical section — are the local
  * implementation's, verbatim; this package adds only the per-call POLICY fence
- * on the two mutations. Reads pass through untouched: every mode permits
+ * on all five mutations. Reads pass through untouched: every mode permits
  * reading.
  *
  * The fence is a policy check in TRUSTED code over a MODEL-CONTROLLED path,
@@ -19,7 +19,11 @@
  *
  * Per-call policy: `read-only` denies every mutation; `workspace-write` allows
  * a mutation only when the target canonicalizes under the policy's workspace
- * root or a platform temp area from the shared `writableRoots` policy;
+ * root, an explicit additional writable root, or a platform temp area from the
+ * shared `writableRoots` policy, and never touches the repository-metadata
+ * guard of those roots (`gitGuardEntries`: every git folder as a whole, the
+ * `.git` pointer files and included settings files, the same paths confined
+ * processes cannot write);
  * `danger-full-access` delegates unfenced. A denial throws the structured
  * `FS_SANDBOX_DENIED`.
  *
@@ -30,8 +34,8 @@ import { Context } from '@cortex/cordis'
 import { LocalFileSystem } from '@cortex/fs-local'
 import type { Config as LocalConfig } from '@cortex/fs-local'
 import { FsError } from '@cortex/fs'
-import type { FsEditOutcome, FsEditRequest, FsTarget, FsVersion, FsWriteIntent, FsWriteOutcome } from '@cortex/fs'
-import { writableRoots } from '@cortex/sandbox'
+import type { FsDeleteOutcome, FsMoveOutcome, FsEditOutcome, FsEditRequest, FsTarget, FsVersion, FsWriteIntent, FsWriteOutcome } from '@cortex/fs'
+import { gitGuardCovers, gitGuardEntries, workspaceWritableRoots, writableRoots } from '@cortex/sandbox'
 import type { SandboxExecutionPolicy, SandboxMode } from '@cortex/sandbox'
 import type {} from '@cortex/sandbox-policy'
 import { isPathUnder } from './containment.ts'
@@ -109,6 +113,40 @@ export class SandboxedFileSystem extends LocalFileSystem {
   }
 
   /**
+   * Fence the mutation before delegating to the local provider.
+   * @param sandboxPolicy - per-call mode and workspace root; omit for the deployment fallback.
+   */
+  override async patchText(
+    target: FsTarget, hunks: Parameters<LocalFileSystem['patchText']>[1], expected?: { version: FsVersion },
+    signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<FsEditOutcome> {
+    return super.patchText(await this.checkedTarget(target, sandboxPolicy), hunks, expected, signal)
+  }
+
+  /**
+   * Fence the mutation before delegating to the local provider.
+   * @param sandboxPolicy - per-call mode and workspace root; omit for the deployment fallback.
+   */
+  override async deleteFile(
+    target: FsTarget, expected?: { version: FsVersion }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<FsDeleteOutcome> {
+    return super.deleteFile(await this.checkedTarget(target, sandboxPolicy), expected, signal)
+  }
+
+  /**
+   * Fence the mutation before delegating to the local provider.
+   * @param sandboxPolicy - per-call mode and workspace root; omit for the deployment fallback.
+   */
+  override async moveFile(
+    source: FsTarget, destination: FsTarget, options: Parameters<LocalFileSystem['moveFile']>[2],
+    signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<FsMoveOutcome> {
+    const checkedSource = await this.checkedTarget(source, sandboxPolicy)
+    const checkedDestination = await this.checkedTarget(destination, sandboxPolicy)
+    return super.moveFile(checkedSource, checkedDestination, options, signal)
+  }
+
+  /**
    * Enforce the per-call policy against `target` and return the EXACT target the
    * mutation must use, so the checked identity is the mutated one (no
    * check-here-write-there TOCTOU). `read-only` denies; `workspace-write`
@@ -139,6 +177,27 @@ export class SandboxedFileSystem extends LocalFileSystem {
     }
     if (!contained) {
       throw new FsError(`cannot write "${target.displayPath}": file access denied under workspace-write mode`, 'FS_SANDBOX_DENIED')
+    }
+    // A host git in the workspace would run programs the repository settings
+    // name, so every git folder stays read-only (also a folder holding one: a
+    // delete or move would take it along). Recomputed per call: a repository
+    // may appear later.
+    const guardedRoots = workspaceWritableRoots(policy)
+    if (gitGuardCovers(gitGuardEntries(guardedRoots), fresh.targetKey, guardedRoots)) {
+      throw new FsError(
+        `cannot write "${target.displayPath}": the git folder and git settings files are read-only under workspace-write mode`,
+        'FS_SANDBOX_DENIED',
+      )
+    }
+    // The policy's per-call read-only paths (a caller's own records inside
+    // the workspace), held like the git paths: the path, what is below it,
+    // and the folders leading to it.
+    const readOnlyPaths = policy.readOnlyPaths ?? []
+    if (readOnlyPaths.length > 0 && gitGuardCovers(gitGuardEntries(guardedRoots, readOnlyPaths), fresh.targetKey, guardedRoots)) {
+      throw new FsError(
+        `cannot write "${target.displayPath}": this path is kept read-only for this call under workspace-write mode`,
+        'FS_SANDBOX_DENIED',
+      )
     }
     return fresh
   }

@@ -1,5 +1,6 @@
 import { Context } from '@cortex/cordis'
 import AgentRegistry from '@cortex/agent'
+import SessionProjectionRegistry from '@cortex/session-projection'
 import { unsupportedInbox } from '@cortex/agent-loop-testkit'
 import type { Agent } from '@cortex/agent'
 import type { JobId, JobOutcome } from '@cortex/jobs'
@@ -45,6 +46,7 @@ async function harness(): Promise<{
 }> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(LocalJobRegistry)
   ctx.jobs.attachController('kill-test')

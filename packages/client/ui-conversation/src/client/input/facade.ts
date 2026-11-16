@@ -56,6 +56,11 @@ export interface SessionInputDeps {
    * order (the empty-draft accelerated-Enter gesture); absent = unsupported.
    */
   steerQueue?: (() => void) | undefined
+  /**
+   * Delivery mode of the composer Enter gesture right now (busy-Enter preference, `running`, steering
+   * availability), read by `InputActions.submitEnter`; absent or throwing = 'queue'.
+   */
+  enterMode?: (() => InputSubmitMode) | undefined
   /** The plain-message sink (send choreography / materialize fork — the hub owns it). */
   defaultSink(
     text: string,
@@ -132,6 +137,8 @@ export class SessionInputShell implements SessionInput {
     removeAttachment: (id) => { this.removeAttachment(id) },
     pruneAttachments: (ids) => { this.pruneAttachments(ids) },
     submit: () => { this.submit('queue') },
+    submitEnter: () => { this.submit(this.enterMode()) },
+    submitAs: (mode) => { this.submit(mode === 'steer' ? 'steer' : 'queue') },
   }
 
   private readonly core = new SubmitMachine()
@@ -293,8 +300,9 @@ export class SessionInputShell implements SessionInput {
    * from the machine; this method only feeds the event. Lock entry
    * (adjudicating/submitting) force-closes the transient layers: the popup
    * dismisses and the menu tracks frozen.
+   * @param allowEmpty - explicitly admit empty continuation input through the default sink.
    */
-  submit(mode: InputSubmitMode = 'queue', source?: 'click' | 'enter'): void {
+  submit(mode: InputSubmitMode = 'queue', source?: 'click' | 'enter', allowEmpty = false): void {
     if (this.disposed) return
     const timestamp = Date.now()
     let state: MessageSubmissionState | undefined
@@ -335,7 +343,13 @@ export class SessionInputShell implements SessionInput {
       this.notify('error', this.deps.commandAttachments.unsupportedNotice(before.claim?.token ?? before.draft))
       return
     }
-    this.dispatchRun({ type: 'enter', mode, draft: this.projection.clipboardText, submission })
+    this.dispatchRun({
+      type: 'enter',
+      ...allowEmpty ? { allowEmpty: true } : {},
+      mode,
+      draft: this.projection.clipboardText,
+      submission,
+    })
     const phase = this.snapshot.phase
     if (phase === 'adjudicating' || phase === 'submitting') {
       this.deps.popup?.()?.dismiss()
@@ -361,6 +375,18 @@ export class SessionInputShell implements SessionInput {
    */
   steerQueue(): void {
     this.deps.steerQueue?.()
+  }
+
+  /**
+   * The composer Enter delivery mode at this instant (`InputActions.submitEnter`). Any value other than
+   * 'steer', an absent dep or a throwing read falls back to 'queue', the facade default.
+   */
+  private enterMode(): InputSubmitMode {
+    try {
+      return this.deps.enterMode?.() === 'steer' ? 'steer' : 'queue'
+    } catch (_error) {
+      return 'queue'
+    }
   }
 
   /**
@@ -683,7 +709,13 @@ export class SessionInputShell implements SessionInput {
           cursor = part.offset + part.length
         }
         out += draft.slice(cursor)
-        this.settleSink(attempt, this.deps.defaultSink(out.trim(), attachmentIds, mode, attempt.signal))
+        const text = out.trim()
+        // A draft whose references serialize to nothing is not an empty continuation request.
+        if (text === '' && attachmentIds.length === 0) {
+          this.settleSink(attempt, Promise.resolve({ kind: 'success' }))
+          return
+        }
+        this.settleSink(attempt, this.deps.defaultSink(text, attachmentIds, mode, attempt.signal))
       },
       (error: unknown) => {
         if (this.dead(attempt)) return

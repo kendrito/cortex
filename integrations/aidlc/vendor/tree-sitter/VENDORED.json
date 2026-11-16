@@ -1,0 +1,94 @@
+{
+  "description": "Vendored tree-sitter runtime and grammars for the AIDLC campaign indexer (A07). Fetched once by the integrator on 2026-11-13 from the npm registry via npm pack; nothing is fetched at run time. Load from disk with a Buffer or path; do not pass URLs.",
+  "fetchedAt": "2026-11-13",
+  "registry": "https://registry.npmjs.org",
+  "packages": [
+    {
+      "name": "web-tree-sitter",
+      "version": "0.27.2",
+      "license": "MIT",
+      "tarball": "web-tree-sitter-0.27.2.tgz",
+      "tarballSha256": "0b1d1b2edcc1476c7b1710a2a4589eef9ca9cf461baa50f89956d57530964362",
+      "integrity": "sha512-ZRo86GKI4aOSBAqOrPmCtriExI3xIzu1sNw/V6v3b4QGxrEmO19FGwbMNdyhw3MJLAZIw0xAV0oSpqX361eAyQ==",
+      "licenseFile": "LICENSE.web-tree-sitter",
+      "files": [
+        {
+          "path": "web-tree-sitter.cjs",
+          "sha256": "63dfddbe48b8063e660fd9448c21f1604a021de7e8cb610ca357ecad7e3fc248",
+          "size": 167510
+        },
+        {
+          "path": "web-tree-sitter.js",
+          "sha256": "44626cc32a7b6878a10be084b58b471d9c47c1e2082cd5a5e34c8a41431f0c2d",
+          "size": 155405
+        },
+        {
+          "path": "web-tree-sitter.wasm",
+          "sha256": "488beeff7adb7fd7e21e97cc29a43dc6d031977755eda892d6d96c7f456cfdec",
+          "size": 210688
+        },
+        {
+          "path": "web-tree-sitter.d.ts",
+          "sha256": "2cecf8221c203e61e0b2239034bafdf79f1cdabef4a95dad2729f2be0a7e936a",
+          "size": 38331
+        }
+      ],
+      "licenseSha256": "c5cfb43042b6b72045f4ba997834d0a7786d2793d91680868b5815b39f14fc78"
+    },
+    {
+      "name": "tree-sitter-c",
+      "version": "0.24.1",
+      "license": "MIT",
+      "tarball": "tree-sitter-c-0.24.1.tgz",
+      "tarballSha256": "8e9ecd7687665d2fa1b3c07fbd1f4380b7d285850d6954629e2156e1b757451e",
+      "integrity": "sha512-lkYwWN3SRecpvaeqmFKkuPNR3ZbtnvHU+4XAEEkJdrp3JfSp2pBrhXOtvfsENUneye76g889Y0ddF2DM0gEDpA==",
+      "licenseFile": "LICENSE.tree-sitter-c",
+      "files": [
+        {
+          "path": "tree-sitter-c.wasm",
+          "sha256": "c852c2a85ebf2beb636aa3b0ef7f7e70458684d74f6741b20dcb296885bed9f9",
+          "size": 625918,
+          "abiVersion": 15
+        }
+      ],
+      "licenseSha256": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1"
+    },
+    {
+      "name": "tree-sitter-cpp",
+      "version": "0.23.4",
+      "license": "MIT",
+      "tarball": "tree-sitter-cpp-0.23.4.tgz",
+      "tarballSha256": "615d152f70e7a6bed8f15a93c3c0c264c40dc71c1b6a1445646fff9439e776bc",
+      "integrity": "sha512-qR5qUDyhZ5jJ6V8/umiBxokRbe89bCGmcq/dk94wI4kN86qfdV8k0GHIUEKaqWgcu42wKal5E97LKpLeVW8sKw==",
+      "licenseFile": "LICENSE.tree-sitter-cpp",
+      "files": [
+        {
+          "path": "tree-sitter-cpp.wasm",
+          "sha256": "174eb0deb75b2ec7881bcacda9f995648d8e683956e5c2267e69ab6dc503fcbf",
+          "size": 3434931,
+          "abiVersion": 14
+        }
+      ],
+      "licenseSha256": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1"
+    },
+    {
+      "name": "tree-sitter-rust",
+      "version": "0.24.0",
+      "license": "MIT",
+      "tarball": "tree-sitter-rust-0.24.0.tgz",
+      "tarballSha256": "4248da0b9ea40fec13ef010822e7b92a9d1ebdf74f6f2733539b1dbbb086c5bb",
+      "integrity": "sha512-NWemUDf629Tfc90Y0Z55zuwPCAHkLxWnMf2RznYu4iBkkrQl2o/CHGB7Cr52TyN5F1DAx8FmUnDtCy9iUkXZEQ==",
+      "licenseFile": "LICENSE.tree-sitter-rust",
+      "files": [
+        {
+          "path": "tree-sitter-rust.wasm",
+          "sha256": "f65f354215611fd94ad34134b3427eb3d58cbb745df7b6509ba722184db73d57",
+          "size": 1102547,
+          "abiVersion": 14
+        }
+      ],
+      "licenseSha256": "31d5b6f4243d5c7c6e1c4ebbbb9f6407bd1457a08bcc4f706521710341acba36"
+    }
+  ],
+  "totalBytes": 5739650
+}

@@ -1,0 +1,49 @@
+- complementary "AIDLC":
+  - heading "Streaming invoice export" [level=2]
+  - paragraph: billing-service, standard profile, 1 of 6 tasks complete, as of {{clock}}
+  - button "AIDLC settings for this repo"
+  - list "Lifecycle phases":
+    - listitem "G-REQ Intake, hard gate, passed": Intake
+    - listitem "G-DES Design, soft gate, passed with a warning": Design
+    - 'listitem "Design approval: passed"': Approval
+    - listitem "G-PLN Planning, hard gate, passed": Planning
+    - listitem "G-IMP Implementation, hard gate, being checked": Implementation
+    - listitem "G-VAL Validation, soft gate, not started": Validation
+    - listitem "G-MRG Integration, hard gate, not started": Integration
+    - listitem "G-DEP Deploy readiness, soft gate, not started": Deploy
+    - listitem "G-AUD Audit, hard gate, not started": Audit
+  - text: Gate results as of {{clock}}
+  - region "Now":
+    - text: Problem {{clock}}
+    - heading "The AIDLC kit stopped responding" [level=3]
+    - paragraph: aidlc status timed out after {{n}}s at {{clock}}. Gate results are from {{clock}}, before it stopped. Guards are failing open, so writes under aidlc/reviews are not being checked.
+    - button "Retry the kit"
+    - button "Show kit path"
+    - text: "Needed from you: retry the kit, or check its path."
+  - region "Tasks and agents":
+    - heading "Tasks" [level=3]
+    - 'button "Orchestrator, running: Waiting for the AIDLC kit"': Orchestrator Waiting for the AIDLC kit
+    - group:
+      - button "Task 42, Streaming writer for CSV and Parquet, in progress. 3 of 8 gates passed.": 42Streaming writer for CSV and Parquet 1 done In progress
+      - 'button "Python developer, working: Running the memory ceiling test"': Python developer Running the memory ceiling test {{duration}}
+      - button "Task 43, Resumable backfill job, retrying, attempt 2. 3 of 8 gates passed.": 43Resumable backfill job Retrying, attempt 2
+      - 'button "Database developer, attempt 2, working: Re-running tests/backfill (attempt 2)"':
+        - text: Database developer
+        - emphasis: attempt 2
+        - text: Re-running tests/backfill (attempt 2) {{duration}}
+      - 'button "Failure classifier, finished: Real defect, not a flaky test"': Failure classifier Real defect, not a flaky test {{duration}}
+  - heading "Up next 3" [level=3]
+  - text: Wave 2, due Nov 20
+  - button "Task 44, Rate-limit the export API, ready. 3 of 8 gates passed.": 44Rate-limit the export API
+  - button "Task 45, Audit log for downloads, up next. 3 of 8 gates passed.": 45Audit log for downloads after 42
+  - button "Task 46, Rollout runbook and feature flag, up next. 3 of 8 gates passed.": 46Rollout runbook and feature flag after 42, 45
+  - heading "Complete 1" [level=3]
+  - button "Task 41, Define export schema v2, complete. 7 of 8 gates passed.": 41Define export schema v2 242ee3
+  - button "9 requirements"
+  - text: 2 covered by passing tests Last gate check {{clock}}, before the kit stopped Kit not responding
+  - button "Activity"
+  - text: 27 events, 8 agents, 103.7k tokens
+  - button "9 requirements, 1 failing"
+  - text: Gate results as of {{clock}}
+  - button "Activity"
+  - status

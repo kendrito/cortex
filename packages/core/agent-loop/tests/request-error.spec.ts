@@ -25,7 +25,7 @@ async function harness(adapter: MockAdapter): Promise<Context> {
 
 function fail(message: string, code: string): () => never {
   return () => {
-    throw new LlmError(message, code)
+    throw LlmError.fromFailure({ message, code })
   }
 }
 
@@ -36,7 +36,7 @@ describe('agent/request-error', () => {
     const agent = await ctx.agentLoop.create(SessionId('request-error-narrow'), { provider: 'mock', model: 'mock' })
     let recoveries = 0
     ctx.on('agent/request', () => {
-      throw new LlmError('middleware failed', 'MIDDLEWARE')
+      throw LlmError.fromFailure({ message: 'middleware failed', code: 'MIDDLEWARE' })
     })
     ctx.on('agent/request-error', async () => {
       recoveries += 1

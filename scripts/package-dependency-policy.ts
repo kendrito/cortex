@@ -51,11 +51,15 @@ const SAFE_HOST_DEPENDENCY_EXPORTS = {
   '@cortex/llm': ['callConfigEquals'],
   '@cortex/session-format': ['sessionFormatLogFilename'],
   '@cortex/timeout': ['MAX_TIMER_DELAY_MS'],
+  // Both operate only on the caller's subprocess service and handle; the module memoizes only the binary path.
+  '@cortex/util-ripgrep': ['readRipgrepLines', 'spawnRipgrep'],
   '@cortex/schemastery': ['default'],
 } as const satisfies HostDependencyExports
 
 /** Runtime exports that require every consumer to resolve the provider's shared peer instance. */
 const PEER_REQUIRED_HOST_EXPORTS = {
+  // The tool registry and every subclass rely on `instanceof` against one HarnessError class.
+  '@cortex/error': ['HarnessError'],
   '@cortex/client-connection': ['OperatorPeer'],
   '@cortex/subprocess': ['SubprocessExecutableNotFoundError', 'scrubbedParentEnv'],
   '@cortex/mcp-client': ['createMcpToolDefinition'],

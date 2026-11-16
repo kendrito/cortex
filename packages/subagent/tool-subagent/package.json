@@ -42,7 +42,6 @@
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/session-projection": "workspace:*",
-    "@cortex/scope": "workspace:*",
     "@cortex/subagent": "workspace:*",
     "@cortex/system-prompt": "workspace:*",
     "@cortex/jobs": "workspace:*",

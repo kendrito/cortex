@@ -29,9 +29,12 @@ const TURN_PROCESS_INDEPENDENT_KIND_LIST = [
 ] as const satisfies readonly ChatNode['kind'][]
 
 /** Chat Node kinds that remain independent of a Turn's process disclosure. */
-export const TURN_PROCESS_INDEPENDENT_KINDS: ReadonlySet<string> = new Set(
-  TURN_PROCESS_INDEPENDENT_KIND_LIST,
-)
+export const TURN_PROCESS_INDEPENDENT_KINDS: ReadonlySet<string> = new Set<string>([
+  ...TURN_PROCESS_INDEPENDENT_KIND_LIST,
+  // Contributed by the user-questions plugin, so not a built-in Chat Node kind:
+  // an answered-question bubble stays at Turn level when the Turn is folded.
+  'question-reply',
+])
 
 /**
  * Compare immutable Turn-process specifications by their published fields.

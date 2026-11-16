@@ -29,12 +29,14 @@
   "peerDependencies": {
     "@cortex/cordis": "workspace:~",
     "@cortex/llm": "workspace:*",
-    "@cortex/session": "workspace:*"
+    "@cortex/session": "workspace:*",
+    "@cortex/error": "workspace:*"
   },
   "devDependencies": {
     "@cortex/cordis": "workspace:~",
     "@cortex/llm": "workspace:*",
-    "@cortex/session": "workspace:*"
+    "@cortex/session": "workspace:*",
+    "@cortex/error": "workspace:*"
   },
   "dependencies": {
     "@cortex/util-values": "workspace:*"

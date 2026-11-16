@@ -1,0 +1,2 @@
+# Vendored files stay byte-identical to their release (VENDORED.json hashes): no whitespace checks.
+* -whitespace

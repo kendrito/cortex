@@ -241,6 +241,9 @@
 
     - id: tool-fs
       name: '@cortex/tool-fs'
+      config:
+        # Set true to add the apply_patch tool beside edit.
+        applyPatch: false
 
     - id: tool-fs-search
       name: '@cortex/tool-fs-search'

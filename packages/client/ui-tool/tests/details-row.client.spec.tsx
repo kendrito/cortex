@@ -9,6 +9,7 @@ import { en } from '@cortex/client-ui-conversation/src/client/locales.ts'
 import { en as commonEn } from '@cortex/client-locale/src/locales/en.ts'
 import { detailsCardModel, todosDetail } from '../src/client/tool/models/details-card-model.ts'
 import { DetailsRow, detailsToolview } from '../src/client/tool/toolviews/details-row.tsx'
+import { ToolDetails } from '../src/client/tool/components/ToolDetails.tsx'
 import { useDisclosure } from '@cortex/client-ui-chat/src/client/chat/use-disclosure.ts'
 
 const t = makeTranslate(en, commonEn)
@@ -110,6 +111,20 @@ describe('todosDetail', () => {
 })
 
 describe('DetailsRow', () => {
+  it('shows the full agent description above its name without a disclosure', () => {
+    const description = 'Verify every construction bound. '.repeat(20)
+    const block = { ...result('list_agents', null), content: [{ type: 'text' as const, text: `reviewer/checker [running] — ${description}` }] }
+    const model = detailsCardModel(block, t, 'en')!
+    const view = render(<ToolDetails model={model} t={t} />)
+    const name = screen.getByText('reviewer/checker')
+    const title = screen.getByText(description.trim())
+    expect(title.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('listitem').textContent).toBe(`${description}Runningreviewer/checker`)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByRole('listitem').querySelector('svg')).toBeNull()
+    expect(view.container.querySelector('[data-compact]')).not.toBeNull()
+  })
+
   it('expands fields with the keyboard and keeps Inspect available', () => {
     const inspect = vi.fn()
     render(<DetailsRow {...{ useDisclosure, toolName: 'get_goal', block: result('get_goal', { goal, activation: 'armed' }), inspect, t } as Parameters<typeof DetailsRow>[0]} />)

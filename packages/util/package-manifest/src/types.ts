@@ -67,6 +67,8 @@ export interface CortexEnginesManifest {
 
 /** The configuration layer exported by a bundle package. */
 export interface CortexBundleManifest {
+  /** Supported Node Host platform names; omission allows every operating system. */
+  platforms?: string[]
   /** One patch file path, or an ordered list applied in sequence, each relative to the declaring package root. */
   patch: string | string[]
 }

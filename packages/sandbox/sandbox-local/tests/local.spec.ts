@@ -94,6 +94,34 @@ describe('profile dialects', () => {
     expect(landlockProfileArgs(WW)).toEqual(['--ro', '/', '--rw', '/dev/null', '--rw', '/tmp', '--rw', '/ws'])
   })
 
+  it('bwrap workspace-write binds each explicit extra root beside the workspace', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'cortex-ws-'))
+    const extra = realpathSync.native(mkdtempSync(join(tmpdir(), 'cortex-extra-')))
+    tempDirs.push(ws, extra)
+    const realWs = realpathSync.native(ws)
+    const realExtra = realpathSync.native(extra)
+    expect(bwrapProfileArgs({ mode: 'workspace-write', workspaceRoot: ws, additionalWritableRoots: [extra] })).toEqual([
+      '--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--die-with-parent',
+      '--tmpfs', '/tmp', '--bind', realWs, realWs, '--bind', realExtra, realExtra,
+    ])
+  })
+
+  it('landlock workspace-write adds each explicit extra root to the writable list', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'cortex-ws-'))
+    const extra = realpathSync.native(mkdtempSync(join(tmpdir(), 'cortex-extra-')))
+    tempDirs.push(ws, extra)
+    expect(landlockProfileArgs({ mode: 'workspace-write', workspaceRoot: ws, additionalWritableRoots: [extra] })).toEqual([
+      '--ro', '/', '--rw', '/dev/null', '--rw', '/tmp', '--rw', realpathSync.native(ws), '--rw', realpathSync.native(extra),
+    ])
+  })
+
+  it('read-only ignores extra roots in every backend dialect', () => {
+    const policy: SandboxPolicy = { mode: 'read-only', workspaceRoot: '/ws', additionalWritableRoots: ['/extra'] }
+    expect(bwrapProfileArgs(policy)).not.toContain('--bind')
+    expect(landlockProfileArgs(policy)).toEqual(['--ro', '/', '--rw', '/dev/null'])
+    expect(seatbeltProfileArgs(policy)).toEqual(['-p', SEATBELT_RO_PROFILE])
+  })
+
   it('seatbelt read-only: allow-default with every file write denied except the /dev/null literal', () => {
     expect(seatbeltProfileArgs(RO)).toEqual(['-p', SEATBELT_RO_PROFILE])
   })
@@ -106,7 +134,21 @@ describe('profile dialects', () => {
     // where they resolve to the same directory.
     const roots = [...new Set(['/ws', realpathSync('/tmp'), realpathSync(tmpdir())])]
     const allow = `(allow file-write* ${roots.map(root => `(subpath "${root}")`).join(' ')})`
-    expect(seatbeltProfileArgs(WW)).toEqual(['-p', `${SEATBELT_RO_PROFILE} ${allow}`])
+    // `/ws` holds no repository: the two root names that would create one are denied by name.
+    const guard = String.raw`(deny file-write* (regex #"^/ws/\.[gG][iI][tT](/.*)?$") (regex #"^/ws/[hH][eE][aA][dD]$"))`
+    expect(seatbeltProfileArgs(WW)).toEqual(['-p', `${SEATBELT_RO_PROFILE} ${allow} ${guard}`])
+  })
+
+  it('seatbelt workspace-write grants every explicit extra root', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'cortex-ws-'))
+    const extra = realpathSync.native(mkdtempSync(join(tmpdir(), 'cortex-extra-')))
+    tempDirs.push(ws, extra)
+    const profile = seatbeltProfileArgs({
+      mode: 'workspace-write',
+      workspaceRoot: ws,
+      additionalWritableRoots: [extra],
+    })[1] as string
+    expect(profile).toContain(`(subpath "${realpathSync.native(extra)}")`)
   })
 
   it('seatbelt workspace-write dedups a workspace root that already IS the temp dir', () => {
@@ -118,7 +160,7 @@ describe('profile dialects', () => {
 })
 
 describe('runnerCommand config', () => {
-  it('a non-empty runnerCommand skips the chain: runner argv + bwrap-shaped profile + -- + caller argv, asserted full', async () => {
+  it('a non-empty runnerCommand skips the chain: runner argv + bwrap-shaped profile + -- + caller argv; partial for a root without a repository', async () => {
     const probeBwrap = vi.fn(() => false)
     const probeLandlock = vi.fn(() => 'unusable' as const)
     const probeSeatbelt = vi.fn(() => false)
@@ -129,7 +171,9 @@ describe('runnerCommand config', () => {
     const confined = await sandbox.confine(['bash', '-c', 'echo hi'], WW)
     expect(confined).toEqual({
       argv: ['fake-runner', '--flag', ...bwrapProfileArgs(WW), '--', 'bash', '-c', 'echo hi'],
-      enforcement: 'full',
+      // The operator asserts the bwrap profile, which cannot refuse a new
+      // root-level .git in a root without a repository.
+      enforcement: 'partial',
       // An operator runner's kernel mechanism is unknown: both Linux
       // file-denial dialects, never bare EPERM.
       denialSignatures: ['read-only file system', 'permission denied'],
@@ -192,7 +236,8 @@ describe('the platform chains', () => {
     const confined = await sandbox.confine(['bash', '-c', 'echo hi'], WW)
     expect(confined).toEqual({
       argv: [launcher, ...landlockProfileArgs(WW), '--', 'bash', '-c', 'echo hi'],
-      enforcement: 'full',
+      // Landlock cannot carve the repository names out of a writable root.
+      enforcement: 'partial',
       denialSignatures: ['permission denied'],
       runnerFailureRules: [{
         allowedExitCodes: [LAUNCHER_FAILURE_EXIT],
@@ -390,6 +435,25 @@ describe('the default seatbelt probe (sandbox-exec contract)', () => {
 })
 
 describe('the windows-acl probe (runner invocation contract)', () => {
+  it.each([RO, WW])('ignores extra directory grants in $mode runner arguments', async (policy) => {
+    const { ctx, sandbox } = await setup({}, {
+      chain: ['windows-acl'],
+      probeWindowsAcl: () => true,
+      windowsAclRunnerArgs: ['node', 'windows-acl-runner.js'],
+    })
+    const extra = realpathSync.native(mkdtempSync(join(tmpdir(), 'cortex-extra-acl-')))
+    tempDirs.push(extra)
+    const file = join(extra, 'file.txt')
+    writeFileSync(file, 'file')
+    try {
+      const original = await sandbox.confine(['true'], policy)
+      await expect(sandbox.confine(['true'], {
+        ...policy, additionalWritableRoots: [extra, join(extra, 'missing'), file],
+      })).resolves.toEqual(original)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
   // The product chain reaches windows-acl only unprobed (win32's sole
   // candidate), so the probe case and the runner-entry resolution are pinned
   // through the chain seam, mirroring the seatbelt default-probe contract.

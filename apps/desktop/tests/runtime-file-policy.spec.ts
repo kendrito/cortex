@@ -80,6 +80,10 @@ it('applies package-specific rules inside scoped and nested dependency container
   expect(desktopRuntimeFileExclusion('outer/node_modules/@mixmark-io/domino/.yarn/plugin.cjs', windows, 'win32-x64')).toBeDefined()
   expect(desktopRuntimeFileExclusion('@mixmark-io/domino/.yarn', windows, 'win32-x64')).toBeDefined()
   expect(desktopRuntimeFileExclusion('outer\\node_modules\\node-pty\\prebuilds\\win32-arm64\\conpty.node', windows, 'win32-x64')).toBeDefined()
+  // The packager never copies these names, so the prepared tree must not list them.
+  expect(desktopRuntimeFileExclusion('@cortex/aidlc/kit/aidlc/packs/defaults/.gitkeep', windows, 'win32-x64')).toBeDefined()
+  expect(desktopRuntimeFileExclusion('unrelated/assets/.DS_Store', windows, 'win32-x64')).toBeDefined()
+  expect(desktopRuntimeFileExclusion('@cortex/aidlc/kit/.gitattributes', windows, 'win32-x64')).toBeUndefined()
   expect(desktopRuntimeFileExclusion('outer/node_modules/unrelated/test/data.html', windows, 'win32-x64')).toBeUndefined()
   expect(desktopRuntimeFileExclusion('outer/fs-ext/build/Release/fs_ext.lib', windows, 'win32-x64')).toBeUndefined()
 })
@@ -89,6 +93,24 @@ it('retains native prebuilds for the selected macOS architecture', () => {
   expect(desktopRuntimeFileExclusion('node-pty/prebuilds/darwin-arm64/pty.node', mac, 'darwin-arm64')).toBeUndefined()
   expect(desktopRuntimeFileExclusion('node-pty/prebuilds/darwin-x64/pty.node', mac, 'darwin-arm64')).toBeDefined()
   expect(desktopRuntimeFileExclusion('node-pty/prebuilds/win32-x64/conpty.node', mac, 'darwin-arm64')).toBeDefined()
+})
+
+it('keeps only the target platform and architecture of the ONNX Runtime binaries', () => {
+  const nested = 'outer/node_modules/onnxruntime-node'
+  for (const kept of ['bin', 'bin/napi-v6', 'bin/napi-v6/win32', 'bin/napi-v6/win32/x64', 'bin/napi-v6/win32/x64/onnxruntime.dll',
+    'bin/napi-v6/win32/x64/onnxruntime_binding.node', 'dist/index.js', 'package.json']) {
+    expect(desktopRuntimeFileExclusion(`onnxruntime-node/${kept}`, windows, 'win32-x64'), kept).toBeUndefined()
+    expect(desktopRuntimeFileExclusion(`${nested}/${kept}`, windows, 'win32-x64'), kept).toBeUndefined()
+  }
+  for (const omitted of ['bin/napi-v6/linux', 'bin/napi-v6/darwin/arm64/onnxruntime_binding.node', 'bin/napi-v6/win32/arm64',
+    'bin/napi-v6/win32/arm64/DirectML.dll', 'bin/napi-v3/linux/x64/libonnxruntime.so.1']) {
+    expect(desktopRuntimeFileExclusion(`onnxruntime-node/${omitted}`, windows, 'win32-x64'), omitted).toBe('onnxruntime other platform')
+    expect(desktopRuntimeFileExclusion(`${nested}/${omitted}`, windows, 'win32-x64'), omitted).toBe('onnxruntime other platform')
+  }
+  const mac = { platform: 'darwin' as const, arch: 'arm64' }
+  expect(desktopRuntimeFileExclusion('onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.24.3.dylib', mac, 'darwin-arm64')).toBeUndefined()
+  expect(desktopRuntimeFileExclusion('onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll', mac, 'darwin-arm64')).toBeDefined()
+  expect(desktopRuntimeFileExclusion('other/bin/napi-v6/linux/x64/lib.so', windows, 'win32-x64')).toBeUndefined()
 })
 
 it.each([

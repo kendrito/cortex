@@ -33,11 +33,13 @@
   "license": "MIT",
   "peerDependencies": {
     "@cortex/cordis": "workspace:~",
-    "@cortex/http-proxy": "workspace:*"
+    "@cortex/http-proxy": "workspace:*",
+    "@cortex/error": "workspace:*"
   },
   "devDependencies": {
     "@cortex/cordis": "workspace:~",
     "@cortex/http-proxy": "workspace:*",
-    "@cortex/launch-environment": "workspace:*"
+    "@cortex/launch-environment": "workspace:*",
+    "@cortex/error": "workspace:*"
   }
 }

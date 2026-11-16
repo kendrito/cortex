@@ -29,12 +29,14 @@
   "peerDependencies": {
     "@cortex/agent": "workspace:*",
     "@cortex/brand": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/cordis": "workspace:~"
   },
   "devDependencies": {
     "@cortex/agent": "workspace:*",
     "@cortex/agent-loop-testkit": "workspace:*",
     "@cortex/brand": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/cordis": "workspace:~"
   }

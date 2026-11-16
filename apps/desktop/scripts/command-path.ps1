@@ -1,6 +1,6 @@
 <# Per-user PATH ownership. The worker owns its mutex through registry publication. #>
 function Invoke-CortexCommandPath {
-    param([hashtable]$Request, [string]$EnvironmentKey, [string]$OwnerKey, [string]$MachinePath, [string]$MutexName)
+    param([hashtable]$Request, [string]$EnvironmentKey, [string]$OwnerKey, [string]$MachinePath, [string]$MutexName, [string]$LegacyOwnerKey)
     $ErrorActionPreference = 'Stop'
     function Fail([string]$Code, [string]$Message) {
         $error = [InvalidOperationException]::new($Message)
@@ -28,6 +28,36 @@ function Invoke-CortexCommandPath {
     try {
         try { $locked = $mutex.WaitOne(5000) } catch [Threading.AbandonedMutexException] { $locked = $true }
         if (-not $locked) { Fail 'EBUSY' 'Another command-management operation is running.' }
+        # One-time carry-over: earlier builds recorded ownership under a key shared with another product.
+        # Only a record whose directory holds this launcher is ours; any other record stays untouched.
+        if ($LegacyOwnerKey) {
+            $owner = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($OwnerKey)
+            $recorded = $false
+            if ($owner) { try { $recorded = $null -ne $owner.GetValue('Directory', $null) } finally { $owner.Dispose() } }
+            $legacy = if ($recorded) { $null } else { [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($LegacyOwnerKey) }
+            if ($legacy) {
+                $carried = $null
+                try {
+                    $legacyDirectory = $legacy.GetValue('Directory', $null)
+                    $ours = $false
+                    if ($legacyDirectory -is [string] -and $legacyDirectory) {
+                        try { $ours = Test-Path -LiteralPath (Join-Path $legacyDirectory 'cortex.cmd') -PathType Leaf } catch { $ours = $false }
+                    }
+                    if ($ours) {
+                        $carried = @{ Directory=$legacyDirectory; PathWasAbsent=[int]($legacy.GetValue('PathWasAbsent', 0) -eq 1); RetainedEntries=[int]$legacy.GetValue('RetainedEntries', 0) }
+                    }
+                } finally { $legacy.Dispose() }
+                if ($carried) {
+                    $owner = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($OwnerKey)
+                    try {
+                        $owner.SetValue('Directory', $carried.Directory, [Microsoft.Win32.RegistryValueKind]::String)
+                        $owner.SetValue('PathWasAbsent', $carried.PathWasAbsent, [Microsoft.Win32.RegistryValueKind]::DWord)
+                        $owner.SetValue('RetainedEntries', $carried.RetainedEntries, [Microsoft.Win32.RegistryValueKind]::DWord)
+                    } finally { $owner.Dispose() }
+                    [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($LegacyOwnerKey, $false)
+                }
+            }
+        }
         $environment = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($EnvironmentKey)
         $owner = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($OwnerKey)
         try {
@@ -137,7 +167,7 @@ if ($MyInvocation.InvocationName -ne '.') {
         try { $machinePath = [string]$machine.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
         finally { $machine.Dispose() }
         $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-        $state = Invoke-CortexCommandPath -Request $request -EnvironmentKey 'Environment' -OwnerKey 'Software\DeepSeekHarness\Command' -MachinePath $machinePath -MutexName ('Global\DeepSeekHarness.Command.' + $sid)
+        $state = Invoke-CortexCommandPath -Request $request -EnvironmentKey 'Environment' -OwnerKey 'Software\Cortex\Command' -LegacyOwnerKey 'Software\DeepSeekHarness\Command' -MachinePath $machinePath -MutexName ('Global\Cortex.Command.' + $sid)
         if ($request.operation -ne 'inspect') {
             Send-CortexCommandEnvironmentChange
         }

@@ -22,6 +22,8 @@ export { JsonRpcResponseError } from '@cortex/sdk-protocol'
 export type {
   ContentBlock,
   SdkPromptContentBlock,
+  SdkUserQuestionAnswer,
+  SdkUserQuestionRequest,
   CortexHarnessOptions,
   HarnessClientOptions,
   HarnessNotification,

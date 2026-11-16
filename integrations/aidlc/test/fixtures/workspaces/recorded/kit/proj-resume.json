@@ -1,0 +1,33 @@
+﻿{
+  "next": {
+    "agent": [],
+    "human": [
+      "python aidlc/cli review approve --task 2 --gate design"
+    ]
+  },
+  "next_milestone": null,
+  "profile": "standard",
+  "runs": [],
+  "schema_version": 1,
+  "tasks": [
+    {
+      "blocking": {
+        "design_approval": true,
+        "gate": "planning",
+        "location": "aidlc/tasks/task-2-port-parser.md",
+        "message": "task 2 is in_progress but its design is not approved (no sealed human design record; and not every cited design is approved: docs/design/lld/example.md (needs Status: Approved)) (a human's step: see Next)"
+      },
+      "file": "aidlc/tasks/task-2-port-parser.md",
+      "id": 2,
+      "last_review": null,
+      "status": "in_progress (2026-11-12)",
+      "title": ""
+    }
+  ],
+  "uncommitted": [
+    {
+      "path": "aidlc/tasks/task-2-port-parser.md",
+      "status": "??"
+    }
+  ]
+}

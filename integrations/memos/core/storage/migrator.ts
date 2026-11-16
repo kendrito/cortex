@@ -98,17 +98,17 @@ export function runMigrations(db: StorageDb, dir: string = defaultMigrationsDir(
   const applied: MigrationsResult["applied"] = [];
   let skipped = 0;
 
-  // better-sqlite3 ≥ v11 enables SQLITE_DBCONFIG_DEFENSIVE by default, which
+  // `openDb` turns SQLITE_DBCONFIG_DEFENSIVE on (where the runtime can), which
   // blocks writes to `sqlite_master` even when `PRAGMA writable_schema=ON`.
   // A handful of migrations need that (e.g. 012 swaps CHECK constraints
   // in-place). Migration files are shipped with the plugin and never user
-  // input, so turning unsafe mode on for the migration phase is safe.
-  // `.unsafeMode()` may not be toggled inside a transaction, so we flip it
-  // at the outer boundary.
+  // input, so relaxing defensive mode for the migration phase is safe. We
+  // flip it at the outer boundary, outside any transaction, and always turn
+  // it back on afterwards.
   const needsUnsafe = allFiles.some(
     (f) => !appliedVersions.has(f.version) && migrationNeedsUnsafeMode(f.fullPath),
   );
-  if (needsUnsafe) db.raw.unsafeMode(true);
+  if (needsUnsafe) db.setDefensive(false);
 
   try {
     for (const file of allFiles) {
@@ -146,7 +146,7 @@ export function runMigrations(db: StorageDb, dir: string = defaultMigrationsDir(
       });
     }
   } finally {
-    if (needsUnsafe) db.raw.unsafeMode(false);
+    if (needsUnsafe) db.setDefensive(true);
   }
 
   ensureHubSharingSearchColumns(db);

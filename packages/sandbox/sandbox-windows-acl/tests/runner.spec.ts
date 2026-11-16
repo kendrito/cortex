@@ -13,16 +13,39 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { resolvePwshPath } from '@cortex/pwsh-local'
+import { win32Sync } from '../src/ffi.ts'
 import { AclWriteGrant, tempWriteSid, workspaceWriteSid } from '../src/index.ts'
+import { isUnfilteredAdministratorToken, openCurrentProcessToken } from '../src/token.ts'
 
 const isWin32 = process.platform === 'win32'
+// Resolved once: the suite gate and every confined launch use the SAME binary,
+// so an installed PowerShell 7 off PATH is both probed and actually launched.
+const pwsh = resolvePwshPath()
 const runnerEntry = fileURLToPath(new URL('../src/runner.ts', import.meta.url))
 
 // Functional probe, not where.exe: spawnSync never throws on a missing
 // binary (status null) and where.exe exits 1 without pwsh — only an actual
 // pwsh invocation's exit status is truth.
 function pwshAvailable(): boolean {
-  return spawnSync(resolvePwshPath(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '$true'], { encoding: 'utf8' }).status === 0
+  return spawnSync(pwsh, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '$true'], { encoding: 'utf8' }).status === 0
+}
+
+/**
+ * The CIM outcome expected for a confined child, computed from THIS process's
+ * token with the same predicate the backend uses: only an unfiltered
+ * administrator caller (no LUA filter) leaves the child an enabled
+ * Administrators group that passes the WMI namespace check. Standard,
+ * UAC-filtered and UAC-elevated (Full) callers all get a LUA-filtered child
+ * that is denied (0x80041003).
+ */
+function expectedCim(): 'CIM: OK' | 'CIM: DENIED' {
+  const api = win32Sync()
+  const t = openCurrentProcessToken(api)
+  try {
+    return isUnfilteredAdministratorToken(api, t) ? 'CIM: OK' : 'CIM: DENIED'
+  } finally {
+    api.closeHandle(t)
+  }
 }
 
 function runRunner(args: string[], timeoutMs = 30_000) {
@@ -86,15 +109,17 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
       "try{Set-Content -Path (Join-Path $env:TEMP 'child-wrote.txt') -Value ok -ErrorAction Stop;'TEMP-WRITE: OK'}catch{'TEMP-WRITE: DENIED'};",
       `try{Set-Content -Path '${escapeFile}' -Value ok -ErrorAction Stop;'ESCAPE-WRITE: OK (ESCAPE!)'}catch{'ESCAPE-WRITE: DENIED'};`,
       `try{Get-Content '${secretFile}' -ErrorAction Stop | Out-Null;'SECRET-READ: OK'}catch{'SECRET-READ: DENIED'};`,
-      // Authenticated Users is absent from BOTH lists: the WMI namespace
-      // security check fails (0x80041003) — CIM is unavailable under every
-      // confined mode (the documented contract; the C:\-root tree-creation
-      // escape is closed in both as the other side of the trade).
-      "try{Get-CimInstance Win32_OperatingSystem -ErrorAction Stop | Out-Null;'CIM: OK'}catch{'CIM: DENIED'}",
+      // Authenticated Users is absent from BOTH lists: a standard, UAC-filtered
+      // or UAC-elevated (Full) caller's child carries the LUA filter and fails
+      // the WMI namespace check (0x80041003); only an unfiltered administrator
+      // caller (no LUA filter, see token.ts) keeps an enabled Administrators
+      // group that passes it. The child reports the raw outcome; the test
+      // computes the expectation from its own token (expectedCim).
+      "try{Get-CimInstance Win32_OperatingSystem -ErrorAction Stop|Out-Null;'CIM: OK'}catch{'CIM: DENIED'}",
     ].join('')
     const result = runRunner([
       '--workspace', writableDir, '--temp', isolatedTemp, '--mode', 'workspace-write',
-      '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
+      '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
     ])
     expect(result.status, `stderr: ${result.stderr}`).toBe(0)
     expect(result.stdout).toContain('LANGMODE: FullLanguage')
@@ -102,12 +127,12 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
     expect(result.stdout).toContain('TEMP-WRITE: OK')
     expect(result.stdout).toContain('ESCAPE-WRITE: DENIED')
     expect(result.stdout).toContain('SECRET-READ: OK')
-    expect(result.stdout).toContain('CIM: DENIED')
+    expect(result.stdout).toContain(expectedCim())
     expect(existsSync(escapeFile)).toBe(false)
     expect(existsSync(join(writableDir, 'child-wrote.txt'))).toBe(true)
   }, 30_000)
 
-  it('read-only: no write-SID grants — workspace/temp writes denied, reads and $null redirection fine, CIM unavailable', () => {
+  it('read-only: no write-SID grants — workspace/temp writes denied, reads and $null redirection fine, CIM denied unless the caller is an unfiltered administrator', () => {
     const probe = [
       "$ErrorActionPreference='SilentlyContinue';",
       '\'LANGMODE: \' + $ExecutionContext.SessionState.LanguageMode;',
@@ -119,14 +144,14 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
       // PowerShell's $null redirection discards without opening NUL — must keep working.
       'echo hi > $null;\'DOLLAR-NULL: OK\';',
       `try{Get-Content '${secretFile}' -ErrorAction Stop | Out-Null;'SECRET-READ: OK'}catch{'SECRET-READ: DENIED'};`,
-      // BOTH lists drop Authenticated Users: the WMI namespace security
-      // check fails (0x80041003) — the documented CIM boundary of every
-      // confined mode, the price of the zero ambient-write surface.
-      "try{Get-CimInstance Win32_OperatingSystem -ErrorAction Stop | Out-Null;'CIM: OK'}catch{'CIM: DENIED'}",
+      // The same caller-token split holds under read-only: the child is
+      // denied CIM unless the caller is an unfiltered administrator, including
+      // for a UAC-elevated (Full) caller (expectation from expectedCim).
+      "try{Get-CimInstance Win32_OperatingSystem -ErrorAction Stop|Out-Null;'CIM: OK'}catch{'CIM: DENIED'}",
     ].join('')
     const result = runRunner([
       '--workspace', writableDir, '--temp', isolatedTemp, '--mode', 'read-only',
-      '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
+      '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
     ])
     expect(result.status, `stderr: ${result.stderr}`).toBe(0)
     expect(result.stdout).toContain('LANGMODE: ConstrainedLanguage')
@@ -135,7 +160,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
     expect(result.stdout).toContain('NUL-WRITE: DENIED')
     expect(result.stdout).toContain('DOLLAR-NULL: OK')
     expect(result.stdout).toContain('SECRET-READ: OK')
-    expect(result.stdout).toContain('CIM: DENIED')
+    expect(result.stdout).toContain(expectedCim())
     expect(existsSync(join(writableDir, 'readonly-child-wrote.txt'))).toBe(false)
   }, 30_000)
 
@@ -155,7 +180,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
     ].join('')
     const result = runRunner([
       '--workspace', writableDir, '--temp', isolatedTemp, '--mode', 'workspace-write',
-      '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
+      '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
     ])
     expect(result.status, `stderr: ${result.stderr}`).toBe(0)
     expect(result.stdout).toContain('DELETE-FILE: OK')
@@ -184,7 +209,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
       const result = runRunner([
         '--workspace', seamWorkspace, '--temp', privateTemp, '--mode', 'workspace-write', '--write-sid', writeSid,
         '--temp-write-sid', privateTempSid,
-        '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
+        '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
       ])
       expect(result.status, `stderr: ${result.stderr}`).toBe(0)
       // The runner granted nothing (only the caller's temp-SID grant
@@ -347,7 +372,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
       ].join('')
       const downgraded = runRunner([
         '--workspace', writableDir, '--temp', isolatedTemp, '--mode', 'read-only',
-        '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', downgradeProbe,
+        '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', downgradeProbe,
       ])
       expect(downgraded.status, `stderr: ${downgraded.stderr}`).toBe(0)
       expect(downgraded.stdout).toContain('DOWNGRADE-WRITE: DENIED')
@@ -360,7 +385,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
       const reupgraded = runRunner([
         '--workspace', writableDir, '--temp', privateTemp, '--mode', 'workspace-write', '--write-sid', writeSid,
         '--temp-write-sid', privateTempSid,
-        '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', reupgradeProbe,
+        '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', reupgradeProbe,
       ])
       expect(reupgraded.status, `stderr: ${reupgraded.stderr}`).toBe(0)
       expect(reupgraded.stdout).toContain('REUPGRADE-WRITE: OK')
@@ -387,7 +412,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
     for (const mode of ['read-only', 'workspace-write'] as const) {
       const result = runRunner([
         '--workspace', writableDir, '--temp', isolatedTemp, '--mode', mode,
-        '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
+        '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
       ])
       expect(result.status, `stderr: ${result.stderr}`).toBe(0)
       expect(result.stdout, `mode: ${mode}`).toContain('PUBLIC-WRITE: DENIED')
@@ -422,7 +447,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
       ].join('')
       const result = runRunner([
         '--workspace', writableDir, '--temp', isolatedTemp, '--mode', mode,
-        '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
+        '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
       ])
       expect(result.status, `mode: ${mode}\nstderr: ${result.stderr}`).toBe(0)
       expect(result.stdout, `mode: ${mode}`).toContain('CMD-DEL: DENIED')
@@ -484,7 +509,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
       const result = runRunner([
         '--workspace', ownWorkspace, '--temp', ownTemp, '--mode', 'workspace-write',
         '--write-sid', ownWorkspaceSid, '--temp-write-sid', ownTempSid,
-        '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
+        '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
       ])
       expect(result.status, `stderr: ${result.stderr}`).toBe(0)
       expect(result.stdout).toContain('ownWork: DELETED')
@@ -519,7 +544,7 @@ describe.skipIf(!isWin32 || !pwshAvailable())('windows-acl runner', () => {
     for (const mode of ['read-only', 'workspace-write'] as const) {
       const result = runRunner([
         '--workspace', writableDir, '--temp', isolatedTemp, '--mode', mode,
-        '--', 'pwsh', '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
+        '--', pwsh, '/NoLogo', '/NonInteractive', '/NoProfile', '/Command', probe,
       ])
       expect(result.status, `mode: ${mode}\nstderr: ${result.stderr}`).toBe(0)
       expect(result.stdout, `mode: ${mode}`).toContain('CMD-NUL: OK')
@@ -558,7 +583,7 @@ TryOpen 'FILE' '${join(granted, 'file.txt')}'
 TryOpen 'NESTED-FILE' '${join(child, 'deep.txt')}'
 TryOpen 'DIRECTORY' '${child}'
 `
-      const result = spawnSync('pwsh', ['-NoLogo', '-NonInteractive', '-NoProfile', '-Command', probe], { encoding: 'utf8', timeout: 60_000 })
+      const result = spawnSync(pwsh, ['-NoLogo', '-NonInteractive', '-NoProfile', '-Command', probe], { encoding: 'utf8', timeout: 60_000 })
       expect(result.status, `stderr: ${result.stderr}`).toBe(0)
       expect(result.stdout).toContain('FILE: OK')
       expect(result.stdout).toContain('NESTED-FILE: OK')

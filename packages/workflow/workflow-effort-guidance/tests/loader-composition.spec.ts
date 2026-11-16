@@ -16,7 +16,7 @@ import { Context } from '@cortex/cordis'
 import Loader from '@cortex/cordis-plugin-loader'
 import Include from '@cortex/cordis-plugin-include'
 import * as llmPlugin from '@cortex/llm'
-import { ReasoningEffortId, createUserMessage } from '@cortex/llm'
+import { ReasoningEffortId, createUserMessage, type LlmModelReasoningInfo } from '@cortex/llm'
 import * as sessionPlugin from '@cortex/session'
 import { SessionId } from '@cortex/session'
 import type { SessionEvent } from '@cortex/session'
@@ -38,6 +38,16 @@ const MARKER = 'configured for workflow-first execution'
 const TOOL_MARKER = 'ONLY when the user explicitly asks for a workflow'
 /** Model-facing workflow tool name registered by `@cortex/tool-workflow`. */
 const WORKFLOW_TOOL = 'workflow'
+/**
+ * Reasoning metadata of the scripted route: the loop sends the recorded
+ * selection's effort, which the LLM runtime admits only when the model declares it.
+ */
+const MOCK_REASONING: LlmModelReasoningInfo = {
+  efforts: [
+    { id: ReasoningEffortId('high'), name: 'High' },
+    { id: ReasoningEffortId(guidancePlugin.WORKFLOWS_EFFORT), name: 'Workflows' },
+  ],
+}
 
 let context: Context | undefined
 let root: string | undefined
@@ -174,7 +184,7 @@ describe('workflow-effort guidance Loader composition', () => {
 
   it('logs the workflow-first policy in the system prompt only while the durable selection names the workflows effort', async () => {
     const ctx = await loadComposition()
-    const adapter = new MockAdapter([textResponse('Orchestrating.'), textResponse('Direct answer.')])
+    const adapter = new MockAdapter([textResponse('Orchestrating.'), textResponse('Direct answer.')], MOCK_REASONING)
     ctx.llm.registerAdapter(['mock'], adapter)
 
     const selected = await runTurn(ctx, adapter, guidancePlugin.WORKFLOWS_EFFORT)

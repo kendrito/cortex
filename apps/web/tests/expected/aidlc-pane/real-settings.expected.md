@@ -1,0 +1,223 @@
+- dialog "AIDLC settings for this repo":
+  - button "Close the settings"
+  - heading "AIDLC settings for this repo" [level=2]
+  - region "Preset":
+    - heading "Preset" [level=3]
+    - radiogroup "Preset":
+      - radio "Light"
+      - text: Light Three checks that only warn, no required documents and no sign-offs. The most hands-off.
+      - radio "Balanced" [checked]
+      - text: Balanced Every phase is checked and most checks block. Design documents need an approved status.
+      - radio "Strict" [disabled]
+      - text: Strict Every check blocks, every document is required and the design needs a person's sign-off. Strict numbers requirements by component, and this repo lists no components yet. Add [[components.list]] entries to aidlc/aidlc.config.toml first, then choose Strict.
+      - radio "Custom" [disabled]
+      - text: "Custom Your own mix: a value below differs from the preset."
+  - region "Mode":
+    - heading "Mode" [level=3]
+    - radiogroup "Mode":
+      - radio "Process only"
+      - text: Process only Checks and documents, no agent team.
+      - radio "With agent team" [checked]
+      - text: With agent team Checks and documents, and an agent team does the work.
+      - radio "With workflows" [disabled]
+      - text: With workflows Not available in Cortex yet.
+  - region "Checkpoints":
+    - heading "Checkpoints" [level=3]
+    - text: Intake
+    - radiogroup "Intake":
+      - radio "Blocks" [checked]
+      - text: Blocks
+      - radio "Warns"
+      - text: Warns
+      - radio "Off"
+      - text: "Off"
+    - text: Design
+    - radiogroup "Design":
+      - radio "Blocks"
+      - text: Blocks
+      - radio "Warns" [checked]
+      - text: Warns
+      - radio "Off"
+      - text: "Off"
+    - text: Planning
+    - radiogroup "Planning":
+      - radio "Blocks" [checked]
+      - text: Blocks
+      - radio "Warns"
+      - text: Warns
+      - radio "Off"
+      - text: "Off"
+    - text: Implementation
+    - radiogroup "Implementation":
+      - radio "Blocks" [checked]
+      - text: Blocks
+      - radio "Warns"
+      - text: Warns
+      - radio "Off"
+      - text: "Off"
+    - text: Validation
+    - radiogroup "Validation":
+      - radio "Blocks"
+      - text: Blocks
+      - radio "Warns" [checked]
+      - text: Warns
+      - radio "Off"
+      - text: "Off"
+    - text: Integration
+    - radiogroup "Integration":
+      - radio "Blocks" [checked]
+      - text: Blocks
+      - radio "Warns"
+      - text: Warns
+      - radio "Off"
+      - text: "Off"
+    - text: Deploy readiness
+    - radiogroup "Deploy readiness":
+      - radio "Blocks"
+      - text: Blocks
+      - radio "Warns" [checked]
+      - text: Warns
+      - radio "Off"
+      - text: "Off"
+    - text: Audit
+    - radiogroup "Audit":
+      - radio "Blocks" [checked]
+      - text: Blocks
+      - radio "Warns"
+      - text: Warns
+      - radio "Off"
+      - text: "Off"
+  - region "Required documents":
+    - heading "Required documents" [level=3]
+    - text: High-level design
+    - radiogroup "High-level design":
+      - radio "Required" [checked]
+      - text: Required
+      - radio "Optional"
+      - text: Optional
+      - radio "Off"
+      - text: "Off"
+    - text: Low-level design
+    - radiogroup "Low-level design":
+      - radio "Required" [checked]
+      - text: Required
+      - radio "Optional"
+      - text: Optional
+      - radio "Off"
+      - text: "Off"
+    - text: Architecture decision records
+    - radiogroup "Architecture decision records":
+      - radio "Required" [checked]
+      - text: Required
+      - radio "Optional"
+      - text: Optional
+      - radio "Off"
+      - text: "Off"
+    - text: Runbook
+    - radiogroup "Runbook":
+      - radio "Required"
+      - text: Required
+      - radio "Optional" [checked]
+      - text: Optional
+      - radio "Off"
+      - text: "Off"
+    - text: Agent handoff
+    - radiogroup "Agent handoff":
+      - radio "Required"
+      - text: Required
+      - radio "Optional" [checked]
+      - text: Optional
+      - radio "Off"
+      - text: "Off"
+    - text: Hotfix record
+    - radiogroup "Hotfix record":
+      - radio "Required"
+      - text: Required
+      - radio "Optional" [checked]
+      - text: Optional
+      - radio "Off"
+      - text: "Off"
+    - text: Traceability matrix
+    - radiogroup "Traceability matrix":
+      - radio "Required" [checked]
+      - text: Required
+      - radio "Optional"
+      - text: Optional
+      - radio "Off"
+      - text: "Off"
+    - text: Review records
+    - radiogroup "Review records":
+      - radio "Required"
+      - text: Required
+      - radio "Optional" [checked]
+      - text: Optional
+      - radio "Off"
+      - text: "Off"
+  - region "Reviews and approvals":
+    - heading "Reviews and approvals" [level=3]
+    - group "Needs a person's sign-off":
+      - text: Needs a person's sign-off Checked gates wait for a person before they pass.
+      - checkbox "Design"
+      - text: Design
+      - checkbox "Implementation"
+      - text: Implementation
+      - checkbox "Validation"
+      - text: Validation
+      - checkbox "Integration"
+      - text: Integration
+    - text: Design approval before building
+    - radiogroup "Design approval before building":
+      - radio "Off"
+      - text: "Off"
+      - radio "Approved status on design docs" [checked]
+      - text: Approved status on design docs
+      - radio "A person's sign-off record"
+      - text: A person's sign-off record
+  - region "More":
+    - heading "More" [level=3]
+    - text: Test results file
+    - textbox "Test results file": build/junit.xml
+    - text: "A path or a pattern, for example build/junit.xml. Empty: none."
+    - group "Prompt log":
+      - text: Prompt log
+      - checkbox "Keep a log of prompts in aidlc/prompt" [checked]
+      - text: Keep a log of prompts in aidlc/prompt
+      - checkbox "Keep full responses in git"
+      - text: Keep full responses in git
+    - text: Audit rules start on
+    - textbox "Audit rules start on": {{date}}
+    - text: "Empty: the audit completion rules are off."
+    - term: Source folders
+    - definition: src/
+    - term: Test folders
+    - definition: tests/
+    - term: Requirements folder
+    - definition: docs/requirements/
+    - term: High-level designs folder
+    - definition: docs/design/hld/
+    - term: Low-level designs folder
+    - definition: docs/design/lld/
+    - term: Architecture decisions folder
+    - definition: docs/architecture/
+    - term: Runbooks folder
+    - definition: docs/operations/
+    - term: Traceability matrix
+    - definition: docs/verification/RTM.md
+    - term: Traceability waivers
+    - definition: docs/verification/RTM-waivers.md
+    - term: Review records folder
+    - definition: aidlc/reviews/
+    - term: AIDLC folder
+    - definition: aidlc/
+    - term: Requirement ID format
+    - definition: "REQ-\\d{3}"
+    - term: Test ID format
+    - definition: "TEST-(UNIT|INT|E2E)-\\d{4}"
+    - term: Task ID format
+    - definition: task-\d+-[a-z0-9-]+
+    - term: Commit prefix
+    - definition: "Task \\d+:"
+    - text: Edit aidlc/aidlc.config.toml to change.
+  - paragraph: Saved in aidlc/aidlc.config.toml in this repo. Every chat in this repo uses it.
+  - button "Cancel"
+  - button "Save"

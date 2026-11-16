@@ -228,9 +228,9 @@ export function createBrainReader(db: StorageDb) {
       namespacesNextCursor: rows.length > NAMESPACE_LIMIT ? encodeCursor("namespaces", scope.args, selected.at(-1)!.namespace_key) : null };
   }
   return {
-    summary: (query: BrainSummaryQuery = {}) => db.raw.transaction(() => summary(query)).deferred(),
-    page: (query: BrainPageQuery) => db.raw.transaction(() => page(query)).deferred(),
-    edges: (query: BrainEdgeQuery) => db.raw.transaction(() => edgePage(query)).deferred(),
+    summary: (query: BrainSummaryQuery = {}) => db.tx(() => summary(query), "deferred"),
+    page: (query: BrainPageQuery) => db.tx(() => page(query), "deferred"),
+    edges: (query: BrainEdgeQuery) => db.tx(() => edgePage(query), "deferred"),
   };
 }
 

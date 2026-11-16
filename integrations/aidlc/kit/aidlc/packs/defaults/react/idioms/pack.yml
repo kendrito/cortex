@@ -1,0 +1,11 @@
+schema_version: 1
+id: "react/idioms"
+version: "1.0.0"
+summary: "React and TypeScript conventions and failure modes."
+applies_to:
+  - "frontend"
+  - "react"
+  - "typescript"
+requires_packs:
+  - "core/engineering-contract"
+budget_hint_bytes: 3000

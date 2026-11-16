@@ -1,0 +1,85 @@
+# The bounded developer/tester repair loop.
+#
+# The developer and the tester are separate nodes with separate write scopes,
+# so the actor that wrote the code is not the actor that certifies it. A
+# developer who could edit the tests could close a failure by editing the
+# oracle, which terminates the loop for the wrong reason.
+#
+# `test-author` writes tests from the contract; `developer` writes code. Their
+# scopes are disjoint and each is denied the other's, which is what makes the
+# separation real rather than advisory.
+#
+# `requires_tools` (Task 85) names what each node cannot do without, so the
+# router never staffs it with an agent that declares the capability but
+# lacks the tool: `verify` must run the suite, so it goes to the tester, not
+# to the test author who shares the `testing` capability but has no shell.
+
+schema_version: 1
+id: "implement-and-repair"
+version: "1.1.0"
+summary: "Implement, verify independently, repair within a bounded budget."
+
+budgets:
+  # Three attempts, then the run stops with the last failure attached. A loop
+  # that never gives up burns a budget with nothing to show.
+  max_attempts_per_node: 3
+  max_concurrent_nodes: 2
+  max_wall_clock_seconds: 1800
+
+nodes:
+  - id: "plan"
+    capability: "planning"
+    summary: "Turn the request into a task file with checkable criteria."
+    requires_tools:
+      - "write"
+    inputs: []
+    outputs:
+      - "task"
+    write_scope:
+      - "aidlc/tasks/**"
+
+  - id: "test-author"
+    capability: "testing"
+    summary: "Write tests from the acceptance criteria, not the implementation."
+    requires_tools:
+      - "write"
+    inputs:
+      - "task"
+    outputs:
+      - "tests"
+    write_scope:
+      - "tests/**"
+
+  - id: "developer"
+    capability: "python"
+    summary: "Implement until the tests pass. Never edit a test to make it pass."
+    requires_tools:
+      - "write"
+      - "run-tests"
+    inputs:
+      - "task"
+      - "tests"
+    outputs:
+      - "implementation"
+    write_scope:
+      - "src/**"
+
+  - id: "verify"
+    capability: "testing"
+    summary: "Run the suite in a clean checkout and report exactly what happened."
+    requires_tools:
+      - "run-tests"
+    inputs:
+      - "implementation"
+    outputs:
+      - "test-report"
+    write_scope: []
+
+  - id: "classify"
+    capability: "analysis"
+    summary: "Defect, flake, environment, or bad test — with the evidence."
+    inputs:
+      - "test-report"
+    outputs:
+      - "diagnosis"
+    write_scope: []

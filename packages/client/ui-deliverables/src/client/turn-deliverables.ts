@@ -4,6 +4,8 @@
  * changed files from the Host's recorded git summary, and deliveries from
  * `present`; never from presentation data or the closing prose.
  */
+import { parsePatch, PatchParseError, type PatchOperation } from '@cortex/fs-patch'
+import type { ContentBlock } from '@cortex/llm'
 import { isAppendSurfaceEvent } from '@cortex/session/surface'
 import type { TurnTailOwnerProps } from '@cortex/client-ui-chat/client'
 import type { ConversationNodeDefinition } from '@cortex/client-ui-conversation/client'
@@ -19,7 +21,6 @@ export interface PresentedPath extends PresentedFile {
 }
 
 interface ProducedPath {
-  readonly seq: number
   readonly path: string
 }
 
@@ -42,20 +43,31 @@ declare module '@cortex/client-ui-conversation/client' {
   }
 }
 
+/**
+ * Files one supported mutation call can produce, in operation order. A null
+ * entry is an operation that leaves no file behind (an `apply_patch` deletion);
+ * it keeps the operation index so a stopped patch can be cut at its count.
+ */
+interface MutationCall {
+  readonly paths: readonly (string | null)[]
+  /** Whether a successful result may report a stopped `apply_patch` commit. */
+  readonly patch: boolean
+}
+
 interface DeliverablesState extends DeliverablesTurnData {
   readonly turn: number
-  readonly calls: ReadonlyMap<string, string | null>
+  readonly calls: ReadonlyMap<string, MutationCall | null>
 }
 
 /**
- * Extract the path from a supported first-party mutation call. Session
+ * Extract the paths from a supported first-party mutation call. Session
  * `tool/call` events are root calls; PTC dispatch children do not enter this
  * Definition independently.
  * @param name - wire tool name.
  * @param argsRaw - model-produced JSON arguments.
- * @returns the mutation path, or null when the call is not a supported mutation.
+ * @returns the call's produced-path candidates, or null when the call is not a supported mutation.
  */
-function mutationPath(name: string, argsRaw: string): string | null {
+function mutationCall(name: string, argsRaw: string): MutationCall | null {
   let args: unknown
   try {
     args = JSON.parse(argsRaw) as unknown
@@ -65,14 +77,72 @@ function mutationPath(name: string, argsRaw: string): string | null {
   if (!isRecord(args)) return null
   switch (name) {
     case 'write':
-      return typeof args.content === 'string' ? pathValue(args.file_path) : null
+      return single(typeof args.content === 'string' ? pathValue(args.file_path) : null)
     case 'edit':
-      return validEditArgs(args) ? pathValue(args.file_path) : null
+      return single(validEditArgs(args) ? pathValue(args.file_path) : null)
     case 'str_replace_editor':
-      return editorMutationPath(args)
+      return single(editorMutationPath(args))
+    case 'apply_patch':
+      return patchMutationCall(args.input)
     default:
       return null
   }
+}
+
+/** One-file mutation call, or null when the call names no valid path. */
+function single(path: string | null): MutationCall | null {
+  return path === null ? null : { paths: [path], patch: false }
+}
+
+/**
+ * Paths an `apply_patch` call can produce, parsed by the same `parsePatch` the
+ * executor uses: an added file, an updated file, or the destination of a move.
+ * A deletion produces nothing. Syntax the executor rejects before changing any
+ * file yields no call, so it lists nothing.
+ * @param input - the model's patch text argument.
+ * @returns one entry per patch operation, or null for a non-string or invalid patch.
+ */
+function patchMutationCall(input: unknown): MutationCall | null {
+  if (typeof input !== 'string') return null
+  let operations: PatchOperation[]
+  try {
+    operations = parsePatch(input)
+  } catch (error) {
+    if (error instanceof PatchParseError) return null
+    throw error
+  }
+  if (operations.length === 0) return null
+  return {
+    patch: true,
+    paths: operations.map(operation => operation.kind === 'delete'
+      ? null
+      : pathValue(operation.kind === 'update' ? operation.moveTo ?? operation.path : operation.path)),
+  }
+}
+
+/**
+ * `tool-fs` renders a commit that stopped early (a failed, uncertain or
+ * cancelled operation) with this first line; operations run in patch order and
+ * stop at the first one that does not complete, so the completed ones are the
+ * first `N`. A complete commit starts with `Success.` instead.
+ */
+const PATCH_STOPPED_RE = /^Patch stopped after (\d+) of \d+ operations\./u
+
+/**
+ * Paths a successful result confirms for its call: every candidate, except
+ * that a stopped `apply_patch` commit keeps only its completed operations.
+ * @param call - candidates recorded at `tool/call`.
+ * @param content - the model-facing result blocks.
+ * @returns confirmed produced paths in operation order.
+ */
+function confirmedPaths(call: MutationCall, content: readonly ContentBlock[]): string[] {
+  let paths = call.paths
+  if (call.patch) {
+    const first = content.find((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
+    const stopped = first === undefined ? null : PATCH_STOPPED_RE.exec(first.text)
+    if (stopped !== null) paths = paths.slice(0, Number(stopped[1]))
+  }
+  return paths.filter((path): path is string => path !== null)
 }
 
 /** Validate the fields that an `edit` execution requires. */
@@ -122,8 +192,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * Files produced by one Turn data value.
  *
- * The source is the arguments of successful `write`, `edit`, and mutating
- * `str_replace_editor` calls, not the closing prose: a produced file must be
+ * The source is the arguments of successful `write`, `edit`, mutating
+ * `str_replace_editor`, and `apply_patch` calls (added and updated files and
+ * move destinations; for a stopped patch only its completed operations), not
+ * the closing prose: a produced file must be
  * listed whether or not the model remembered to name it. Reads, unsupported
  * tools, malformed calls, and failed results contribute nothing. Paths keep
  * first-seen order and appear once, so a file written and then edited in the
@@ -131,20 +203,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *
  * The Conversation Location index owns turn membership before this function
  * runs, so paths cannot spill across turns and this derivation does not infer
- * boundaries from neighboring presentation Nodes.
+ * boundaries from neighboring presentation Nodes. Mutations settled after the
+ * closing reply are included, matching {@link presentedForClosing}.
  * @param data - engine-published Deliverables data for one Turn.
- * @param seq - closing Assistant seq; later Tool settlements are excluded.
  * @returns Produced paths in first-seen order; empty when the turn wrote nothing.
  */
 export function producedForClosing(
   data: Readonly<DeliverablesTurnData> | undefined,
-  seq = Number.POSITIVE_INFINITY,
 ): readonly string[] {
   if (data === undefined) return []
   const paths: string[] = []
   const seen = new Set<string>()
   for (const produced of data.produced) {
-    if (produced.seq > seq || seen.has(produced.path)) continue
+    if (seen.has(produced.path)) continue
     seen.add(produced.path)
     paths.push(produced.path)
   }
@@ -157,7 +228,7 @@ export function producedForClosing(
  * @returns Produced paths as the component's match, or null to decline before mount.
  */
 export function selectProducedFiles(owner: TurnTailOwnerProps): readonly string[] | null {
-  const paths = producedForClosing(owner.turn.data.get('deliverables'), owner.seq)
+  const paths = producedForClosing(owner.turn.data.get('deliverables'))
   return paths.length === 0 ? null : paths
 }
 
@@ -195,17 +266,19 @@ export const deliverablesDefinition: ConversationNodeDefinition<DeliverablesStat
       const calls = new Map(context.state.calls)
       calls.set(
         String(match.event.data.callId),
-        mutationPath(match.event.data.name, match.event.data.arguments),
+        mutationCall(match.event.data.name, match.event.data.arguments),
       )
       return { ...context.state, calls }
     }
     if (match.event.type !== 'tool/result') return context.state
     if (match.event.data.message.isError === true) return context.state
     const callId = String(match.event.data.message.source.callId)
-    const path = context.state.calls.get(callId)
-    return path === null || path === undefined
+    const call = context.state.calls.get(callId)
+    if (call === null || call === undefined) return context.state
+    const paths = confirmedPaths(call, match.event.data.message.content)
+    return paths.length === 0
       ? context.state
-      : { ...context.state, produced: [...context.state.produced, { seq: match.event.seq, path }] }
+      : { ...context.state, produced: [...context.state.produced, ...paths.map(path => ({ path }))] }
   },
   buildLocationData: (context, scope, previous) => {
     if (scope !== 'turn' || context.state === undefined) return null
@@ -238,15 +311,14 @@ export function changesForClosing(owner: TurnTailOwnerProps): ChangesTurnData | 
 }
 
 /**
- * Select the latest declaration of each path before the closing reply.
- * @param owner - closing turn and sequence.
+ * Select the latest declaration of each path in the closing turn, including
+ * declarations recorded after the closing reply.
+ * @param owner - closing turn.
  * @returns replayable deliveries in first-seen path order.
  */
 export function presentedForClosing(owner: TurnTailOwnerProps): PresentedPath[] {
   const files = new Map<string, PresentedPath>()
-  for (const file of owner.turn.data.get('deliverables')?.presented ?? []) {
-    if (file.seq < owner.seq) files.set(file.path, file)
-  }
+  for (const file of owner.turn.data.get('deliverables')?.presented ?? []) files.set(file.path, file)
   return [...files.values()]
 }
 

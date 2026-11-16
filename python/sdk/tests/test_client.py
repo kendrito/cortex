@@ -164,6 +164,7 @@ for line in sys.stdin:
     )
 
     with CortexHarness(
+        approval_requests=True,
         provider="litellm",
         model="configured-model",
         reasoning_effort="max",
@@ -210,6 +211,7 @@ for line in sys.stdin:
     assert dumped_env["CORTEX_SESSION_ROOT"] is None
     assert dumped_env["CORTEX_CORDIS_CONFIG"] is None
     assert json.loads(init_dump.read_text()) == {
+        "approvalRequests": True,
         "cwd": str(tmp_path),
         "provider": "litellm",
         "model": "configured-model",

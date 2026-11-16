@@ -4,6 +4,12 @@
  * @module @cortex/compaction-basic/types
  */
 
+declare module '@cortex/llm/types' {
+  interface LlmRequestPurposeMap {
+    'compaction': true
+  }
+}
+
 import type { LlmCallConfig } from '@cortex/llm'
 
 /** Policy fields shared by the default policy and exact model overrides. */

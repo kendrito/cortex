@@ -200,12 +200,27 @@ button.crumb:hover {
   padding-left: 8px;
 }
 
-/* figma .Tab 34:11442: 13/16 text (figma wt510, rendered 500). The 2px bar
-   reaches 1px past the tab's box to end flush with the header's bottom edge,
-   sitting over the rule. */
+@media (max-width: 767px) {
+  :global(html:not([data-platform])) .tabs {
+    padding-left: 0;
+  }
+}
+
+/* figma .Tab 34:11442: 13/16 text (figma wt510, rendered 500). The 16px text
+   line retains 9px below it. The press target extends 10px above the text
+   into the strip's top margin and 10px to each side, matching the inline
+   padding of the Sidebar tab chips (ui-dockkit `.tab`); negative margins keep
+   the layout box at its 25px row and text width. The 2px active bar spans the
+   text and reaches 1px past the tab's box to end flush with the header's
+   bottom edge, sitting over the rule. */
 .tab {
+  --cortex-tab-hit-inline: 10px;
+
   position: relative;
-  padding: 0 0 9px;
+  box-sizing: border-box;
+  min-height: 35px;
+  margin: -10px calc(-1 * var(--cortex-tab-hit-inline)) 0;
+  padding: 10px var(--cortex-tab-hit-inline) 9px;
   border: none;
   background: transparent;
   font-size: 13px;
@@ -218,9 +233,9 @@ button.crumb:hover {
 .tab::after {
   content: '';
   position: absolute;
-  right: 0;
+  right: var(--cortex-tab-hit-inline);
   bottom: -1px;
-  left: 0;
+  left: var(--cortex-tab-hit-inline);
   height: 2px;
   border-radius: 2px;
   background: transparent;
@@ -439,6 +454,12 @@ button.crumb:hover {
      composer stays above the pinned header on the extreme small-viewport
      overlap and the pinned header stays above the rail. */
   z-index: 7;
+  /* Takes the scroll body's free space whenever the transcript is shorter than
+     the scrollport, so the seat rests at the floor even when no View fills the
+     column. A sticky `bottom` only lifts a seat that would sit below the floor. */
+  margin-top: auto;
+  /* Scroll anchoring never selects composer content as its anchor. */
+  overflow-anchor: none;
   /* Input mask (figma 1205:27463): transcript fades out under a FIXED 36px
      band at the seat's top (the figma 24% of the resting ~150px composer),
      solid below — px stops, not %, so a growing draft only widens the solid

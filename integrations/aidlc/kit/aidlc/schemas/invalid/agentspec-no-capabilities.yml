@@ -1,0 +1,12 @@
+# expect: at least one capability
+# A spec with no capabilities can never be routed to; it is dead configuration.
+schema_version: 1
+id: "unroutable"
+name: "Unroutable"
+version: "1.0.0"
+role: "implementer"
+summary: "Declares no capabilities."
+capabilities: []
+permissions:
+  tools:
+    - "read"

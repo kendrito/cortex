@@ -7,16 +7,16 @@
  * @module @cortex/user-questions
  */
 
-import { Context } from '@cortex/cordis'
+import { Context, Service } from '@cortex/cordis'
 import type {} from '@cortex/agent'
 import { createUserMessage, HarnessError, type MessageId, type ToolCallId, type UserMessage } from '@cortex/llm'
 import type { Session } from '@cortex/session'
 import { scopeTarget } from '@cortex/scope'
 import { Remote, TypertRemoteService } from '@cortex/typert-protocol'
 import type { Agent } from '@cortex/agent'
-import type {} from '@cortex/session-projection'
+import type { ProjectionHandle } from '@cortex/session-projection'
 import z from '@cortex/schemastery'
-import { userQuestionProjectionDefinition } from './projection.ts'
+import { userQuestionProjectionDefinition, type UserQuestionProjectionState } from './projection.ts'
 import { TimedQuestionWait } from './timed-wait.ts'
 
 declare module '@cortex/cordis' {
@@ -75,17 +75,28 @@ function restoreUserQuestionError(reason: unknown): unknown {
 
 type QueuedReply = { messageId: MessageId; claimedTurn?: number }
 
+/**
+ * Whether an approval subject icon stays local: an inline `data:image/` source
+ * or a root-relative path on the serving origin (never a protocol-relative
+ * `//host` or `/\host` reference, an absolute URL, or a path with whitespace
+ * or backslashes that a browser could normalise into one).
+ * @param icon - Icon source named by the asker.
+ * @returns True when a UI may load it without contacting another host.
+ */
+function isLocalIconSource(icon: string): boolean {
+  if (/^data:image\//i.test(icon)) return true
+  return icon.startsWith('/') && !icon.startsWith('//') && !/[\s\\]/.test(icon)
+}
+
 /** `ctx.userQuestions`: validation plus the scoped answerer waterfall. */
 export class UserQuestionService extends TypertRemoteService {
   static Config = z.object({})
+  private userQuestionProjectionHandle: ProjectionHandle<UserQuestionProjectionState> | undefined
   private readonly waits = new Map<Agent, Map<ToolCallId, TimedQuestionWait>>()
   private readonly queuedReplies = new WeakMap<Session, Map<ToolCallId, QueuedReply>>()
 
   constructor(ctx: Context) {
     super(ctx, 'userQuestions')
-    ctx.inject(['sessionProjections'], (projectionCtx) => {
-      projectionCtx.sessionProjections.register(userQuestionProjectionDefinition)
-    })
     ctx.effect(() => () => {
       for (const calls of this.waits.values()) {
         for (const wait of calls.values()) wait.close(abortedQuestion())
@@ -128,6 +139,14 @@ export class UserQuestionService extends TypertRemoteService {
     calls.delete(callId)
   }
 
+  protected async [Service.init](): Promise<void> {
+    const binding = this.ctx.inject(['sessionProjections'], async (ctx) => {
+      this.userQuestionProjectionHandle = await ctx.sessionProjections.register(userQuestionProjectionDefinition)
+      return () => { this.userQuestionProjectionHandle = undefined }
+    })
+    if (this.ctx.get('sessionProjections') !== undefined) await binding
+  }
+
   private assertLiveRoot(agent: Agent): void {
     const agents = this.ctx.get('agents')
     if (agents === undefined || agents.get(agent.id) !== agent) {
@@ -144,8 +163,7 @@ export class UserQuestionService extends TypertRemoteService {
   }
 
   private continued(agent: Agent): readonly PendingUserQuestion[] {
-    const state = this.ctx.get('sessionProjections')?.stateOf(agent.session, 'userQuestions')
-    return (state?.questions.active ?? []).filter(question => question.state === 'continued')
+    return this.userQuestionProjectionHandle?.stateOf(agent.session).questions.active.filter(question => question.state === 'continued') ?? []
   }
 
   /**
@@ -293,26 +311,51 @@ export class UserQuestionService extends TypertRemoteService {
     }
     const agent = request.agent
     if (agent !== undefined) this.assertLiveRoot(agent)
-    // A presentation intent asserts two things the types cannot: that the
-    // named approve label is one of this question's own options, and that a
-    // plan-review carries the plan it is a review of. A UI honouring the
-    // intent answers with that label, and shows that detail as the plan, so
-    // either gap would put a choice the asker never offered — or an approval of
-    // something invisible — in front of the user. Caught at the asker, where
-    // the mistake is, rather than in each UI.
     for (const question of request.questions) {
       const intent = question.intent
       if (intent === undefined) continue
-      if (!(question.options ?? []).some(option => option.label === intent.approve)) {
-        throw new UserQuestionError(
-          `question ${question.id} declares intent ${intent.kind} whose approve label `
-          + `${JSON.stringify(intent.approve)} names none of its options`,
-          'BAD_INTENT')
+      const labels = intent.kind === 'approval'
+        ? [intent.approve, intent.reject, ...intent.always === undefined ? [] : [intent.always]]
+        : [intent.approve]
+      const options = question.options ?? []
+      const unoffered = labels.find(label => !options.some(option => option.label === label))
+      if (unoffered !== undefined) {
+        if (intent.kind === 'plan-review') {
+          throw new UserQuestionError(
+            `question ${question.id} declares intent ${intent.kind} whose approve label `
+            + `${JSON.stringify(intent.approve)} names none of its options`,
+            'BAD_INTENT')
+        }
+        throw new UserQuestionError(`question ${question.id} declares intent ${intent.kind} whose action label `
+          + `${JSON.stringify(unoffered)} names none of its options`, 'BAD_INTENT')
       }
       if (question.detail === undefined) {
-        throw new UserQuestionError(
-          `question ${question.id} declares intent ${intent.kind} without the detail it reviews`,
-          'BAD_INTENT')
+        const detail = intent.kind === 'approval' ? 'scope detail it requires' : 'detail it reviews'
+        throw new UserQuestionError(`question ${question.id} declares intent ${intent.kind} without the ${detail}`, 'BAD_INTENT')
+      }
+      if (intent.kind === 'approval') {
+        if (request.questions.length !== 1) {
+          throw new UserQuestionError(`approval presentation requires one question; received ${request.questions.length}`, 'BAD_INTENT')
+        }
+        if (question.multiSelect === true) {
+          throw new UserQuestionError(`approval question ${question.id} does not support multiSelect`, 'BAD_INTENT')
+        }
+        if (request.wait !== undefined) {
+          throw new UserQuestionError(`approval question ${question.id} requires a blocking request without wait`, 'BAD_INTENT')
+        }
+        if (new Set(labels).size !== labels.length) {
+          throw new UserQuestionError(`approval question ${question.id} requires distinct action labels; received ${JSON.stringify(labels)}`, 'BAD_INTENT')
+        }
+        if (options.length !== labels.length) {
+          throw new UserQuestionError(`approval question ${question.id} requires ${labels.length} options matching its actions; received ${options.length}`, 'BAD_INTENT')
+        }
+        // An approval card renders the subject icon as an image, so only inline
+        // data images or a same-origin path may be named: a card never fetches
+        // from another host.
+        const icon = intent.subject?.icon
+        if (icon !== undefined && !isLocalIconSource(icon)) {
+          throw new UserQuestionError(`approval question ${question.id} names a subject icon that is neither a data: image nor a same-origin path`, 'BAD_INTENT')
+        }
       }
     }
     const noAnswerer = () => Promise.reject(new UserQuestionError(

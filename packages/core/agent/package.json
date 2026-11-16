@@ -65,5 +65,9 @@
     "@cortex/util-values": "workspace:*",
     "@cortex/workspace": "workspace:*",
     "@cortex/cordis": "workspace:~"
+  },
+  "dependencies": {
+    "@cortex/brand": "workspace:*",
+    "zod": "^4.4.3"
   }
 }

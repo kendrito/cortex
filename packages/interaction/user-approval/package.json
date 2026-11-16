@@ -44,10 +44,12 @@
     "@cortex/scope": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/system-prompt": "workspace:*",
-    "@cortex/cordis": "workspace:~"
+    "@cortex/cordis": "workspace:~",
+    "@cortex/session-projection": "workspace:*"
   },
   "dependencies": {
-    "@cortex/schemastery": "workspace:~"
+    "@cortex/schemastery": "workspace:~",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@cortex/agent": "workspace:*",
@@ -57,6 +59,7 @@
     "@cortex/scope": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/system-prompt": "workspace:*",
-    "@cortex/cordis": "workspace:~"
+    "@cortex/cordis": "workspace:~",
+    "@cortex/session-projection": "workspace:*"
   }
 }

@@ -1,0 +1,28 @@
+- complementary "AIDLC":
+  - heading "workspace" [level=2]
+  - paragraph: workspace, standard profile
+  - button "AIDLC settings for this repo"
+  - list "Lifecycle phases":
+    - listitem "G-REQ Intake, hard gate, in progress": Intake
+    - listitem "G-DES Design, soft gate, not started": Design
+    - 'listitem "Design approval: not started"': Approval
+    - listitem "G-PLN Planning, hard gate, not started": Planning
+    - listitem "G-IMP Implementation, hard gate, not started": Implementation
+    - listitem "G-VAL Validation, soft gate, off in this profile": Validation
+    - listitem "G-MRG Integration, hard gate, not started": Integration
+    - listitem "G-DEP Deploy readiness, soft gate, not started": Deploy
+    - listitem "G-AUD Audit, hard gate, not started": Audit
+  - region "Now":
+    - text: Intake {{clock}}
+    - heading "Waiting for the next round" [level=3]
+    - text: Nothing needed from you.
+  - region "Tasks and agents":
+    - heading "Tasks" [level=3]
+    - 'button "Orchestrator, idle: Idle"': Orchestrator Idle
+    - paragraph: Tasks appear here once the design is approved and the plan is written.
+  - text: Requirements No requirements written yet. Last gate check never Kit 0.2.0, assisted
+  - button "Activity"
+  - text: {{n}} events No requirements yet Not checked yet
+  - button "Activity"
+  - status: AIDLC settings saved
+  - text: Waiting for the next round

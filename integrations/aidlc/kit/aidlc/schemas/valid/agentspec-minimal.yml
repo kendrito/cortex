@@ -1,0 +1,12 @@
+# The smallest AgentSpec that loads: a read-only analyst.
+# An empty tools list means "no tools", not "all tools" — the key is present.
+schema_version: 1
+id: "analyst"
+name: "Analyst"
+version: "1.0.0"
+role: "analyst"
+summary: "Reads the repository and reports findings."
+capabilities:
+  - "analysis"
+permissions:
+  tools: []

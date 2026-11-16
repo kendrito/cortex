@@ -1,11 +1,12 @@
 /**
- * Open and own a `better-sqlite3` database handle.
+ * Open and own a SQLite database handle (Node's built-in `node:sqlite`,
+ * through the `SqliteConnection` wrapper in `sqlite.ts`).
  *
  * Responsibilities of this module:
  *   1. Open the file with the right pragmas (WAL, foreign keys, busy timeout).
  *   2. Register custom functions we need across the codebase (none yet, but
  *      `cosine_sim` will land in `vector.ts`).
- *   3. Provide a stable `StorageDb` facade that hides `BetterSqlite3` from the
+ *   3. Provide a stable `StorageDb` facade that hides the engine from the
  *      rest of `core/`.
  *
  * This module **does not** run migrations — that's `migrator.ts`. Callers are
@@ -15,12 +16,17 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import BetterSqlite3 from "better-sqlite3";
-
 import { rootLogger } from "../logger/index.js";
+import { openSqlite, type TransactionMode } from "./sqlite.js";
 import type { OpenDbOptions, StorageDb, StorageStmt } from "./types.js";
 
 const log = rootLogger.child({ channel: "storage" });
+
+/**
+ * Page-cache size in KiB (negative = KiB). Matches the 16 MB default the
+ * storage layer was tuned with; SQLite's own default is 2 MB.
+ */
+const CACHE_SIZE_KIB = -16000;
 
 export function openDb(opts: OpenDbOptions): StorageDb {
   const { filepath, agent } = opts;
@@ -29,37 +35,32 @@ export function openDb(opts: OpenDbOptions): StorageDb {
   const busyTimeoutMs = opts.busyTimeoutMs ?? 5000;
   const synchronous = opts.synchronous ?? "NORMAL";
 
-  // Make sure the directory exists. better-sqlite3 errors out if it doesn't.
+  // Make sure the directory exists. SQLite cannot create missing parents.
   if (!readonly) {
     fs.mkdirSync(path.dirname(filepath), { recursive: true });
   }
 
-  const raw = new BetterSqlite3(filepath, {
-    readonly,
-    fileMustExist: readonly ? true : false,
-  });
+  const conn = openSqlite(filepath, { readonly });
 
   // Log open with operational metadata; nothing sensitive.
-  log.info("sqlite.open", { filepath, agent, readonly, wal, busyTimeoutMs });
+  log.info("sqlite.open", {
+    filepath, agent, readonly, wal, busyTimeoutMs, defensive: conn.defensiveSupported,
+  });
 
   if (!readonly) {
-    raw.pragma(`journal_mode = ${wal ? "WAL" : "DELETE"}`);
-    raw.pragma(`synchronous = ${synchronous}`);
-    raw.pragma("foreign_keys = ON");
-    raw.pragma("temp_store = MEMORY");
-    raw.pragma(`busy_timeout = ${busyTimeoutMs}`);
+    conn.exec(`PRAGMA journal_mode = ${wal ? "WAL" : "DELETE"}`);
+    conn.exec(`PRAGMA synchronous = ${synchronous}`);
+    conn.exec("PRAGMA foreign_keys = ON");
+    conn.exec("PRAGMA temp_store = MEMORY");
+    conn.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     // Better concurrency: stop readers from blocking writers briefly.
-    raw.pragma("wal_autocheckpoint = 1000");
+    conn.exec("PRAGMA wal_autocheckpoint = 1000");
   } else {
-    raw.pragma(`busy_timeout = ${busyTimeoutMs}`);
-    raw.pragma("foreign_keys = ON");
+    conn.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
+    conn.exec("PRAGMA foreign_keys = ON");
   }
+  conn.exec(`PRAGMA cache_size = ${CACHE_SIZE_KIB}`);
 
-  // We deliberately type the cache as `any` — the upstream Statement type is
-  // very particular about `BindParameters extends unknown[]`, which doesn't
-  // mix well with our agnostic StorageStmt facade. We re-type on the way out.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const stmtCache = new Map<string, any>();
   let ready = false;
   let closed = false;
 
@@ -70,7 +71,7 @@ export function openDb(opts: OpenDbOptions): StorageDb {
   }
 
   const db: StorageDb = {
-    raw,
+    raw: conn.raw,
     filepath,
     agent,
 
@@ -81,9 +82,8 @@ export function openDb(opts: OpenDbOptions): StorageDb {
     close(): void {
       if (closed) return;
       closed = true;
-      stmtCache.clear();
       try {
-        raw.close();
+        conn.close();
       } catch (err) {
         log.warn("sqlite.close.error", { filepath, err: serializeError(err) });
         return;
@@ -91,40 +91,26 @@ export function openDb(opts: OpenDbOptions): StorageDb {
       log.info("sqlite.close", { filepath, agent });
     },
 
-    tx<T>(fn: (d: StorageDb) => T): T {
+    tx<T>(fn: (d: StorageDb) => T, mode?: TransactionMode): T {
       ensureOpen();
-      // better-sqlite3's `.transaction()` handles BEGIN/COMMIT/ROLLBACK for us.
+      // BEGIN/COMMIT/ROLLBACK (or a savepoint when nested) live in the wrapper.
       // We hand the same `db` back so repos compose naturally.
-      const wrapped = raw.transaction(() => fn(db));
-      return wrapped();
+      return conn.transaction(() => fn(db), mode);
     },
 
     exec(sql: string): void {
       ensureOpen();
-      raw.exec(sql);
+      conn.exec(sql);
     },
 
     prepare<TArgs = unknown, TRow = unknown>(sql: string): StorageStmt<TArgs, TRow> {
       ensureOpen();
-      let stmt = stmtCache.get(sql);
-      if (!stmt) {
-        stmt = raw.prepare(sql);
-        stmtCache.set(sql, stmt);
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const s: any = stmt;
-      return {
-        run: (args?: TArgs) =>
-          (args === undefined ? s.run() : s.run(args as unknown)) as BetterSqlite3.RunResult,
-        get: (args?: TArgs) =>
-          (args === undefined ? s.get() : s.get(args as unknown)) as TRow | undefined,
-        all: (args?: TArgs) =>
-          (args === undefined ? s.all() : s.all(args as unknown)) as TRow[],
-        iterate: (args?: TArgs) =>
-          (args === undefined
-            ? s.iterate()
-            : s.iterate(args as unknown)) as IterableIterator<TRow>,
-      };
+      return conn.prepare<TArgs, TRow>(sql);
+    },
+
+    setDefensive(on: boolean): boolean {
+      ensureOpen();
+      return conn.setDefensive(on);
     },
   };
 

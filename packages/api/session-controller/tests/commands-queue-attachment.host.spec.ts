@@ -1,7 +1,9 @@
+import TypertRegistry from '@cortex/typert-registry'
+import SessionProjectionRegistry from '@cortex/session-projection'
 import { RemoteError } from '@cortex/typert-protocol'
 import { Context } from '@cortex/cordis'
 import AgentRegistry from '@cortex/agent'
-import type { Agent, Inbox, ModelSelectionRef } from '@cortex/agent'
+import type { Agent, Inbox } from '@cortex/agent'
 import { AttachmentError, AttachmentId } from '@cortex/attachment'
 import type { ImageAttachmentRef } from '@cortex/attachment'
 import { createAssistantMessage, createUserMessage, MessageId } from '@cortex/llm'
@@ -15,7 +17,7 @@ import { subagentIdentityProjectionDefinition } from '@cortex/subagent/src/proje
 import { describe, expect, it, vi } from 'vitest'
 import { ApiSessionAgentController } from '../src/agent.ts'
 import { SessionCommandController } from '../src/commands.ts'
-import { createInboxStub } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, createInboxStub } from '@cortex/agent-loop-testkit'
 import { installSessionReadTestServices, testSessionPersistence } from './test-remote.ts'
 
 declare module '@cortex/llm' {
@@ -36,9 +38,11 @@ async function commandHarness(
 }> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
+  await ctx.plugin(TypertRegistry)
   installSessionReadTestServices(ctx)
-  ctx.sessionProjections.register(subagentIdentityProjectionDefinition)
+  await ctx.sessionProjections.register(subagentIdentityProjectionDefinition)
   const sessionId = SessionId('commands-session')
   const ancestor = Session.create(SessionId('ancestor'))
   ancestor.append('subagent/descriptor', snapshotSubagentDescriptor({
@@ -82,32 +86,31 @@ async function commandHarness(
   const cancel = vi.fn()
   const agent = {
     id: session.id,
+    options: { provider: 'fixture', model: 'fixture-model' },
+    whenIdle: vi.fn(() => Promise.resolve()),
+    runMaintenance: async () => { throw new Error('unexpected maintenance') },
+    send: vi.fn(),
+    inject: vi.fn(),
     session,
+    model: unsupportedModel(),
     inbox,
     status: 'running',
     ctx,
     steer,
     followup: vi.fn(),
     cancel,
-  } as unknown as Agent
+  } satisfies Agent
   await ctx.agents.register(agent)
   ctx.provide('workspaceRegistry', { get: () => undefined, list: () => [] } as never)
   ctx.provide('agentDefaultModel', {
     currentSelection: () => ({ provider: 'fixture', model: 'fixture-model' }),
     saveSelection: () => Promise.resolve(),
   } as never)
-  const selection: ModelSelectionRef = {
-    current: { provider: 'fixture', model: 'fixture-model' },
-    assembled: undefined,
-  }
-  const agents = {
-    resolveAgent: (id: SessionId) => Promise.resolve(id === agent.id
-      ? { agent }
-      : { error: new RemoteError('session/not-found', 'missing', { sessionId: id }) }),
-    selectionFor: () => selection,
-    serializeImageAdmission: <Value>(_agent: Agent, operation: () => Promise<Value>) => operation(),
-    composeAgent: () => Promise.resolve({ setup: () => {} }),
-  } as unknown as ApiSessionAgentController
+  const agents = new ApiSessionAgentController(ctx)
+  vi.spyOn(agents, 'resolveAgent').mockImplementation(id => Promise.resolve(id === agent.id
+    ? { agent }
+    : { error: new RemoteError('session/not-found', 'missing', { sessionId: id }) }))
+  vi.spyOn(agents, 'composeAgent').mockResolvedValue({ setup: () => {} })
   return {
     ctx,
     controller: new SessionCommandController(ctx, agents, '/workspace'),
@@ -126,6 +129,7 @@ describe('Session queue commands', () => {
   it('preserves the cold Agent resolver rejection', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     const error = new RemoteError('session/agent-busy', 'owned by a child', { reason: 'subagent-owned' })
     const controller = new SessionCommandController(ctx, {
@@ -323,6 +327,7 @@ function event(type: string, seq: SessionSeq, data: unknown): SessionEvent {
 async function persistedController(
   events: SessionEvent[],
   readImage: (ref: ImageAttachmentRef) => Promise<{ ref: ImageAttachmentRef; data: Uint8Array }>,
+  workspace: Pick<SessionHeader, 'cwd'> = { cwd: '/workspace' },
 ): Promise<{ ctx: Context; controller: SessionCommandController; sessionId: SessionId }> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
@@ -331,7 +336,7 @@ async function persistedController(
     version: SESSION_FORMAT_VERSION,
     id: sessionId,
     createdAt: 1,
-    cwd: '/workspace',
+    ...workspace,
     isSeeded: false,
   }
   ctx.provide('sessionPersistence', testSessionPersistence(ctx, {
@@ -370,7 +375,7 @@ describe('Session attachment authorization', () => {
     const readImage = vi.fn((image: ImageAttachmentRef) => Promise.resolve({ ref: image, data: Uint8Array.of(1) }))
     const fixture = await persistedController(events, readImage)
     try {
-      await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachmentId: ref.attachmentId }))
+      await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachment: ref }))
         .resolves.toEqual({ attachment: ref, data: 'AQ==' })
       expect(readImage).toHaveBeenCalledExactlyOnceWith(ref)
       expect(JSON.stringify(events)).toBe(saved)
@@ -385,7 +390,7 @@ describe('Session attachment authorization', () => {
       const readImage = vi.fn((image: ImageAttachmentRef) => Promise.resolve({ ref: image, data: Uint8Array.of(1) }))
       const fixture = await persistedController([event('agent/inbox/spliced', SessionSeq(0), { inserted: value })], readImage)
       try {
-        await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachmentId: ref.attachmentId }))
+        await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachment: ref }))
           .rejects.toMatchObject({ code: 'session/attachment-invalid', details: { reason: 'ATTACHMENT_NOT_REFERENCED' } })
         expect(readImage).not.toHaveBeenCalled()
       } finally {
@@ -405,7 +410,7 @@ describe('Session attachment authorization', () => {
     const readImage = vi.fn((image: ImageAttachmentRef) => Promise.resolve({ ref: image, data: Uint8Array.of(1) }))
     const fixture = await persistedController([stored], readImage)
     try {
-      await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachmentId: ref.attachmentId }))
+      await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachment: ref }))
         .rejects.toMatchObject({ code: 'session/attachment-invalid' })
       expect(readImage).not.toHaveBeenCalled()
     } finally {
@@ -423,7 +428,7 @@ describe('Session attachment authorization', () => {
     const readImage = vi.fn((image: ImageAttachmentRef) => Promise.resolve({ ref: image, data: Uint8Array.of(1) }))
     const fixture = await persistedController([opaque], readImage)
     try {
-      await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachmentId: ref.attachmentId }))
+      await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachment: ref }))
         .rejects.toMatchObject({ code: 'session/attachment-invalid', details: { reason: 'ATTACHMENT_NOT_REFERENCED' } })
       expect(readImage).not.toHaveBeenCalled()
     } finally {
@@ -491,7 +496,7 @@ describe('Session attachment authorization', () => {
     const { ctx, controller, sessionId } = await persistedController(events, readImage)
 
     for (const ref of [direct, message, inserted, streamed]) {
-      await expect(controller.attachment({ sessionId, attachmentId: ref.attachmentId }))
+      await expect(controller.attachment({ sessionId, attachment: ref }))
         .resolves.toEqual({ attachment: ref, data: 'AQ==' })
     }
     expect(readImage).toHaveBeenCalledTimes(4)
@@ -508,7 +513,7 @@ describe('Session attachment authorization', () => {
       '/workspace',
     )
     await expectFailure(noPersistenceController.attachment({
-      sessionId: SessionId('missing'), attachmentId: AttachmentId('att'),
+      sessionId: SessionId('missing'), attachment: imageRef('att'),
     }), 'session/not-found')
 
     const missing = new Context()
@@ -524,7 +529,7 @@ describe('Session attachment authorization', () => {
       '/workspace',
     )
     await expectFailure(missingController.attachment({
-      sessionId: SessionId('missing'), attachmentId: 'att' as never,
+      sessionId: SessionId('missing'), attachment: imageRef('att'),
     }), 'session/not-found')
 
     for (const thrown of [
@@ -538,8 +543,99 @@ describe('Session attachment authorization', () => {
       )
       await expectFailure(fixture.controller.attachment({
         sessionId: fixture.sessionId,
-        attachmentId: ref.attachmentId,
+        attachment: ref,
       }), thrown instanceof AttachmentError ? 'session/attachment-invalid' : 'gateway/internal')
+      await fixture.ctx.fiber.dispose()
+    }
+  })
+
+  it('rejects a cold Session without cwd before reading its referenced image', async () => {
+    const ref = imageRef('missing-cwd')
+    const readImage = vi.fn(async () => ({ ref, data: new Uint8Array([1]) }))
+    const fixture = await persistedController(
+      [event('user/message', SessionSeq(0), { id: 'image', role: 'user', source: { kind: 'user' }, content: [{ type: 'image', attachment: ref }] })],
+      readImage,
+      {},
+    )
+    try {
+      await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachment: ref }))
+        .rejects.toMatchObject({ code: 'session/not-found', details: { sessionId: fixture.sessionId } })
+      expect(readImage).not.toHaveBeenCalled()
+    } finally {
+      await fixture.ctx.fiber.dispose()
+    }
+  })
+
+  it('passes the complete supplied reference to the store for verification', async () => {
+    const ref = imageRef('supplied')
+    const supplied = { ...ref, name: 'display.png', originalDimensions: { width: 4, height: 4 } }
+    const readImage = vi.fn((image: ImageAttachmentRef) => Promise.resolve({ ref: image, data: Uint8Array.of(1) }))
+    const fixture = await persistedController(
+      [event('user/message', SessionSeq(0), { id: 'image', role: 'user', source: { kind: 'user' }, content: [{ type: 'image', attachment: ref }] })],
+      readImage,
+    )
+    try {
+      await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachment: supplied }))
+        .resolves.toEqual({ attachment: supplied, data: 'AQ==' })
+      expect(readImage).toHaveBeenCalledExactlyOnceWith(supplied)
+    } finally {
+      await fixture.ctx.fiber.dispose()
+    }
+  })
+
+  it('scans a live Session log once and then only the events appended since the last read', async () => {
+    const { ctx, controller, agent } = await commandHarness()
+    const first = imageRef('live-first')
+    const second = imageRef('live-second')
+    const readImage = vi.fn((image: ImageAttachmentRef) => Promise.resolve({ ref: image, data: Uint8Array.of(1) }))
+    ctx.provide('attachments', { readImage } as never)
+    agent.session.append('user/message', createUserMessage({
+      content: [{ type: 'image', attachment: first }], source: { kind: 'user' },
+    }), { surfaceOp: 'append' })
+    const snapshot = vi.spyOn(agent.session, 'snapshotEvents')
+    try {
+      await expect(controller.attachment({ sessionId: agent.id, attachment: first }))
+        .resolves.toEqual({ attachment: first, data: 'AQ==' })
+      expect(snapshot).toHaveBeenCalledExactlyOnceWith(SessionLogOffset(0))
+      const scanned = agent.session.seq
+      await expect(controller.attachment({ sessionId: agent.id, attachment: first }))
+        .resolves.toEqual({ attachment: first, data: 'AQ==' })
+      await expectFailure(controller.attachment({ sessionId: agent.id, attachment: second }), 'session/attachment-invalid')
+      expect(snapshot).toHaveBeenCalledTimes(1)
+      agent.session.append('user/message', createUserMessage({
+        content: [{ type: 'image', attachment: second }], source: { kind: 'user' },
+      }), { surfaceOp: 'append' })
+      await expect(controller.attachment({ sessionId: agent.id, attachment: second }))
+        .resolves.toEqual({ attachment: second, data: 'AQ==' })
+      expect(snapshot).toHaveBeenCalledTimes(2)
+      expect(snapshot).toHaveBeenLastCalledWith(scanned)
+      expect(readImage).toHaveBeenCalledTimes(3)
+    } finally {
+      snapshot.mockRestore()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('reuses one reference scan for every image read of an unchanged cold log', async () => {
+    const refs = [imageRef('cold-a'), imageRef('cold-b')]
+    const events = [event('user/message', SessionSeq(0), {
+      id: 'images', role: 'user', source: { kind: 'user' },
+      content: refs.map(attachment => ({ type: 'image', attachment })),
+    })]
+    const readImage = vi.fn((image: ImageAttachmentRef) => Promise.resolve({ ref: image, data: Uint8Array.of(1) }))
+    const fixture = await persistedController(events, readImage)
+    const observe = vi.spyOn(fixture.ctx.sessionQuery, 'observeSession')
+    try {
+      for (const ref of [...refs, ...refs]) {
+        await expect(fixture.controller.attachment({ sessionId: fixture.sessionId, attachment: ref }))
+          .resolves.toEqual({ attachment: ref, data: 'AQ==' })
+      }
+      const cuts = await Promise.all(observe.mock.results.map(result => result.value as Promise<{ readonly events: unknown }>))
+      expect(cuts).toHaveLength(4)
+      expect(new Set(cuts.map(cut => cut.events)).size).toBe(1)
+      expect(readImage).toHaveBeenCalledTimes(4)
+    } finally {
+      observe.mockRestore()
       await fixture.ctx.fiber.dispose()
     }
   })
@@ -556,7 +652,7 @@ describe('Session attachment authorization', () => {
     )
 
     await expectFailure(controller.attachment({
-      sessionId: SessionId('unreadable'), attachmentId: AttachmentId('att'),
+      sessionId: SessionId('unreadable'), attachment: imageRef('att'),
     }), 'gateway/internal')
     await ctx.fiber.dispose()
   })

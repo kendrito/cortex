@@ -144,6 +144,23 @@ describe('experimental workspace constraints', () => {
     ])
   })
 
+  it('admits the AIDLC records dependency of the Web bundle only', () => {
+    const name = '@cortex/experimental-aidlc'
+    const records = { dir: 'packages/experimental/aidlc-records', manifest: { name } }
+    const gui = { dir: 'packages/bundle/web-app', manifest: { name: '@cortex/web-app', dependencies: { [name]: 'workspace:*' } } }
+    expect(checkExperimentalDependencyIsolation([records, gui])).toEqual([])
+    for (const consumer of [
+      { ...gui, dir: 'packages/bundle/base' },
+      { ...gui, manifest: { ...gui.manifest, name: '@cortex/base' } },
+      { ...gui, manifest: { name: gui.manifest.name, peerDependencies: { [name]: 'workspace:*' } } },
+    ]) {
+      const section = 'dependencies' in consumer.manifest ? 'dependencies' : 'peerDependencies'
+      expect(checkExperimentalDependencyIsolation([records, consumer])).toEqual([
+        `${consumer.manifest.name}: ${section}.${name} must not reference an experimental package`,
+      ])
+    }
+  })
+
   it('rejects a direct release dependency on the internal browser lifecycle library', () => {
     const name = '@cortex/experimental-browser-use-runtime'
     expect(checkExperimentalDependencyIsolation([

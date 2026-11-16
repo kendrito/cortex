@@ -234,7 +234,7 @@ it('leaves disposed child instances to their replacing parent', async () => {
   expect(seen).toContain('new:entry')
   expect(seen).not.toContain('new:child')
   expect(seen).toContain('new:independent')
-  expect(entry.fiber?._config).toEqual({ value: 'entry' })
+  expect(entry.fiber?.rawConfig).toEqual({ value: 'entry' })
 })
 
 it('invalidates a disabled module without activating it', async () => {

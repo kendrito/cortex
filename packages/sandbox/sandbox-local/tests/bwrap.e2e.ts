@@ -8,6 +8,8 @@ import { Context } from '@cortex/cordis'
 import type { SandboxPolicy } from '@cortex/sandbox'
 import { LocalSandboxProvider } from '@cortex/sandbox-local'
 import { bwrapProfileArgs } from '../src/profiles.ts'
+import { checkExtraWrites, checkRedirectedRoot } from './extra-roots.ts'
+import { checkGitGuard, checkGitGuardAncestors, checkGitGuardControl, checkGitToggle, checkReadOnlyPaths, checkRootNames, gitAvailable } from './git-guard-posix.ts'
 
 /**
  * Keyless backend integration through `confine()` and a real bwrap process. With no rung forced,
@@ -51,6 +53,30 @@ async function runConfined(sandbox: LocalSandboxProvider, command: string, polic
 }
 
 describe.skipIf(!bwrapUsable)('sandbox-local: real bwrap confinement', () => {
+  it('grants explicit directories while denying unrelated and read-only writes', async () => {
+    await checkExtraWrites(await provider(), tempDir)
+  })
+  it('rejects a directory grant redirected by a confined command', async () => {
+    await checkRedirectedRoot(await provider(), tempDir)
+  })
+  it('a workspace without a repository: the root .git and HEAD names cannot be held by mounts, and the backend says partial', async () => {
+    await checkRootNames(await provider(), tempDir, false)
+  })
+  it('keeps the per-call read-only paths of a policy out of reach: no change, no new file, no move of the folder or its parents', async () => {
+    await checkReadOnlyPaths(await provider(), tempDir)
+  })
+  it.runIf(gitAvailable)('the control: with nothing guarding the repository, each attack makes a host git status start the planted program', async () => {
+    await checkGitGuardControl(tempDir)
+  })
+  it.runIf(gitAvailable)('keeps the whole git folder read-only: no settings change, no new names such as commondir, no confined commit', async () => {
+    await checkGitGuard(await provider(), tempDir)
+  })
+  it.runIf(gitAvailable)('keeps the folders above a guarded path in place: a submodule checkout or an included settings folder cannot be moved aside and rebuilt', async () => {
+    await checkGitGuardAncestors(await provider(), tempDir)
+  })
+  it.runIf(gitAvailable)('a confined clean-filter toggler never starts its program in host git status runs', async () => {
+    await checkGitToggle(await provider(), tempDir)
+  }, 90_000)
   it('the passing probe selects the bwrap rung naturally — first in the ladder, full enforcement, EROFS dialect', async () => {
     const workdir = await tempDir(tmpdir())
     const sandbox = await provider()

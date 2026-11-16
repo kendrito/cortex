@@ -1,0 +1,21 @@
+# expect: duplicate node id
+# Two nodes sharing an id make every reference to it ambiguous.
+schema_version: 1
+id: "ambiguous"
+version: "1.0.0"
+summary: "Declares the same node id twice."
+nodes:
+  - id: "build"
+    capability: "python"
+    inputs: []
+    write_scope:
+      - "src/**"
+    outputs:
+      - "one"
+  - id: "build"
+    capability: "python"
+    inputs: []
+    write_scope:
+      - "src/**"
+    outputs:
+      - "two"

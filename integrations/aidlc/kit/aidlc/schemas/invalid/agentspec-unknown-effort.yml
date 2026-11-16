@@ -1,0 +1,18 @@
+# expect: unknown effort
+# Task 73: the portable effort set is low | medium | high | max. `xhigh` was
+# assumed in the v0.1 design; the Task 72 probe found Claude Code 2.1.92 has
+# no such level, so it is refused rather than passed to a harness that will
+# not honour it.
+schema_version: 1
+id: "xhigh-worker"
+name: "Extra-high worker"
+version: "1.0.0"
+role: "reviewer"
+effort: "xhigh"
+summary: "Asks for an effort level no harness offers."
+capabilities:
+  - "review"
+permissions:
+  tools:
+    - "read"
+    - "review"

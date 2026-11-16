@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, open, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { parsePatch, PatchParseError } from '@cortex/fs-patch'
 
 /** Bytes git inspects for a NUL byte before treating content as binary. */
 const BINARY_PROBE_BYTES = 8000
@@ -109,4 +110,50 @@ export function mutationPath(name: string, args: unknown): string | undefined {
     default:
       return undefined
   }
+}
+
+/**
+ * The patch paths an `apply_patch` call may mutate: every added, updated or
+ * deleted file and both ends of a move, in patch order without repeats. The
+ * patch is parsed with the tool's own parser, so a header line the tool reads
+ * as hunk content names nothing; a patch the parser rejects changes no file
+ * and names nothing.
+ * @param args - parsed call arguments.
+ * @returns the model-facing paths, possibly empty.
+ */
+function patchPaths(args: Record<string, unknown>): string[] {
+  const input = args.input
+  if (typeof input !== 'string') return []
+  let operations
+  try {
+    operations = parsePatch(input)
+  } catch (error: unknown) {
+    if (error instanceof PatchParseError) return []
+    /* v8 ignore next -- parsePatch throws only PatchParseError for any string input. */
+    throw error
+  }
+  const paths: string[] = []
+  for (const operation of operations) {
+    for (const path of [operation.path, operation.kind === 'update' ? operation.moveTo : undefined]) {
+      const named = text(path)
+      if (named !== undefined && !paths.includes(named)) paths.push(named)
+    }
+  }
+  return paths
+}
+
+/**
+ * Every path a first-party file-tool call is about to mutate: the one path
+ * {@link mutationPath} names, or each path an `apply_patch` call names. Other
+ * tools, reads, and incomplete arguments yield an empty list.
+ * @param name - wire tool name.
+ * @param args - parsed call arguments.
+ * @returns the model-facing paths, possibly empty.
+ */
+export function mutationPaths(name: string, args: unknown): string[] {
+  if (name === 'apply_patch') {
+    return typeof args === 'object' && args !== null && !Array.isArray(args) ? patchPaths(args as Record<string, unknown>) : []
+  }
+  const path = mutationPath(name, args)
+  return path === undefined ? [] : [path]
 }

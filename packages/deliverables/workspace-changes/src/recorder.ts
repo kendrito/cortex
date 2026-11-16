@@ -3,10 +3,11 @@ import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import type { Session, SessionEvent } from '@cortex/session'
-import { captureFile, mutationPath, sameCapture, type Capture } from './capture.ts'
+import { captureFile, mutationPaths, sameCapture, type Capture } from './capture.ts'
 import { compareText } from './compare.ts'
 import {
-  blobText, diffTrees, gitlinkPaths, ignoredPaths, locateGitWorkspace, snapshotTree, treeBlob, type GitRunner, type GitWorkspace,
+  UnsafeRepositoryError, blobText, diffTrees, gitlinkPaths, ignoredPaths, locateGitWorkspace, snapshotTree, treeBlob,
+  type GitRunner, type GitWorkspace,
 } from './git.ts'
 import { canonicalPath, compareDisplay, displayPathOf, durablePathOf, isInside, isTemporaryPath, temporaryRoots, toPosix } from './paths.ts'
 import type { WorkspaceChangedFile, WorkspaceChangesSummary, WorkspaceFileDiff } from './types.ts'
@@ -70,8 +71,9 @@ interface TurnRecord {
 interface TurnState {
   readonly turn: number
   /**
-   * The turn-start snapshot once it exists. `null` means no repository or no git, so the turn summarizes file-tool
-   * captures only; `'failed'` means the repository exists but its snapshot failed, so the turn records nothing.
+   * The turn-start snapshot once it exists. `null` means no repository, no git, or a repository whose own filter
+   * program makes a snapshot unsafe, so the turn summarizes file-tool captures only;
+   * `'failed'` means the repository exists but its snapshot failed, so the turn records nothing.
    */
   baseline: Baseline | null | 'failed'
   /** Content of each file-tool-mutated path before the turn's first mutation of it, by canonical absolute path. */
@@ -101,8 +103,8 @@ const OVERSIZED = Symbol('oversized')
  * a temporary directory owned by the recorder; disposal removes it together
  * with the summaries. Tool execution waits for pending work so a snapshot or
  * capture never races a mutation. A working directory outside any repository,
- * or a Host without git, gets no snapshot; its summary lists the files the file
- * tools changed.
+ * a Host without git, or a repository that configures its own filter program
+ * gets no snapshot; its summary lists the files the file tools changed.
  */
 export class TurnRecorder {
   private chain: Promise<void> = Promise.resolve()
@@ -117,6 +119,8 @@ export class TurnRecorder {
   /** Records by the sequence of the event that announced them. */
   private readonly records = new Map<number, TurnRecord>()
   private readonly lifetime = new AbortController()
+  /** Whether this Session already reported a repository unsafe to snapshot. */
+  private unsafeReported = false
 
   constructor(
     private readonly session: Session,
@@ -139,6 +143,8 @@ export class TurnRecorder {
         const tree = await snapshotTree(repository.git, repository.workspace, signal)
         state.baseline = { ...repository, tree }
       } catch (error: unknown) {
+        // No snapshot is safe in this repository: the turn summarizes file-tool edits only, as without git.
+        if (this.unsafeRepository(error)) return
         // A repository whose snapshot failed must not be summarized as if it had none.
         state.baseline = 'failed'
         throw error
@@ -147,23 +153,26 @@ export class TurnRecorder {
   }
 
   /**
-   * Queue the capture of the path a file tool is about to mutate, before the
-   * tool runs; only the turn's first mutation of a path captures it. Await
-   * {@link settled} afterwards so the tool cannot overtake the capture.
+   * Queue the capture of each path a file tool is about to mutate (one for
+   * write/edit, every named file for a patch), before the tool runs; only the
+   * turn's first mutation of a path captures it. Await {@link settled}
+   * afterwards so the tool cannot overtake the captures.
    * @param name - wire tool name.
    * @param args - parsed call arguments.
    */
   capture(name: string, args: unknown): void {
-    const path = mutationPath(name, args)
-    if (path === undefined) return
+    const targets = mutationPaths(name, args)
+    if (targets.length === 0) return
     const state = this.state
     void this.enqueue(async () => {
       const paths = this.paths
       if (paths === undefined) return
-      const absolute = await canonicalPath(resolve(paths.cwd, path))
-      if (state.captures.has(absolute)) return
-      const capture = await captureFile(absolute, join(await this.scratchDir(), 'captures'), this.env.maxFileBytes)
-      if (capture !== undefined) state.captures.set(absolute, capture)
+      for (const path of targets) {
+        const absolute = await canonicalPath(resolve(paths.cwd, path))
+        if (state.captures.has(absolute)) continue
+        const capture = await captureFile(absolute, join(await this.scratchDir(), 'captures'), this.env.maxFileBytes)
+        if (capture !== undefined) state.captures.set(absolute, capture)
+      }
     })
   }
 
@@ -268,6 +277,19 @@ export class TurnRecorder {
     if (!this.lifetime.signal.aborted) this.env.warn(`workspace-changes: ${String(error)}`)
   }
 
+  /**
+   * Whether a snapshot was refused because the repository names a program git would start on the Host. The
+   * first refusal of a Session is reported; the turn then counts as one without git.
+   */
+  private unsafeRepository(error: unknown): boolean {
+    if (!(error instanceof UnsafeRepositoryError)) return false
+    if (!this.unsafeReported && !this.lifetime.signal.aborted) {
+      this.unsafeReported = true
+      this.env.warn(`workspace-changes: ${error.message}; no snapshot is taken while it does, so only file-tool edits are summarized`)
+    }
+    return true
+  }
+
   /** This Session's temporary directory, created on first use. */
   private scratchDir(): Promise<string> {
     this.scratch ??= mkdtemp(join(this.env.tempRoot, 'cortex-workspace-changes-'))
@@ -302,15 +324,24 @@ export class TurnRecorder {
 
   private async record(state: TurnState, signal: AbortSignal): Promise<void> {
     const paths = this.paths
-    const { baseline } = state
-    if (paths === undefined || baseline === 'failed' || state.lastToolResultSeq < 0) return
+    if (paths === undefined || state.baseline === 'failed' || state.lastToolResultSeq < 0) return
     state.attemptedAfterSeq = state.lastToolResultSeq
+    let baseline = state.baseline
+    let after: string | undefined
+    if (baseline !== null) {
+      try {
+        after = await snapshotTree(baseline.git, baseline.workspace, signal)
+      } catch (error: unknown) {
+        // A filter program configured during the turn: no end snapshot, so the turn falls back to file-tool edits.
+        if (!this.unsafeRepository(error)) throw error
+        baseline = null
+      }
+    }
     // Without a snapshot the working directory itself bounds the workspace.
     const root = baseline?.workspace.root ?? paths.cwd
     const listed = new Map<string, Listed>()
     let snapshot: WorkspaceChangesSummary['snapshot']
-    if (baseline !== null) {
-      const after = await snapshotTree(baseline.git, baseline.workspace, signal)
+    if (baseline !== null && after !== undefined) {
       snapshot = { before: baseline.tree, after }
       const repository: Repository = { git: baseline.git, workspace: baseline.workspace }
       for (const entry of await diffTrees(baseline.git, baseline.workspace, baseline.tree, after, signal)) {

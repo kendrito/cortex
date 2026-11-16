@@ -13,9 +13,12 @@ import z from '@cortex/schemastery'
 import { CORTEX_ENV_PREFIX } from '@cortex/shell'
 import type { CortexEnvironment, CortexEnvironmentKey } from '@cortex/shell'
 import { CORTEX_HOME_ENV, resolveCortexHome } from '@cortex/home-paths'
+import { ShellEnvError } from './error.ts'
 import type { ToolExecution } from '@cortex/tools'
 // Declares `Context.profileContext`, the launcher-provided profile the built-ins read.
 import type {} from '@cortex/app-boot'
+
+export { ShellEnvError, type ShellEnvErrorCode } from './error.ts'
 
 declare module '@cortex/cordis' {
   interface Context {
@@ -172,10 +175,13 @@ export class ShellEnvRegistry extends Service {
       for (const [rawKey, value] of Object.entries(resolved)) {
         const key = rawKey as CortexEnvironmentKey
         if (!Object.hasOwn(contributor.variables, key)) {
-          throw new Error(`bash env contributor "${contributor.name}" returned undeclared key "${key}"`)
+          throw new ShellEnvError(`bash env contributor "${contributor.name}" returned undeclared key "${key}"`, 'SHELL_ENV_CONTRIBUTION_INVALID')
         }
         if (typeof value !== 'string') {
-          throw new Error(`bash env contributor "${contributor.name}" returned a non-string value for "${key}"`)
+          throw new ShellEnvError(
+            `bash env contributor "${contributor.name}" returned a non-string value for "${key}"`,
+            'SHELL_ENV_CONTRIBUTION_INVALID',
+          )
         }
         values[key] = value
       }

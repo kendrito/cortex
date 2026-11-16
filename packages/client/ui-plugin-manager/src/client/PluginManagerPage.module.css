@@ -1,6 +1,9 @@
 /* Plugin manager page: a centred column with its header, notices, and the package cards. */
 
 .page {
+  /* The inline inset; narrow windows take the conversation header inset. */
+  --plugin-page-inset: clamp(24px, 4vw, 48px);
+
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -11,8 +14,18 @@
   /* Inline and bottom insets only: the 28px top inset belongs to the head row
      (`.pageHead`, `.detailTop`). macOS window dragging is owned by a row's own box,
      so an inset above that box leaves a top strip no drag region covers. */
-  padding: 0 clamp(24px, 4vw, 48px) 48px;
+  padding: 0 var(--plugin-page-inset) 48px;
   color: var(--dsw-alias-label-primary);
+  /* A card head's inset, icon size, and gap after the icon; a card's reason lines align under its title from these. */
+  --card-head-inset: 8px;
+  --card-icon-size: 48px;
+  --card-head-gap: 14px;
+}
+
+@media (max-width: 767px) {
+  .page {
+    --plugin-page-inset: 20px;
+  }
 }
 
 .page > * {
@@ -202,8 +215,8 @@
 .cardHead {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px;
+  gap: var(--card-head-gap);
+  padding: var(--card-head-inset);
 }
 
 .cardIcon {
@@ -211,12 +224,17 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: var(--card-icon-size);
+  height: var(--card-icon-size);
   /* The same hairline frame as the component rows below. */
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: var(--dsw-radius-lg);
   color: var(--dsw-alias-label-secondary);
+}
+
+/* A card's reason lines start under its title. */
+.card > .reason {
+  padding: 0 var(--card-head-inset) var(--card-head-inset) calc(var(--card-head-inset) + var(--card-icon-size) + var(--card-head-gap));
 }
 
 .packageImage {
@@ -732,6 +750,12 @@
   --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
   box-shadow: var(--dsw-elevation-prominent);
   min-width: 0;
+  max-width: var(--cortex-anchored-max-width, none);
+  max-height: var(--cortex-anchored-max-height, none);
+  overflow-x: hidden;
+  overflow-y: auto;
+  --cortex-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --cortex-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
 .registryOption {

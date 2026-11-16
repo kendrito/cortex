@@ -1,3 +1,4 @@
+import { Service } from '@cortex/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -141,19 +142,25 @@ async function waitRunning(ctx: Context, id: SessionId): Promise<Agent> {
 }
 
 describe('Team identity and provisioning', () => {
-  it('rejects missing and failed authoritative Team projections', async () => {
-    const first = await setup([])
-    const journal = teamInternals(first.ctx).journal
-    const stateOf = first.ctx.sessionProjections.stateOf.bind(first.ctx.sessionProjections)
-    const stateOfSpy = vi.spyOn(first.ctx.sessionProjections, 'stateOf').mockImplementation((session, key) => (
-      key === 'agentTeam' ? undefined : stateOf(session, key)
-    ))
-    expect(() => journal.state(first.lead)).toThrow('Agent Teams projection is not registered')
-    stateOfSpy.mockImplementation((session, key) => key === 'agentTeam'
-      ? { ...teamProjectionDefinition.init(session.header), failure: 'failed Team projection' }
-      : stateOf(session, key))
-    expect(() => journal.state(first.lead)).toThrow('failed Team projection')
-    stateOfSpy.mockRestore()
+  it('rejects reads and mutations after a Team projection fails', async () => {
+    // Cortex: the vitest-wide invariant host loads the Team companion, which rejects an invalid Team event
+    // before it commits, so the failed fold is produced through the journal's retained handle instead.
+    const { ctx, lead } = await setup([])
+    const handle = (teamInternals(ctx).journal as unknown as {
+      readonly teamProjectionHandle: { stateOf(session: Session): unknown }
+    }).teamProjectionHandle
+    const failed = vi.spyOn(handle, 'stateOf').mockImplementation(session => ({
+      ...teamProjectionDefinition.init(session.header),
+      failure: 'team message unqueued-message was delivered before queueing',
+    }))
+
+    expect(() => ctx.agentTeams.listMembers(lead)).toThrow('delivered before queueing')
+    const eventCount = lead.session.snapshotEvents().length
+    await expect(ctx.agentTeams.createTask(lead, { subject: 'blocked', description: 'blocked' }))
+      .rejects.toThrow('delivered before queueing')
+    expect(lead.session.snapshotEvents()).toHaveLength(eventCount)
+    failed.mockRestore()
+    expect(() => ctx.agentTeams.listMembers(lead)).not.toThrow()
   })
 
   it('rejects deployment limits that are not positive safe integers', async () => {
@@ -181,7 +188,11 @@ describe('Team identity and provisioning', () => {
     await ctx.plugin(AgentLoop, { agents: [] })
     await ctx.plugin(SubagentService)
     const lead = await ctx.agentLoop.create(SessionId('preexisting-lead'), {})
-    const service = new TeamService(ctx)
+    class DirectTeamService extends TeamService {
+      initialize(): Promise<void> { return this[Service.init]() }
+    }
+    const service = new DirectTeamService(ctx)
+    await service.initialize()
 
     expect(service.listMembers(lead)).toEqual([expect.objectContaining({
       name: 'lead',
@@ -548,15 +559,38 @@ describe('Team identity and provisioning', () => {
     const second = await setup([])
     const child = await second.ctx.agents.create({
       sessionId: SessionId('malformed-parent-child'),
-      meta: { parentSession: second.lead.id },
+      meta: { origin: 'subagent', parentSession: second.lead.id },
       agentOptions: { provider: 'mock', model: 'mock' },
     })
     const journal = teamInternals(second.ctx).journal
     const state = journal.state.bind(journal)
-    journal.state = () => { throw new Error('malformed Team stream') }
-    expect(second.ctx.agentTeams.tryMembership(child.agent)).toBeUndefined()
+    let malformedReads = 0
+    journal.state = () => {
+      malformedReads++
+      throw new Error('malformed Team stream')
+    }
+    // Compare the identity, not the value: a failing toBeUndefined would pretty-print a live Agent.
+    expect(second.ctx.agentTeams.tryMembership(child.agent) === undefined).toBe(true)
+    expect(malformedReads).toBeGreaterThan(0)
     journal.state = state
     await child.dispose()
+  })
+
+  it('treats a historical fork that kept its source id without subagent origin as its own Lead', async () => {
+    const { ctx, lead } = await setup([])
+    const fork = await ctx.agents.create({
+      sessionId: SessionId('historical-fork'),
+      meta: { parentSession: lead.id },
+      agentOptions: { provider: 'mock', model: 'mock' },
+    })
+    const membership = ctx.agentTeams.tryMembership(fork.agent)
+    expect(membership?.role).toBe('lead')
+    expect(membership?.root === fork.agent).toBe(true)
+    expect(membership?.id).toBe(TeamId(fork.agent.id))
+    const children = teamInternals(ctx).roster.liveChildrenByRoot()
+    expect([...children.values()].some(ids => ids.includes(fork.agent.id))).toBe(false)
+    expect(children.has(fork.agent)).toBe(false)
+    await fork.dispose()
   })
 })
 
@@ -1144,6 +1178,34 @@ describe('Team direct messages and waiting', () => {
 
     await expect(waiting).resolves.toEqual({ timedOut: false })
     expect(ctx.agents.get(started.member.id)).toBeUndefined()
+    expect(ctx.get('agentTeams')).toBeUndefined()
+  })
+
+  it.each([false, true])('settles admitted work after projection unregistration (failure: %s)', async (fails) => {
+    const { ctx, lead, teamFiber } = await setup([])
+    const internal = teamInternals(ctx)
+    const state = internal.journal.state(lead)
+    const finish = Promise.withResolvers<undefined>()
+    let readDuringShutdown = false
+    void internal.lifecycle.track(finish.promise.then(() => {
+      expect(internal.journal.state(lead)).toBe(state)
+      readDuringShutdown = true
+      if (fails) throw new Error('admitted operation failed during shutdown')
+    }))
+    const row = ctx.sessionProjections.checkpoint(lead.session).agentTeam
+    const disposal = teamFiber.dispose()
+    try {
+      await vi.waitFor(() => {
+        expect(internal.lifecycle.disposed).toBe(true)
+        expect(ctx.sessionProjections.checkpoint(lead.session)).toHaveProperty('agentTeam', row)
+        expect(ctx.sessionProjections.checkpoint(ctx.sessions.create())).not.toHaveProperty('agentTeam')
+      })
+      expect(readDuringShutdown).toBe(false)
+    } finally {
+      finish.resolve(undefined)
+      await disposal
+    }
+    expect(readDuringShutdown).toBe(true)
     expect(ctx.get('agentTeams')).toBeUndefined()
   })
 

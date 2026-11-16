@@ -1,7 +1,7 @@
 # Keyless replay composition for the workflows-effort guidance: the recorded
 # model script is served by replay, the synthetic `workflows` effort is
-# declared on both recorded routes, and a test-only driver selects it through
-# the request waterfall for the whole Session.
+# declared on both recorded routes, and a test-only driver records it as the
+# Agent model selection when the Agent is created, for the whole Session.
 #
 # The composition is deliberately platform-neutral so one fixture replays on
 # every host: both shell stacks and the skill registry are disabled (the

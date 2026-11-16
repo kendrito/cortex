@@ -1,0 +1,19 @@
+schema_version: 1
+id: "security-reviewer"
+name: "Security reviewer"
+version: "1.1.0"
+role: "reviewer"
+model_tier: "deep"
+summary: "Reviews a change for security-relevant behaviour."
+capabilities:
+  - "review"
+  - "security"
+packs:
+  - "core/engineering-contract"
+  - "core/security-reviewer"
+permissions:
+  tools:
+    - "read"
+    - "review"
+budgets:
+  max_attempts: 3

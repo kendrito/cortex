@@ -16,6 +16,7 @@ import { bundlePatchPaths, composeEntries } from '../packages/boot/app-boot/src/
 import type { CortexBundleManifest } from '../packages/util/package-manifest/src/types.ts'
 import { isAgentPresetEntry, isCordisGroupEntry, isJsExpr, loadCordisYaml } from './cordis-yaml.ts'
 import {
+  AIDLC_RECORDS_DIRECTORY, AIDLC_RECORDS_PACKAGE,
   GUI_BUNDLE_DIRECTORY, GUI_NATIVE_COMPUTER_USE_DIRECTORY, GUI_NATIVE_COMPUTER_USE_PACKAGE,
   GUI_BROWSER_USE_PACKAGE, GUI_BROWSER_USE_DIRECTORY, GUI_BROWSER_RUNTIME_PACKAGE, GUI_BROWSER_RUNTIME_DIRECTORY,
   isGuiProviderDependency,
@@ -119,8 +120,11 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
   const configs = new Set<string>()
   let webPluginCount = 0
   const composedGuiProviders = new Set<string>()
-  const isExperimental = (pkg: Package): boolean => pkg.manifest.name.startsWith(EXPERIMENTAL_PREFIX)
-    || display(pkg.directory).startsWith('packages/experimental/')
+  const isAidlcRecords = (pkg: Package): boolean =>
+    pkg.manifest.name === AIDLC_RECORDS_PACKAGE && display(pkg.directory) === AIDLC_RECORDS_DIRECTORY
+  const isExperimental = (pkg: Package): boolean => !isAidlcRecords(pkg)
+    && (pkg.manifest.name.startsWith(EXPERIMENTAL_PREFIX)
+      || display(pkg.directory).startsWith('packages/experimental/'))
   const isNamedPackage = (pkg: Package, name: string, directory: string): boolean =>
     pkg.manifest.name === name && display(pkg.directory) === directory
   const isGuiExperimental = (pkg: Package): boolean =>
@@ -159,7 +163,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
       return
     }
     const packageName = barePackageName(name)
-    if (packageName.startsWith(EXPERIMENTAL_PREFIX)
+    if (packageName.startsWith(EXPERIMENTAL_PREFIX) && packageName !== AIDLC_RECORDS_PACKAGE
       && !(allowGuiExperimental && packages.has(packageName))) {
       failures.push(`${origin} -> ${name}: default product must not include experimental packages`)
       return

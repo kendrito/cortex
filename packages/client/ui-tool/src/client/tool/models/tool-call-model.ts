@@ -7,6 +7,7 @@
  */
 import type { ToolCallBlock, ToolResultNode } from '@cortex/client-ui-chat/client'
 import type { LocaleKeysOf } from '@cortex/client-ui-slots'
+import { parsePatch, PatchParseError, type PatchOperation } from '@cortex/fs-patch'
 import { abbreviateHomePath, relativizeToCwd } from '@cortex/util-workspace-path'
 
 export type { ToolCallBlock } from '@cortex/client-ui-chat/client'
@@ -58,6 +59,7 @@ const TOOL_VARIANTS: Record<string, ToolRowVariant> = {
   glob: 'search',
   write: 'write',
   edit: 'edit',
+  apply_patch: 'edit',
   run_code: 'code',
   cordis_package_inspect: 'read',
   cordis_runtime_inspect: 'read',
@@ -72,6 +74,7 @@ const TOOL_VARIANTS: Record<string, ToolRowVariant> = {
 
 /** Tool-owned titles that refine a generic row variant without replacing it. */
 const TOOL_TITLE_KEYS: Record<string, ToolTitleKey> = {
+  apply_patch: 'tool.title.applyPatch',
   cordis_package_inspect: 'tool.title.inspect',
   cordis_runtime_inspect: 'tool.title.inspect',
   cordis_run: 'tool.title.runCordis',
@@ -138,6 +141,24 @@ export function toolTitleKey(toolName: string): ToolTitleKey {
   return TOOL_TITLE_KEYS[toolName] ?? VARIANT_TITLE_KEYS[classifyTool(toolName)]
 }
 
+/** Text between two files a patch row names. */
+export const FILE_TARGET_SEPARATOR = ', '
+
+/** Text between a moved file's source and destination. */
+export const FILE_TARGET_MOVE = ' → '
+
+/** One file a patch row names, rendered as its own link when `filePath` is set. */
+export interface ToolRowFileTarget {
+  /** One-based patch line of the file header; identifies the file operation within its call. */
+  readonly id: number
+  /** Display path of a moved file's source; the source no longer exists once the move completes. */
+  readonly from?: string | undefined
+  /** Display path of the file, or of a move's destination. */
+  readonly label: string
+  /** Path to open; absent for a deletion. */
+  readonly filePath: string | undefined
+}
+
 /** Everything ToolRow needs, derived once from the frozen slice. */
 export interface ToolRowModel {
   variant: ToolRowVariant
@@ -150,6 +171,11 @@ export interface ToolRowModel {
    * relative values against the session cwd before opening.
    */
   filePath: string | undefined
+  /**
+   * Per-file links for a patch naming several files or a move; undefined for
+   * every other row, which uses `filePath` for the whole summary.
+   */
+  fileTargets: readonly ToolRowFileTarget[] | undefined
   /** Original argument JSON retained for expansion-time body formatting. */
   bodyRaw: string | null
   /** Flattened result text ({@link resultText}); null while running or when the result carries no text. */
@@ -253,6 +279,54 @@ function deriveFilePath(variant: ToolRowVariant, argsRaw: string): string | unde
   return picked === undefined ? undefined : firstLine(picked)
 }
 
+/** Summary material read from patch file headers; `targets` keep each file's raw openable path. */
+interface PatchSummary {
+  summary: string
+  filePath: string | undefined
+  targets: readonly ToolRowFileTarget[]
+}
+
+/**
+ * Summary material for `apply_patch`: the files a complete `input` names, parsed
+ * by the same `parsePatch` the executor uses. A move reads `source → destination`,
+ * and only its destination is openable; a deletion is not. Only a lone added or
+ * updated file without a move sets `filePath`. Incomplete or malformed argument
+ * JSON or patch text yields an empty summary.
+ * @param argsRaw - original argument JSON, or null before dispatch.
+ * @param cwd - session workspace root for relative display.
+ * @param home - host account home for `~` display.
+ * @returns the summary text, the lone openable path, and the per-file targets.
+ */
+function patchSummary(argsRaw: string | null, cwd?: string, home?: string): PatchSummary {
+  const parsed = argsRaw === null ? undefined : parseArgs(argsRaw)
+  const input = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>).input
+    : undefined
+  let operations: PatchOperation[] = []
+  if (typeof input === 'string') {
+    try {
+      operations = parsePatch(input)
+    } catch (error) {
+      // PatchParseError: the executor rejects this patch before changing any file, so no file is named.
+      if (!(error instanceof PatchParseError)) throw error
+    }
+  }
+  const display = (path: string) => abbreviateHomePath(relativizeToCwd(path, cwd), home)
+  const targets = operations.map((operation): ToolRowFileTarget => {
+    const moveTo = operation.kind === 'update' ? operation.moveTo : undefined
+    return moveTo === undefined
+      ? { id: operation.lineNumber, label: display(operation.path), filePath: operation.kind === 'delete' ? undefined : operation.path }
+      : { id: operation.lineNumber, from: display(operation.path), label: display(moveTo), filePath: moveTo }
+  })
+  const summary = targets.map(target => target.from === undefined ? target.label
+    : `${target.from}${FILE_TARGET_MOVE}${target.label}`).join(FILE_TARGET_SEPARATOR)
+  const only = operations.length === 1 ? operations[0] : undefined
+  return {
+    summary, targets,
+    filePath: only?.kind === 'add' || only?.kind === 'update' && only.moveTo === undefined ? only.path : undefined,
+  }
+}
+
 /**
  * Format one argument payload when its generic input body becomes visible.
  * @param variant - row presentation selected for the Tool name.
@@ -285,12 +359,22 @@ export function toolRowModel(toolName: string, block: ToolCallBlock, cwd?: strin
   const titleKey = toolTitleKey(toolName)
   const done = 'kind' in block
   const argsRaw = done ? block.call?.argsRaw ?? '' : block.phase === 'start' ? block.argsRaw : null
+  // Result metadata marks a settled call that did not finish every requested effect.
+  const stopped = done && typeof block.meta === 'object' && block.meta !== null
+    && !Array.isArray(block.meta) && (block.meta as Record<string, unknown>).stopped === true
+  const patch = toolName === 'apply_patch' ? patchSummary(argsRaw, cwd, home) : undefined
+  // A lone added or updated file keeps the whole-summary link; several files or a move link each file.
+  const fileTargets = patch !== undefined && (patch.targets.length > 1 || patch.targets.some(target => target.from !== undefined))
+    ? patch.targets
+    : undefined
   const state: ToolRowState = !done ? block.phase === 'preparing' ? 'preparing' : 'running'
     : block.error?.code === 'interrupted' ? 'stopped'
-      : block.isError ? 'error' : 'ok'
-  const base = argsRaw === null ? ''
-    : argsRaw === '' ? block.callId
-      : abbreviateHomePath(relativizeToCwd(deriveSummary(variant, argsRaw), cwd), home)
+      : block.isError || stopped ? 'error' : 'ok'
+  // An incomplete patch keeps an empty summary instead of falling back to the raw patch text.
+  const base = patch !== undefined ? patch.summary
+    : argsRaw === null ? ''
+      : argsRaw === '' ? block.callId
+        : abbreviateHomePath(relativizeToCwd(deriveSummary(variant, argsRaw), cwd), home)
   const summary = [titleKey === 'tool.title.generic' ? toolName : '', base].filter(Boolean).join(' · ')
   // The empty string is "no text" for both derived result fields: a settled
   // call with blank content has nothing to expand, and a blank first line
@@ -302,7 +386,8 @@ export function toolRowModel(toolName: string, block: ToolCallBlock, cwd?: strin
     variant,
     titleKey,
     summary,
-    filePath: argsRaw === null ? undefined : deriveFilePath(variant, argsRaw),
+    filePath: patch !== undefined ? patch.filePath : argsRaw === null ? undefined : deriveFilePath(variant, argsRaw),
+    fileTargets,
     bodyRaw,
     output,
     errorSummary,

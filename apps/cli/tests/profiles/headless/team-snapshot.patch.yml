@@ -54,3 +54,9 @@
 
     - id: team-fixture-llm
       name: './tests/fixtures/team-llm.mjs'
+
+- id: sandbox-policy
+  inject: []
+  config:
+    mode: !!js process.env.CORTEX_PERMISSION_MODE ?? 'workspace-write'
+    workspaceRoot: !!js process.cwd()

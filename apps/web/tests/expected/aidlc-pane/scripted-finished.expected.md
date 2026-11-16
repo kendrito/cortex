@@ -1,0 +1,37 @@
+- complementary "AIDLC":
+  - heading "Streaming invoice export" [level=2]
+  - paragraph: billing-service, standard profile, 6 of 6 tasks complete
+  - button "AIDLC settings for this repo"
+  - list "Lifecycle phases":
+    - listitem "G-REQ Intake, hard gate, passed": Intake
+    - listitem "G-DES Design, soft gate, passed with a warning": Design
+    - 'listitem "Design approval: passed"': Approval
+    - listitem "G-PLN Planning, hard gate, passed": Planning
+    - listitem "G-IMP Implementation, hard gate, passed": Implementation
+    - listitem "G-VAL Validation, soft gate, passed with a warning": Validation
+    - listitem "G-MRG Integration, hard gate, passed": Integration
+    - listitem "G-DEP Deploy readiness, soft gate, passed": Deploy
+    - listitem "G-AUD Audit, hard gate, passed": Audit
+  - region "Now":
+    - text: Done {{clock}}
+    - heading "Every hard gate passed. The plan is complete." [level=3]
+    - paragraph: Design and Validation passed with a warning; Task 44 has no deploy readiness result. REQ-008 has static coverage only.
+    - text: 6 tasks closed 8 of 9 requirements covered 14, 1 retried agents used 21 min elapsed
+    - button "Open the summary"
+    - text: Nothing needed from you.
+  - region "Tasks and agents":
+    - heading "Tasks" [level=3]
+    - 'button "Orchestrator, idle: Run complete"': Orchestrator Run complete
+  - heading "Complete 6" [level=3]
+  - button "Show all 6"
+  - button "Task 41, Define export schema v2, complete. 7 of 8 gates passed.": 41Define export schema v2 242ee3
+  - button "Task 42, Streaming writer for CSV and Parquet, complete. 8 of 8 gates passed.": 42Streaming writer for CSV and Parquet 244dd2
+  - button "Task 43, Resumable backfill job, complete. 8 of 8 gates passed.": 43Resumable backfill job 246cc1
+  - button "9 requirements"
+  - text: 8 covered by passing tests Last gate check {{clock}}, passed with 2 warnings Kit 0.2.0, orchestrated
+  - button "Activity"
+  - text: 60 events, 14 agents, 146.8k tokens
+  - button "9 requirements, 8 passing"
+  - text: Checked {{clock}}
+  - button "Activity"
+  - status

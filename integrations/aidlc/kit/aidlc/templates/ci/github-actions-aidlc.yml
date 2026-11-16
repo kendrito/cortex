@@ -1,0 +1,63 @@
+# AIDLC gate enforcement for pull requests.
+#
+# `aidlc init` copies this to .github/workflows/aidlc.yml when the target
+# has a .github/ directory. It runs the project's tests plus the AIDLC
+# gate check in --strict mode (soft gates treated as hard) so a PR that
+# violates a gate fails CI. Make the `aidlc-check` job a required status
+# check in branch protection (see the kit repository's docs/operations/branch-protection.md)
+# to give G-MRG a real, enforced delegation target.
+#
+# Replace the "project tests" step with your stack's test command.
+#
+# Actions are pinned to commit SHAs rather than tags: a tag can be moved by
+# its owner, a SHA cannot. The trailing `# vN` comments record what each pin
+# was at the time. Enable Dependabot's `github-actions` ecosystem to keep
+# them current — it rewrites the SHA and the comment together.
+
+name: AIDLC
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  aidlc-check:
+    name: aidlc check (strict) + doctor
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0   # gates read merge-base history (audit, test-integrity)
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+
+      # --- project tests (replace with your stack) ---------------------
+      # Write a JUnit XML report: the validation gate (G-VAL) counts a
+      # requirement covered only when a test tagged `Verifies: <REQ>` ran
+      # and passed in it. Without it coverage is static — a warning on
+      # standard, an error on full.
+      # - name: Install deps
+      #   run: pip install -e .[dev]
+      # - name: Run tests (pytest)
+      #   run: python -m pytest -q --junitxml=build/junit.xml
+      # - name: Run tests (vitest)
+      #   run: npx vitest run --reporter=junit --outputFile=build/junit.xml
+
+      - name: AIDLC gate check (strict)
+        # Set the AIDLC_REVIEW_KEY secret to enforce review-record
+        # attestation (see the kit repository's docs/operations/review-loop.md). Harmless when
+        # unset or when the review loop is off.
+        env:
+          AIDLC_REVIEW_KEY: ${{ secrets.AIDLC_REVIEW_KEY }}
+        run: python aidlc/cli check --strict --results build/junit.xml
+
+      - name: AIDLC doctor
+        run: python aidlc/cli doctor

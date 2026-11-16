@@ -1,0 +1,14 @@
+# Additive tolerance: a spec written by a newer kit still loads on an older
+# one. `experimental_hint` is unknown and must be preserved, not rejected.
+schema_version: 1
+id: "future-worker"
+name: "Future worker"
+version: "2.0.0"
+role: "tester"
+summary: "Runs the suite."
+capabilities:
+  - "testing"
+permissions:
+  tools:
+    - "run-tests"
+experimental_hint: "something a later kit understands"

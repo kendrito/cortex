@@ -9,7 +9,6 @@ import LlmRuntime, {
 import SessionStore, { SessionId } from "@cortex/session";
 import SystemPrompt from "@cortex/system-prompt";
 import ToolRuntime from "@cortex/tools";
-import Database from "better-sqlite3";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -22,6 +21,7 @@ import { stringify } from "yaml";
 import * as memoryPlugin from "../../adapters/deepseek-harness/index.js";
 import { __resetHostLlmBridgeForTests } from "../../core/llm/host-bridge.js";
 import { memoryBuffer } from "../../core/logger/index.js";
+import { openSqlite } from "../../core/storage/sqlite.js";
 
 const modelDirectory = process.env["MEMOS_TEST_MODEL_DIR"]?.trim();
 const fact = "Before a Cortex database migration, create a local SQLite backup named migration-violet-73.";
@@ -199,7 +199,7 @@ describe.skipIf(!modelDirectory)("MemOS through the production Cortex host", () 
       expect(firstAdapter.requests.every((request) => request.provider === "selected-primary"
         && request.model === "first-selected-model")).toBe(true);
 
-      const db = new Database(join(home, "data/memos.db"), { readonly: true });
+      const db = openSqlite(join(home, "data/memos.db"), { readonly: true });
       try {
         const traces = db.prepare("SELECT user_text, agent_text, summary, reflection, alpha, length(vec_summary) AS vector_bytes FROM traces").all();
         expect(traces).toEqual(expect.arrayContaining([expect.objectContaining({
@@ -243,7 +243,7 @@ describe.skipIf(!modelDirectory)("MemOS through the production Cortex host", () 
       expect(secondAdapter.requests.filter((request) => request.sessionId === undefined)
         .every((request) => request.messages.every((message) => message.role !== "user"
           || message.source.kind === "memos-local-memory"))).toBe(true);
-      const learnedDb = new Database(join(home, "data/memos.db"), { readonly: true });
+      const learnedDb = openSqlite(join(home, "data/memos.db"), { readonly: true });
       try {
         expect(learnedDb.prepare("SELECT count(*) AS count FROM policies").get()).toMatchObject({ count: 1 });
       } finally {
@@ -300,7 +300,7 @@ describe.skipIf(!modelDirectory)("MemOS through the production Cortex host", () 
       expect(firstAdapter.requests.every((request) => request.provider === "selected-primary"
         && request.model === "first-selected-model")).toBe(true);
 
-      const db = new Database(join(home, "data/memos.db"), { readonly: true });
+      const db = openSqlite(join(home, "data/memos.db"), { readonly: true });
       try {
         const traces = db.prepare("SELECT summary, tags_json, length(vec_summary) AS vector_bytes FROM traces").all() as Array<{ summary: string; tags_json: string; vector_bytes: number }>;
         expect(traces).toHaveLength(1);

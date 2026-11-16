@@ -1,0 +1,11 @@
+schema_version: 1
+id: "core/failure-classifier"
+version: "1.0.0"
+summary: "Decides whether a failure is a defect, a flake, an environment fault, or a bad test."
+applies_to:
+  - "analysis"
+requires_tools:
+  - "read"
+requires_packs:
+  - "core/engineering-contract"
+budget_hint_bytes: 2000

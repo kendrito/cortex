@@ -237,8 +237,21 @@ export interface InputActions {
   removeAttachment(id: DraftAttachmentId): void
   /** Drop ids whose browser-owned objects no longer exist. */
   pruneAttachments(ids: readonly DraftAttachmentId[]): void
-  /** Enter submission (adjudication / claim transaction / default sink inside). */
+  /** Enter submission (adjudication / claim transaction / default sink inside), always delivered as 'queue'. */
   submit(): void
+  /**
+   * Submit exactly as the Session's main composer Enter (and primary Send) would: the person's live busy-Enter
+   * preference applies while the addressed agent runs and steering is available, otherwise 'queue'. For
+   * surfaces outside the composer bar (a right-sidebar mini chat) that must follow the composer's queue/steer
+   * behaviour. Optional so hand-built faces (test fixtures) stay valid; the resident Session facade provides it.
+   */
+  submitEnter?(): void
+  /**
+   * Submit with an explicit delivery intent. 'steer' stays best-effort as for the composer: a closed delivery
+   * window becomes the next waking Queue item. Optional for the same reason as {@link submitEnter}.
+   * @param mode - Queue or Steer.
+   */
+  submitAs?(mode: InputSubmitMode): void
 }
 
 /** One surfaced notice (command results, adjudication failures). seq keys re-render of repeats. */
@@ -298,7 +311,14 @@ export type InputEvent =
   /** The editor applied a claim-token replacement: enter claimed. */
   | { readonly type: 'claim'; readonly claim: CommandClaim }
   /** Enter submission with the current clipboard projection. */
-  | { readonly type: 'enter'; readonly mode: InputSubmitMode; readonly draft: string; readonly submission?: MessageSubmission }
+  | {
+    readonly type: 'enter'
+    /** Explicit retry may submit an empty draft through the default sink. */
+    readonly allowEmpty?: boolean
+    readonly mode: InputSubmitMode
+    readonly draft: string
+    readonly submission?: MessageSubmission
+  }
   | { readonly type: 'adjudicated'; readonly attempt: SubmitAttempt; readonly outcome: PickOutcome }
   | { readonly type: 'adjudication-failed'; readonly attempt: SubmitAttempt; readonly message: string }
   /** Settlement carries the live clipboard projection for suffix-retention and claim re-entry decisions. */

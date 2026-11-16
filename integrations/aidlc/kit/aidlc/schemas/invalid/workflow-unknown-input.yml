@@ -1,0 +1,15 @@
+# expect: unknown artifact
+# `verify` waits on an artifact no node produces, so the run would hang at
+# 100% "in progress" forever rather than failing.
+schema_version: 1
+id: "waits-forever"
+version: "1.0.0"
+summary: "Consumes an artifact nothing produces."
+nodes:
+  - id: "verify"
+    capability: "testing"
+    inputs:
+      - "nothing-produces-this"
+    write_scope: []
+    outputs:
+      - "verdict"

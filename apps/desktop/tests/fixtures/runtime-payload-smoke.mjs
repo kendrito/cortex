@@ -98,6 +98,8 @@ async function checkPty() {
       // node-pty's Windows natural-exit event closes output but leaves its ConPTY worker owned by kill().
       if (!exited || process.platform === 'win32') terminal.kill()
       await exit
+      // With the bundled console host, kill() ends that worker only when more output arrives; none does after a natural exit.
+      if (process.platform === 'win32') terminal._agent?._conoutSocketWorker?.dispose()
     } finally {
       exitSubscription.dispose()
     }

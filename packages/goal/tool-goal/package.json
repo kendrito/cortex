@@ -33,8 +33,7 @@
     "@cortex/session": "workspace:*",
     "@cortex/system-prompt": "workspace:*",
     "@cortex/tools": "workspace:*",
-    "@cortex/cordis": "workspace:~",
-    "@cortex/session-projection": "workspace:*"
+    "@cortex/cordis": "workspace:~"
   },
   "dependencies": {
     "@cortex/schemastery": "workspace:~"

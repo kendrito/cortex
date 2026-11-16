@@ -10,6 +10,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { load as loadYaml } from 'js-yaml'
 import {
+  isAidlcRecordsDependency,
   isGuiProviderDependency,
   isPublicExperimentalPackageDirectory,
   PRIVATE_EXPERIMENTAL_PACKAGE_DIRECTORIES,
@@ -564,6 +565,7 @@ const runtimeDependencySections = ['dependencies', 'optionalDependencies', 'peer
  * may hold the bundles the launcher's `OPTIONAL_BUNDLES` names: shipped switched off, they are not a requirement
  * ([rationale](../.agents/notes/implemented/process/2026-09-15-shipped-optional-bundles.md)).
  * The Web bundle may name its browser and native computer-use providers; product isolation verifies their GUI guards.
+ * The Web bundle may also name the AIDLC plugin-record declarations, which its shipped composition loads.
  * @param manifests - release, private experimental, and deployment-root manifests.
  * @param optionalBundles - the bundles the installation ships switched off; the launcher's list by default.
  * @returns One error for each forbidden runtime dependency.
@@ -584,6 +586,7 @@ export function checkExperimentalDependencyIsolation(
         if (!experimentalNames.has(name)) continue
         if (section === 'dependencies' && offered.has(name)) continue
         if (isGuiProviderDependency(dir, manifest.name, section, name)) continue
+        if (isAidlcRecordsDependency(dir, manifest.name, section, name)) continue
         errors.push(`${manifest.name ?? dir}: ${section}.${name} must not reference an experimental package`)
       }
     }

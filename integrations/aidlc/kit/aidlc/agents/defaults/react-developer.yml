@@ -1,0 +1,30 @@
+schema_version: 1
+id: "react-developer"
+name: "React developer"
+version: "1.1.0"
+role: "implementer"
+model_tier: "balanced"
+summary: "Implements React and TypeScript UI code inside its declared scope."
+capabilities:
+  - "frontend"
+  - "react"
+  - "typescript"
+packs:
+  - "core/engineering-contract"
+  - "core/developer"
+  - "react/idioms"
+permissions:
+  tools:
+    - "read"
+    - "write"
+    - "run-tests"
+    - "search"
+  write_scope:
+    - "web/**"
+  shares_scope_with:
+    - "integrator"
+  deny:
+    - "**/*.env"
+    - "**/secrets/**"
+budgets:
+  max_attempts: 3

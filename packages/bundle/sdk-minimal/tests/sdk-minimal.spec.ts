@@ -31,6 +31,7 @@ describe('cortex-sdk-minimal bundle', () => {
       ['llm-pi-ai', '@cortex/llm-pi-ai'],
       ['credentials', '@cortex/credentials-local'],
       ['sandbox', '@cortex/sandbox-local'],
+      ['fs-local', '@cortex/fs-local'],
       ['session-projection', '@cortex/session-projection'],
       ['sandbox-policy', '@cortex/sandbox-policy'],
       ['subprocess', '@cortex/subprocess-local'],
@@ -40,6 +41,8 @@ describe('cortex-sdk-minimal bundle', () => {
       ['timer', '@cortex/cordis-plugin-timer'],
       ['llm', '@cortex/llm'],
       ['session', '@cortex/session'],
+      ['working-directory', '@cortex/working-directory'],
+      ['tool-working-directory', '@cortex/tool-working-directory'],
       ['session-title', '@cortex/session-title'],
       ['system-prompt', '@cortex/system-prompt'],
       ['tools', '@cortex/tools'],
@@ -56,6 +59,7 @@ describe('cortex-sdk-minimal bundle', () => {
       ['persistent-bash', '@cortex/tool-bash-persistent'],
       ['persistent-pwsh', '@cortex/tool-pwsh-persistent'],
       ['sessions', '@cortex/session-persistence-jsonl'],
+      ['session-checkpoint-policy', '@cortex/session-checkpoint-policy'],
     ])
     expect(rows.find(row => row.id === 'llm-pi-ai')?.config).toBeUndefined()
     expect(rows.find(row => row.id === 'sdk-app-startup')?.config).toEqual({ profile: 'sdk-minimal' })

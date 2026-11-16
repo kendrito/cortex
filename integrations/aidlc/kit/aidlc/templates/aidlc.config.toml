@@ -1,0 +1,489 @@
+# AIDLC Configuration
+#
+# Single source of truth for project-specific AIDLC settings. Verification
+# scripts, templates, and the prompt logger all read from here. Edit this
+# file, not the AIDLC docs.
+#
+# This file is the config template `aidlc init` installs into a host
+# project. Edit the installed copy at aidlc/aidlc.config.toml, not this one.
+#
+# Quick start:
+#   1. Pick a `profile` value — minimal / standard / full.
+#   2. Set project.name and project.type.
+#   3. Override paths or specific gates only if your repo deviates from
+#      the profile defaults.
+#
+# To upgrade rigor: change profile and run `python aidlc/cli resolve`.
+# The new defaults cascade through every script and template that reads
+# this file. To deviate from a profile without changing it, edit individual
+# values directly and add an entry under [[overrides]].
+
+schema_version = 1
+
+# AIDLC kit version this config was generated for. Migrations are
+# anchored against this value — leave it alone unless you know what
+# you're doing. `aidlc doctor` warns when this drifts from the
+# installed kit version.
+kit_version = "0.2.0"
+
+# =============================================================================
+# Profile
+# =============================================================================
+#
+# minimal   — new/lean repos. Task tracker + prompt log + lifecycle as
+#             guidance. No REQ-IDs, no RTM, no design refs required.
+#             Nothing fails on day 1.
+#
+# standard  — repos shipping real features wanting traceability. Sequential
+#             REQ-IDs (REQ-001), basic RTM, ADRs, design refs.
+#
+# full      — mature codebases. CSCI numbering, agent manifests, hotfix
+#             flow, deploy-readiness gates, multi-agent swarming.
+#
+# See aidlc/profiles.md for the full matrix of what each profile enables.
+
+profile = "minimal"
+
+
+# =============================================================================
+# Project metadata
+# =============================================================================
+
+[project]
+name        = "my-project"
+description = "One-line description of the project"
+
+# greenfield — brand new, no pre-existing rigor to retrofit
+# brownfield — existing repo; run `aidlc retrofit` to seed RTM-waivers.md
+#              with current orphans so CI installs green
+type = "greenfield"
+
+
+# =============================================================================
+# Paths
+# =============================================================================
+#
+# Where each artifact type lives in the host repo. Defaults match the AIDLC's
+# recommended layout — override only the ones that don't fit your project.
+# Paths are repo-relative.
+
+[paths]
+# Source code roots (used to grep implementation references in REQs)
+source = ["src/"]
+
+# Test roots (used by the RTM generator to harvest TEST-IDs)
+tests = ["tests/"]
+
+# Documentation roots
+requirements = "docs/requirements/"   # REQ entries live here
+design_hld   = "docs/design/hld/"     # DES-*-HLD.md
+design_lld   = "docs/design/lld/"     # DES-*-LLD-*.md
+adrs         = "docs/architecture/"   # ADR-NNN-*.md
+runbooks     = "docs/operations/"     # operational runbooks
+
+# AIDLC artifacts (rarely change these)
+rtm         = "docs/verification/RTM.md"
+rtm_waivers = "docs/verification/RTM-waivers.md"
+
+# JUnit XML test results the validation gate (G-VAL) reads when `aidlc check`
+# is given no --results (Task 118): a path, a glob ("build/test-results/*.xml"),
+# or a list. Keep it out of version control (e.g. under a gitignored build/).
+# A requirement counts as covered only when a test tagged `Verifies: <REQ>`
+# ran and passed there. Write it with your runner's JUnit report:
+#   pytest:  python -m pytest --junitxml=build/junit.xml
+#   vitest:  npx vitest run --reporter=junit --outputFile=build/junit.xml
+# A testcase is matched to its test file by the `file` attribute when the
+# runner writes one, else by its classname (`tests.test_x` or a file path).
+test_results = "build/junit.xml"
+
+# Where AIDLC itself lives
+aidlc_root = "aidlc/"
+
+
+# =============================================================================
+# Identifiers
+# =============================================================================
+#
+# Regex patterns for IDs the AIDLC tracks.
+#
+# "auto" resolves to the profile default (run `aidlc resolve` to expand):
+#                   minimal             standard            full
+#   req_id        REQ-\d{3}           REQ-\d{3}           REQ-CSCI-\d{2}-\d{3}
+#                 (REQ-001)           (REQ-001)           (REQ-CSCI-11-100)
+#   test_id       TEST-\d{4}          TEST-(UNIT|INT|E2E)-\d{4}
+#                                                         TEST-(UNIT|INT|E2E)-(BE|FE)-\d{4}
+#
+# To migrate IDs (e.g., minimal → full), edit these patterns here. A
+# bulk renumbering command (walk every REQ + test and renumber
+# atomically) is planned but not yet shipped — until then, renumber
+# existing IDs by hand or with a host-project script.
+
+[identifiers]
+req_id_format  = "auto"
+test_id_format = "auto"
+task_id_format = 'task-\d+-[a-z0-9-]+'
+commit_prefix  = 'Task \d+:'
+
+
+# =============================================================================
+# Gates
+# =============================================================================
+#
+# Which control gates are enforced and how strictly.
+#
+# Each gate has three states:
+#   "off"  — gate skipped entirely; not even a warning
+#   "soft" — gate runs, prints findings, exits 0 (warning only)
+#   "hard" — gate runs, exits non-zero on findings (CI fails)
+#
+# "auto" resolves to the profile default. The matrix:
+#
+#                       minimal   standard   full
+#   intake (G-REQ)       off       hard       hard
+#   design (G-DES)       off       soft       hard
+#   planning (G-PLN)     soft      hard       hard
+#   implementation       soft      hard       hard
+#   validation (G-VAL)   off       soft       hard
+#   integration (G-MRG)  off       hard       hard
+#   deployment (G-DEP)   off       soft       hard
+#   audit (G-AUD)        soft      hard       hard
+#
+# To upgrade EVERY gate at once, change profile instead. Editing individual
+# gates is for surgical deviations — record them under [[overrides]] so the
+# audit trail explains why.
+
+[gates]
+intake         = "auto"   # G-REQ — REQ-ID exists for the task
+design         = "auto"   # G-DES — design refs resolve
+planning       = "auto"   # G-PLN — task schema valid, deps resolved
+implementation = "auto"   # G-IMP — commit prefix, test tags
+validation     = "auto"   # G-VAL — tagged tests ran and passed, RTM regen clean
+integration    = "auto"   # G-MRG — CI green, task status updated with SHA
+deployment     = "auto"   # G-DEP — runbook for migrations/API changes
+audit          = "auto"   # G-AUD — task moved to done/, tracker flipped
+
+
+# =============================================================================
+# Artifacts
+# =============================================================================
+#
+# Which artifact types are required, optional, or disabled. Controls which
+# templates aidlc/templates/ exposes and which the task-schema validator
+# expects when classifying scope.
+#
+# States:
+#   "required"  — gate fails when the artifact is missing for in-scope work
+#   "optional"  — template available; never required
+#   "off"       — template hidden; references to it warn or fail
+#
+# Per-profile defaults:
+#                       minimal    standard    full
+#   hld                  optional   required    required
+#   lld                  optional   required    required
+#   adr                  optional   required    required
+#   runbook              optional   optional    required
+#   agent_manifest       off        optional    required
+#   hotfix               off        optional    required
+#   rtm                  off        required    required
+
+[artifacts]
+hld            = "auto"
+lld            = "auto"
+adr            = "auto"
+runbook        = "auto"
+agent_manifest = "auto"
+hotfix         = "auto"
+rtm            = "auto"
+review         = "auto"   # review-loop records: off/optional/required per profile
+
+
+# =============================================================================
+# Review loop (ADR-001, REQ-AIDLC)
+# =============================================================================
+#
+# Independent per-gate review records. `[artifacts].review` above controls
+# whether records are required. These knobs tune the loop:
+
+[review]
+# Gates that MUST have a `mode: human` review record. "auto" resolves to
+# [] on minimal/standard and ["design"] on full. The design gate is also
+# human-required for Architectural-scope tasks regardless of this list.
+human_required_gates = "auto"
+
+# Design approval before implementation (Task 111, ADR-008 decision 1).
+#   off    -> no precondition (minimal)
+#   status -> Standard scope: `Status: Approved` on every cited HLD/LLD and
+#             `Accepted` on every cited ADR, or a sealed human design
+#             record; Architectural scope: the record (standard)
+#   record -> a sealed `mode: human` design record (full)
+# Applies to Standard and Architectural tasks in in_progress or review.
+design_precondition = "auto"
+# A project adopting the precondition mid-history names the first task it
+# applies to; 0 (the default) judges every task.
+# design_precondition_from_task = 0
+# A human approval's approver is derived from git or CI, never typed
+# (Task 112). With require_attested, a record whose identity was typed
+# (`--reviewer NAME --unattested`, `attested: false`) does not count toward
+# a human-required gate. auto: off on minimal and standard, on otherwise.
+# require_attested = "auto"
+
+# Reviewer capability tier + runner used by `aidlc review run` (Task 37).
+# The tier resolves to a model through [orchestration.tiers.<harness>]
+# (Task 73); the claude runner uses the claude-code map. A legacy
+# `reviewer_model = "<id>"` still wins if set, with a deprecation note.
+model_tier = "deep"         # fast | balanced | deep
+runner     = "claude"       # claude | codex | command
+
+# Reviewer binary (Task 79). Unset: PATH, then ~/.local/bin/claude(.exe)
+# for the claude runner. A configured path that does not exist is an error.
+# runner_bin  = "~/.local/bin/claude.exe"
+
+# Reviewer deadline cap in seconds. The deadline starts at 180 s and grows
+# with the size of the task diff, never beyond this.
+# max_seconds = 900
+
+# Inline-diff budget for the reviewer prompt, in characters (Task 81).
+# Whole files are inlined, tests before production code, smallest first;
+# the prompt always carries a manifest of every changed file, and the files
+# that did not fit are named for the reviewer to open with Read.
+# max_diff_chars = 120000
+
+
+[audit]
+# Tasks completed on or after this date are judged by the audit gate's
+# completion rules: TSK-3.5 (every file a task's commits changed is
+# declared under Files to Create / Files to Modify, or recorded as an
+# `added:` deviation) and WVR-11.5 (no waiver expired before the task
+# completed). Earlier tasks are reported, not failed, so adopting the
+# rules mid-history fails nothing retroactively. `aidlc init` writes the
+# install date here; leave it unset to turn both rules off.
+# since = "YYYY-MM-DD"
+
+
+[validation]
+# Coverage from test results (Task 118). A requirement counts as covered only
+# when a test tagged `Verifies: <REQ>` ran and passed in the JUnit XML from
+# `aidlc check --results <path>` or [paths].test_results; a failed tagged
+# test is an error naming the requirement, and a tagged test absent from the
+# results (or skipped) is "not run". Without results, coverage is static:
+# an error when this holds, a warning otherwise.
+#   auto -> false on minimal and standard, true on full
+require_results = "auto"
+
+# =============================================================================
+# Components
+# =============================================================================
+#
+# How the project is decomposed.
+#
+# numbering:
+#   "simple" — flat namespace; REQs are REQ-001..N regardless of component
+#   "csci"   — components numbered (CSCI-01, CSCI-02, …) and REQs scoped
+#              by component (REQ-CSCI-NN-NNN)
+#
+# "auto" = simple for minimal/standard, csci for full.
+#
+# When numbering resolves to csci and `list` is empty, the verifier emits a
+# helpful warning suggesting `aidlc retrofit` to scan the repo for likely
+# component boundaries.
+
+[components]
+numbering = "auto"
+
+# Only used when numbering resolves to csci. Each [[components.list]] entry
+# creates docs/requirements/CSCI-NN-<NAME>.md as the REQ doc for that
+# component, and a docs/design/hld/DES-CSCI-NN-HLD.md skeleton.
+#
+# Example:
+# [[components.list]]
+# id          = 1
+# name        = "domain"
+# description = "Domain models and business logic"
+#
+# [[components.list]]
+# id          = 2
+# name        = "api"
+# description = "REST API surface"
+
+
+# =============================================================================
+# Prompt log
+# =============================================================================
+
+[prompt_log]
+enabled = true
+
+# true  — commit aidlc/prompt/responses/ to git (full conversation history
+#         versioned alongside the code that came out of it)
+# false — gitignore aidlc/prompt/responses/ (history.md index is still
+#         versioned, but response bodies stay local)
+#
+# Default is `false` to keep prompt and response bodies out of version
+# control unless a project explicitly opts in. The history index
+# (aidlc/prompt/history.md) is always versioned — that's the safe,
+# auditable surface. Bodies often contain pasted snippets, internal
+# discussions, or sensitive context; opt them in only when you've
+# decided the privacy/audit trade-off works for you.
+versioned = false
+
+# Where each logged prompt's index row goes (Task 117).
+#   session — aidlc/prompt/sessions/<session>.md, ignored whatever
+#             `versioned` is, so logging never dirties the working tree;
+#             `python aidlc/cli log rollup` adds one history.md row per
+#             session (run it at task close-out)
+#   history — one history.md row per prompt (the pre-Task-117 behaviour)
+index = "session"
+
+# Auto-redact patterns. Any prompt or response matching one of these regexes
+# has the matched text replaced with [REDACTED] before being written.
+redact_patterns = [
+  'sk-[a-zA-Z0-9]{40,}',        # OpenAI-style API keys
+  'sk-ant-[a-zA-Z0-9-]{40,}',   # Anthropic API keys
+  'AKIA[0-9A-Z]{16}',           # AWS access key IDs
+  'ghp_[a-zA-Z0-9]{36}',        # GitHub personal access tokens
+  'glpat-[a-zA-Z0-9_-]{20}',    # GitLab personal access tokens
+]
+
+
+# =============================================================================
+# Swarming (full profile only)
+# =============================================================================
+
+[swarming]
+# auto = false for minimal/standard, true for full
+enabled     = "auto"
+team_file   = "aidlc/team.json"
+handoff_dir = "aidlc/agent-handoffs/"
+
+
+# =============================================================================
+# Hooks — Claude Code integration
+# =============================================================================
+
+[hooks]
+# UserPromptSubmit + Stop hooks wired to `python aidlc/cli log`
+prompt_log = true
+
+# Consumed by the git hooks installed via `aidlc hooks install`.
+#   auto      -> task_schema_only on minimal; full on standard+
+#   full      -> pre-commit runs planning + design + implementation gates
+#   task_schema_only -> pre-commit runs the planning gate only
+#   off       -> installed hooks become a no-op (no uninstall needed)
+# pre-push always runs the full `aidlc check` unless this is "off".
+pre_commit_validation = "auto"
+
+# The interpreter command the rendered Claude Code hooks run (Task 109).
+# A command, not an absolute path: .claude/settings.json is committed and
+# shared. `aidlc doctor` runs it and fails --strict unless it is Python 3.11+.
+# The policy hook fails closed, so a wrong value blocks every tool call.
+# python = "python"      # or "python3", or "py -3.12"
+
+
+# =============================================================================
+# Overrides
+# =============================================================================
+#
+# Surgical deviations from the profile defaults. Every override carries a
+# reason, an approver, and a date — the audit trail matters more than the
+# override itself.
+#
+# Format:
+# [[overrides]]
+# path     = "gates.validation"
+# from     = "soft"
+# to       = "hard"
+# reason   = "Compliance requires hard RTM enforcement on standard profile."
+# approver = "alice@example.com"
+# date     = "2026-04-26"
+#
+# If you find yourself with > 3 overrides, you're probably on the wrong
+# profile — try upgrading or downgrading instead.
+
+
+# =============================================================================
+# Adoption and runtime (v2, beta)
+# =============================================================================
+
+[adoption]
+# What is installed. Each mode contains the one before it.
+#   governance   -> the lifecycle only; nothing executes anything
+#   assisted     -> adds the agent registry and capability packs
+#   orchestrated -> adds workflows, schemas, and the local run ledger
+# `aidlc init --mode <name>` sets this; `--dry-run` previews the change.
+mode = "governance"
+
+[orchestration]
+# Whether runs may execute.
+#   off   -> `aidlc run` refuses; the default outside `orchestrated` mode
+#   local -> single-machine execution against the SQLite ledger
+# "distributed" is NOT implemented and is refused rather than silently
+# treated as "local" — see docs/architecture/ADR-003-distributed-runtime-boundary.md
+mode = "off"
+
+# Where agents run (Task 73). A separate axis from `mode`.
+#   aidlc       -> the kit's own runner and executors (default)
+#   claude-code -> native Claude Code subagents, hooks, and workflows.
+#                  Render, then start a NEW Claude Code session and type
+#                  /aidlc-run <workflow> (docs/guides/claude-code-agent-team.md).
+engine = "aidlc"
+
+# What runs a node on the `aidlc` engine when `aidlc run start` is given no
+# --dry-run (Task 77). Spending model tokens is an explicit opt-in.
+#   auto            -> selects nothing: a run without --dry-run is refused
+#                      and names this setting (the default)
+#   claude-headless -> `claude -p` per node, under the AIDLC hook. Spends
+#                      tokens. Needs a `claude` binary ($AIDLC_CLAUDE_BIN,
+#                      [review] runner_bin, PATH, ~/.local/bin); refused
+#                      when none resolves
+#   codex-headless  -> `codex exec` per node, under the AIDLC hook and the
+#                      Codex sandbox (ADR-007). Spends tokens. Needs a
+#                      `codex` binary ($AIDLC_CODEX_BIN, PATH). Refused
+#                      until its enforcement is built (Task 103)
+# --dry-run always uses the deterministic fake executor.
+executor = "auto"
+
+# Told when a run waits or ends (Task 113, ADR-008 decision 6): an argv list,
+# never a shell string, run with one JSON payload on stdin -- run_id, event,
+# node, the approval or question, and the next command -- on
+# approval.requested, question.asked, and run.finished. Ten seconds; a
+# failure is recorded as notify.failed and never changes the run. Examples:
+#   Slack:   ["curl", "-sS", "-H", "Content-Type: application/json",
+#             "--data-binary", "@-", "https://hooks.slack.com/services/..."]
+#            (Slack shows the payload as text once a workflow maps it)
+#   Desktop: ["notify-send", "AIDLC: a run is waiting"]
+# notify_command = []
+
+# Capability tier -> model alias, per harness. AgentSpecs name a tier
+# (fast | balanced | deep), never a model, so cost and quality are set here
+# once. A full model ID may be pinned in place of an alias.
+[orchestration.tiers.claude-code]
+fast     = "haiku"
+balanced = "sonnet"
+deep     = "opus"
+
+# Default reasoning effort per tier (low | medium | high | max). A spec's
+# own `effort` wins.
+[orchestration.effort.claude-code]
+fast     = "low"
+balanced = "medium"
+deep     = "high"
+
+# The same, for executor = "codex-headless" (Task 101).
+[orchestration.tiers.codex]
+fast     = "gpt-6-luna"
+balanced = "gpt-6-sol"
+deep     = "gpt-6-astra"
+
+[orchestration.effort.codex]
+fast     = "low"
+balanced = "medium"
+deep     = "high"
+
+# Codex full access (ADR-007 decision 7). Codex nodes run in the OS sandbox:
+# writes and network confined to the worktree. The AgentSpec ids listed here
+# (or ["*"]) run `--sandbox danger-full-access` instead, for installs,
+# caches, Docker, or network. Their project code then runs as you,
+# unconfined. Read from the committed config at run start; a changed or new
+# grant needs `aidlc run start --confirm-full-access`.
+[orchestration.codex]
+full_access = []

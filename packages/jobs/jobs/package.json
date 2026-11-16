@@ -43,6 +43,7 @@
   "peerDependencies": {
     "@cortex/agent": "workspace:*",
     "@cortex/brand": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/invariants": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/workspace": "workspace:*",
@@ -56,6 +57,7 @@
   "devDependencies": {
     "@cortex/agent": "workspace:*",
     "@cortex/brand": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/invariants": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/workspace": "workspace:*",

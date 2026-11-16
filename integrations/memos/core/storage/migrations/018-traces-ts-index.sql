@@ -6,7 +6,7 @@
 -- `traces` index leads with `owner_*`, `share_scope`, `session_id`, or
 -- `episode_id` -- none is usable for an UNFILTERED newest-first read, so each
 -- call degenerated into a full table scan plus a temp B-tree sort
--- (`SCAN traces` / `USE TEMP B-TREE FOR ORDER BY`). Because better-sqlite3
+-- (`SCAN traces` / `USE TEMP B-TREE FOR ORDER BY`). Because the SQLite driver
 -- executes statements synchronously on the JS event loop, that scan blocks
 -- the whole daemon: HTTP connections were accepted by the kernel backlog but
 -- never answered while it ran.

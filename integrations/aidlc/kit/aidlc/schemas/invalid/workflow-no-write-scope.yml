@@ -1,0 +1,13 @@
+# expect: write_scope is required
+# A node that writes must say where. Absent scope means unbounded writes,
+# which is exactly the isolation guarantee the scheduler depends on.
+schema_version: 1
+id: "unscoped-writer"
+version: "1.0.0"
+summary: "A writing node with no declared scope."
+nodes:
+  - id: "implement"
+    capability: "python"
+    inputs: []
+    outputs:
+      - "impl"

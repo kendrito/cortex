@@ -19,6 +19,16 @@ export const GUI_BROWSER_RUNTIME_PACKAGE = '@cortex/experimental-browser-use-run
 /** Source directory of the admitted browser lifecycle library. */
 export const GUI_BROWSER_RUNTIME_DIRECTORY = 'packages/experimental/browser-use-runtime'
 
+/**
+ * AIDLC plugin-record declarations: the five ignorable `plugin:aidlc/*` records and the
+ * validated writer `ctx.aidlcRecords`. Not an experimental feature: the shipped Web
+ * composition loads it ahead of the AIDLC plugin that injects the writer.
+ */
+export const AIDLC_RECORDS_PACKAGE = '@cortex/experimental-aidlc'
+
+/** Source directory of the AIDLC record declarations. */
+export const AIDLC_RECORDS_DIRECTORY = 'packages/experimental/aidlc-records'
+
 /** GUI bundle that owns the profile-guarded provider rows. */
 export const GUI_BUNDLE_DIRECTORY = 'packages/bundle/web-app'
 
@@ -37,6 +47,22 @@ export function isGuiProviderDependency(
   return directory === GUI_BUNDLE_DIRECTORY && owner === '@cortex/web-app'
     && section === 'dependencies'
     && (dependency === GUI_NATIVE_COMPUTER_USE_PACKAGE || dependency === GUI_BROWSER_USE_PACKAGE)
+}
+
+/**
+ * Identify the one AIDLC dependency the shipped Web composition may name: the plugin-record
+ * declarations package, which is not an experimental feature (see `AIDLC_RECORDS_PACKAGE`).
+ * @param directory - repository-relative consumer directory.
+ * @param owner - consumer package name.
+ * @param section - manifest dependency section.
+ * @param dependency - dependency package name.
+ * @returns Whether this is the AIDLC records dependency of the GUI bundle.
+ */
+export function isAidlcRecordsDependency(
+  directory: string, owner: string | undefined, section: string, dependency: string,
+): boolean {
+  return directory === GUI_BUNDLE_DIRECTORY && owner === '@cortex/web-app'
+    && section === 'dependencies' && dependency === AIDLC_RECORDS_PACKAGE
 }
 
 /**

@@ -10,6 +10,7 @@ import LlmRuntime, { createUserMessage, LlmAdapter  } from '@cortex/llm'
 import type { GenerateOptions, StreamChunk } from '@cortex/llm'
 import SessionStore, { SessionId } from '@cortex/session'
 import SessionProjectionRegistry from '@cortex/session-projection'
+import AgentRegistry from '@cortex/agent'
 import SessionTitleService from '@cortex/session-title'
 import { sessionFormatCatalog } from '@cortex/session-format-catalog'
 import * as providerPlugin from '@cortex/session-title-first-prompt-llm'
@@ -41,6 +42,7 @@ async function loadComposition(): Promise<Context> {
     "- name: '@cortex/llm'",
     "- name: '@cortex/session'",
     "- name: '@cortex/session-projection'",
+    "- name: '@cortex/agent'",
     "- name: '@cortex/session-title'",
     '  config:',
     '    fallbackMaxWords: 5',
@@ -66,6 +68,7 @@ async function loadComposition(): Promise<Context> {
     ['@cortex/llm', LlmRuntime],
     ['@cortex/session', SessionStore],
     ['@cortex/session-projection', SessionProjectionRegistry],
+    ['@cortex/agent', AgentRegistry],
     ['@cortex/session-title', SessionTitleService],
     ['@cortex/session-title-first-prompt-llm', providerPlugin],
   ])

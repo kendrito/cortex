@@ -8,6 +8,12 @@ body,
   margin: 0;
 }
 
+/* Preserve authored text sizes when mobile browsers rotate or unfold. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   font-family: var(
     --dsw-font-family,
@@ -87,6 +93,13 @@ html[data-platform='darwin'] :is(
   [role='slider'], [role='combobox'], [role='textbox']
 ) {
   -webkit-app-region: no-drag;
+}
+
+/* Reset both native region types for inert content. Chromium treats the explicit
+   `none` keyword as `no-drag`, which would erase foreground drag rows. */
+html[data-platform='darwin'] [inert],
+html[data-platform='darwin'] [inert] * {
+  -webkit-app-region: initial;
 }
 
 code,

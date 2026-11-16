@@ -1,0 +1,6 @@
+# expect: applies_to is required
+# Without `applies_to` a pack can never be suggested, only hard-coded.
+schema_version: 1
+id: "orphan/pack"
+version: "1.0.0"
+summary: "Declares no capability tags."

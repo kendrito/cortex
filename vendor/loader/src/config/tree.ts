@@ -2,6 +2,7 @@ import { composeError, Context } from '@cortex/cordis'
 import { isNonNullable, type Dict } from '@cortex/cosmokit'
 import { Entry, type EntryOptions } from './entry.ts'
 import { EntryGroup } from './group.ts'
+import { createResolve } from '../resolve.ts'
 
 /** Mutable tree of loader entries. Persistence is supplied by subclasses. */
 export abstract class EntryTree {
@@ -123,7 +124,17 @@ export abstract class EntryTree {
       } else if (name.startsWith('.')) {
         return await import(/* @vite-ignore */new URL(name, this.ctx.baseUrl).href)
       } else {
-        return await import(/* @vite-ignore */name)
+        const resolve = await createResolve(this.ctx.baseUrl)
+        let url = name
+        // Cortex: a specifier the config project cannot resolve (for example a
+        // built-in `@cortex/*` plugin under a scope that does not install it)
+        // keeps the native import, so it still loads the harness's own copy.
+        if (resolve) {
+          try {
+            url = resolve(name)
+          } catch {}
+        }
+        return await import(/* @vite-ignore */ url)
       }
     }, getOuterStack)
   }

@@ -27,6 +27,8 @@ export const zh = {
   'input.file': '文件',
   'input.stop': '停止生成',
   'input.send': '发送消息',
+  // English text until translated (no new non-English rows in Cortex).
+  'input.continue': 'Continue generating',
   'input.send.queue': '排队发送',
   'input.send.steer': '插话发送',
   'attachment.pending': '待发送附件',
@@ -318,6 +320,8 @@ export const zh = {
   'tool.title.bash': '运行命令',
   'tool.title.write': '写入',
   'tool.title.edit': '编辑',
+  // English text until translated (no new non-English rows in Cortex).
+  'tool.title.applyPatch': 'Edit',
   'tool.title.code': '代码',
   'tool.title.generic': '工具调用',
   'tool.title.inspect': '查询 Cordis 环境',
@@ -405,6 +409,7 @@ export const en = {
   'input.file': 'File',
   'input.stop': 'Stop generating',
   'input.send': 'Send message',
+  'input.continue': 'Continue generating',
   'input.send.queue': 'Queue message',
   'input.send.steer': 'Steer message',
   'attachment.pending': 'Pending attachments',
@@ -696,6 +701,7 @@ export const en = {
   'tool.title.bash': 'Bash',
   'tool.title.write': 'Write',
   'tool.title.edit': 'Edit',
+  'tool.title.applyPatch': 'Edit',
   'tool.title.code': 'Code',
   'tool.title.generic': 'Tool call',
   'tool.title.inspect': 'Query Cordis environment',

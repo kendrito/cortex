@@ -1,0 +1,17 @@
+- complementary "AIDLC":
+  - heading "Set up AIDLC in billing-service" [level=2]
+  - paragraph:
+    - text: About 250 files under
+    - code: aidlc/
+    - text: and
+    - code: docs/
+    - text: ", profile standard. Everything runs on this computer."
+  - paragraph:
+    - button "Change the AIDLC preset for this repo": Change
+  - button "Set up AIDLC"
+  - button "Preview the files"
+  - paragraph:
+    - text: Nothing is written before you click. To remove it later, delete those two folders and run
+    - code: /aidlc off
+    - text: .
+  - status

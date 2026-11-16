@@ -18,11 +18,16 @@
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
     },
+    "./types": {
+      "types": "./lib/types/types.d.ts",
+      "default": "./lib/types/types.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "files": [
     "lib/index.js",
+    "lib/types/**/*.js",
     "lib/types/**/*.d.ts"
   ],
   "license": "MIT",
@@ -35,7 +40,8 @@
     "@cortex/tools": "workspace:*",
     "@cortex/cordis": "workspace:~",
     "@cortex/mcp-resources": "workspace:*",
-    "@cortex/system-prompt": "workspace:*"
+    "@cortex/system-prompt": "workspace:*",
+    "@cortex/credentials": "workspace:*"
   },
   "dependencies": {
     "@cortex/schemastery": "workspace:~",
@@ -58,13 +64,17 @@
     "@modelcontextprotocol/node": "2.0.0",
     "zod": "^4.4.3",
     "@cortex/mcp-resources": "workspace:*",
-    "@cortex/system-prompt": "workspace:*"
+    "@cortex/system-prompt": "workspace:*",
+    "@cortex/credentials": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@cortex/mcp-resources": {
       "optional": true
     },
     "@cortex/system-prompt": {
+      "optional": true
+    },
+    "@cortex/credentials": {
       "optional": true
     }
   }

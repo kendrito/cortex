@@ -1,0 +1,13 @@
+schema_version: 1
+id: "core/security-reviewer"
+version: "1.0.0"
+summary: "Reviews a change for security-relevant behaviour."
+applies_to:
+  - "review"
+  - "security"
+requires_tools:
+  - "read"
+  - "review"
+requires_packs:
+  - "core/engineering-contract"
+budget_hint_bytes: 2500

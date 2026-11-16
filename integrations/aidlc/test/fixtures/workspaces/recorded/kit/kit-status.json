@@ -1,0 +1,76 @@
+﻿{
+  "schema_version": 1,
+  "profile": "maintainer",
+  "as_of": "2026-11-12",
+  "gates": {
+    "G-REQ": "hard",
+    "G-DES": "hard",
+    "G-PLN": "hard",
+    "G-IMP": "hard",
+    "G-VAL": "hard",
+    "G-MRG": "hard",
+    "G-DEP": "soft",
+    "G-AUD": "hard"
+  },
+  "active_tasks": [
+    {
+      "id": 125,
+      "file": "task-125-sound-ci-attestation.md",
+      "status": "pending",
+      "awaiting_design_approval": false
+    }
+  ],
+  "oldest_in_progress": null,
+  "undated_in_progress": [],
+  "active_plans": [
+    {
+      "file": "plan-aidlc-human-gates-and-continuity.md",
+      "members": 21,
+      "complete": 20,
+      "milestones": [
+        {
+          "name": "Phase 4",
+          "due": "2026-10-20",
+          "tasks": [
+            114,
+            115,
+            116,
+            117,
+            118
+          ],
+          "complete": 5,
+          "members": 5,
+          "overdue": false
+        },
+        {
+          "name": "Phase 5",
+          "due": "2026-10-30",
+          "tasks": [
+            119,
+            120,
+            121,
+            122
+          ],
+          "complete": 4,
+          "members": 4,
+          "overdue": false
+        },
+        {
+          "name": "Phase 6",
+          "due": "2026-11-13",
+          "tasks": [
+            123,
+            124,
+            125
+          ],
+          "complete": 2,
+          "members": 3,
+          "overdue": false
+        }
+      ]
+    }
+  ],
+  "active_runs": [],
+  "done_task_count": 136,
+  "tracker_missing_rows": []
+}

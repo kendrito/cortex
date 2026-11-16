@@ -46,6 +46,7 @@
   },
   "devDependencies": {
     "@cortex/spill-policy": "workspace:*",
+    "@cortex/fs-patch": "workspace:*",
     "@cortex/agent": "workspace:*",
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",

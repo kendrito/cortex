@@ -1,3 +1,6 @@
+# AIDLC is core: it always loads and is on by default (its Plugins card switches it).
+# Its host needs ctx.aidlcRecords, which the web bundle loads from @cortex/experimental-aidlc
+# (the integrator's row in packages/bundle/web-app/cordis.patch.yml, added in wave 6).
 - insert:
     - id: aidlc
       name: '@cortex/aidlc'

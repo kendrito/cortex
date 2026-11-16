@@ -5,6 +5,7 @@ import type { IndexInjection } from '@cortex/host-webserver'
 import { resolveInspectorOptions, startInspector, type InspectorOptions } from './bridge/controller.ts'
 import { createInspectorService } from '../shared/service.ts'
 import { publishCordisTree } from './inspection/cordis.ts'
+import { maxStatePayloadBytes } from '../shared/bridge/buffer.ts'
 
 export { resolveInspectorOptions, startInspector } from './bridge/controller.ts'
 export type { InspectorEndpoint, InspectorHandle, InspectorOptions, InspectorSpec } from './bridge/controller.ts'
@@ -43,7 +44,7 @@ export async function apply(ctx: Context, config: HostPluginConfig): Promise<voi
     try {
       disposers.push(publishCordisTree(ctx, handle.source, {
         maxNodes: spec.maxCordisNodes,
-        maxBytes: spec.maxSourceFrameBytes - 4_096,
+        maxBytes: maxStatePayloadBytes(spec.maxSourceFrameBytes),
       }))
       disposers.push(ctx.provide('inspector', createInspectorService(handle.source)))
       disposers.push(ctx.on('webserver/index-inject', (table: IndexInjection[]) => {

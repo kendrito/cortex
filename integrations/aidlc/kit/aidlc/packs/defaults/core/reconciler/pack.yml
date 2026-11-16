@@ -1,0 +1,11 @@
+schema_version: 1
+id: "core/reconciler"
+version: "1.0.0"
+summary: "Reconciles multiple reviewers into one actionable result."
+applies_to:
+  - "review"
+requires_tools:
+  - "read"
+requires_packs:
+  - "core/engineering-contract"
+budget_hint_bytes: 2000

@@ -6,7 +6,7 @@
  */
 
 import type { SessionId } from '@cortex/session/types'
-import type {} from '@cortex/session-projection/types'
+import type { SessionProjectionSummaryExcluded } from '@cortex/session-projection/types'
 import type {
   WorkflowAgentOutcome, WorkflowRunId, WorkflowStopReason,
 } from '@cortex/workflow/types'
@@ -106,13 +106,13 @@ export interface WorkflowRunsProjection {
 }
 
 declare module '@cortex/session-projection/types' {
-  interface SessionProjectionStateMap {
-    /** Host state of the workflow-run read model. */
-    workflowRuns: WorkflowRunsProjection
-  }
   interface SessionProjectionMap {
-    /** Durable top-level workflow runs recorded in the Session. */
-    workflowRuns: WorkflowRunsProjection
+    /**
+     * Durable top-level workflow runs recorded in the Session. Excluded from
+     * Session summary payloads: the run tree grows with every member and only
+     * an opened Session renders it.
+     */
+    workflowRuns: SessionProjectionSummaryExcluded<WorkflowRunsProjection>
   }
 }
 

@@ -59,6 +59,14 @@
   line-height: 20px;
   color: var(--dsw-alias-label-secondary);
   cursor: default;
+  /* Visible-viewport caps from useAnchoredPosition: the panel scrolls inside
+     the visible viewport instead of running past its edge. */
+  max-width: var(--cortex-anchored-max-width, none);
+  max-height: var(--cortex-anchored-max-height, none);
+  overflow-x: hidden;
+  overflow-y: auto;
+  --cortex-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --cortex-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
 .header {

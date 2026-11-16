@@ -20,6 +20,8 @@ export function desktopRuntimeFileExclusion(
   if (/\.(?:[cm]?[jt]s|css)\.map$/u.test(file)) return 'source map'
   if (/\.d\.[cm]?ts$/u.test(file)) return 'TypeScript declaration'
   if (/\.tsbuildinfo$/u.test(file)) return 'TypeScript build cache'
+  // electron-builder's file walk never copies these two names, and the packed archive must equal the prepared tree.
+  if (file === '.gitkeep' || file === '.DS_Store') return 'placeholder the packager drops'
   const packageParts = parts.slice(parts.lastIndexOf('node_modules') + 1)
   const nameParts = packageParts[0]?.startsWith('@') ? 2 : 1
   const name = packageParts.slice(0, nameParts).join('/')
@@ -39,6 +41,12 @@ export function desktopRuntimeFileExclusion(
     const platform = packageParts[nameParts + 1]
     if (platform !== undefined && platform !== `${target.platform}-${target.arch}`) return 'node-pty other platform'
     if (file.endsWith('.pdb')) return 'node-pty debug symbols'
+  }
+  if (name === 'onnxruntime-node' && /^bin\/napi-v\d+\//u.test(entry)) {
+    // Binaries live at bin/napi-v<N>/<platform>/<arch>/; only the target's folder is loaded.
+    const [platform, arch] = packageParts.slice(nameParts + 2)
+    if (platform !== undefined && platform !== target.platform) return 'onnxruntime other platform'
+    if (arch !== undefined && arch !== target.arch) return 'onnxruntime other platform'
   }
   if (name === '@koromix/koffi-win32-x64' && entry === 'win32_x64/koffi.lib') return 'Koffi import library'
   return undefined

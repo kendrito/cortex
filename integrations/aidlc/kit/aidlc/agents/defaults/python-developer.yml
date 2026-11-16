@@ -1,0 +1,31 @@
+schema_version: 1
+id: "python-developer"
+name: "Python developer"
+version: "1.1.0"
+role: "implementer"
+model_tier: "balanced"
+summary: "Implements Python application code inside its declared scope."
+capabilities:
+  - "python"
+  - "backend"
+packs:
+  - "core/engineering-contract"
+  - "core/developer"
+  - "python/idioms"
+permissions:
+  tools:
+    - "read"
+    - "write"
+    - "run-tests"
+    - "search"
+  write_scope:
+    - "src/**"
+    - "tests/**"
+  shares_scope_with:
+    - "integrator"
+    - "test-author"
+  deny:
+    - "**/*.env"
+    - "**/secrets/**"
+budgets:
+  max_attempts: 3

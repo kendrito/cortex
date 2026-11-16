@@ -61,7 +61,7 @@ function styleInjectionModule(
  * Everything else under @deepseek-ai/* is either a module-table entry
  * (external) or a leak the purity gate rejects.
  */
-export const INLINE_SAFE = /^(?:@cortex\/(?:file-reference|session|llm|tools|brand|deque|output-retention|typert-protocol|util-crypto|util-values|util-workspace-path)(?:\/|$)|@cortex\/token-meter\/client$|@cortex\/native-command\/types$|@cortex\/host-open-in-app\/shared$|@cortex\/plugin-manager\/registry$|@cortex\/agent-preset-registry\/display$|@cortex\/api-workspace-controller\/default-workspace$|@cortex\/spill-policy\/notice$)/
+export const INLINE_SAFE = /^(?:@cortex\/(?:file-reference|fs-patch|session|llm|tools|brand|deque|output-retention|typert-protocol|util-crypto|util-values|util-workspace-path)(?:\/|$)|@cortex\/token-meter\/client$|@cortex\/native-command\/types$|@cortex\/host-open-in-app\/shared$|@cortex\/plugin-manager\/registry$|@cortex\/agent-preset-registry\/display$|@cortex\/api-workspace-controller\/default-workspace$|@cortex\/spill-policy\/notice$)/
 
 /**
  * Vendored framework libraries: rescoped into @deepseek-ai, so the gate below
@@ -69,7 +69,7 @@ export const INLINE_SAFE = /^(?:@cortex\/(?:file-reference|session|llm|tools|bra
  * identity to share — the framework itself is a requested module-table row
  * (external), while these are ordinary libraries a browser bundle inlines.
  */
-const VENDORED_LIBRARY = /^@cortex\/(cosmokit|schemastery)(\/|$)/
+const VENDORED_LIBRARY = /^@cortex\/(?:(?:cosmokit|schemastery)(?:\/|$)|cordis-plugin-timer$)/
 
 /** Generated descriptor/codec contribution with no shared runtime identity. */
 const GENERATED_REMOTE = /^@cortex\/[a-z0-9]+(?:-[a-z0-9]+)*\/remote$/
@@ -268,6 +268,8 @@ function staticLinkedConfig(id: string, entry: string, outputName = basename(ent
     format: ['esm'],
     platform: 'browser',
     target: 'es2024',
+    // Resolve the mode before this intermediate bundle removes conditional branches.
+    define: { 'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production') },
     fixedExtension: false,
     dts: false,
     clean: false,

@@ -226,6 +226,10 @@ function joinInvariantStartup(
       throw error
     }
   })
+  // A test that inspects a failed plugin only through the inherited await() or
+  // state would otherwise leave this promise rejected and unobserved; callers
+  // that use joined.then still see the rejection through a separate branch.
+  void readiness.catch(() => {})
   const joined = Object.create(fiber) as PluginFiber
   joined.then = readiness.then.bind(readiness)
   return joined

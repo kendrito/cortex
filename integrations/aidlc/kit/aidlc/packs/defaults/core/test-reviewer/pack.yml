@@ -1,0 +1,13 @@
+schema_version: 1
+id: "core/test-reviewer"
+version: "1.0.0"
+summary: "Reviews whether tests actually constrain the implementation."
+applies_to:
+  - "review"
+  - "testing"
+requires_tools:
+  - "read"
+  - "review"
+requires_packs:
+  - "core/engineering-contract"
+budget_hint_bytes: 2000

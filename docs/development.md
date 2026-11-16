@@ -108,6 +108,8 @@ CORTEX_BASE_URL=https://... # optional
 
 `CORTEX_BASE_URL` is optional and defaults to the public API. Never commit real credentials. The real-API e2e suites self-skip when `CORTEX_API_KEY` is not set.
 
+Client builds read `NODE_ENV` at build time. Static-linked client bundles and the Web shell build in production mode unless `NODE_ENV` is set; set `NODE_ENV=development` before `pnpm run build` to keep development-only checks such as store snapshot freezing.
+
 ### Git integrations
 
 `.i18n.yaml` records use Git's default text merge. A record conflicts only when both branches changed language-specific content in the same heading section; resolve the Markdown, then rerun `pnpm run verify-translation-pairing --write <pair>`. If `pre-merge-commit` rejects an otherwise clean merge, Git leaves the complete result staged without a commit; repair the failure and run `git commit`, or run `git merge --abort`.
@@ -166,6 +168,30 @@ pnpm run dev:desktop     # build, then launch Desktop
 ```
 
 Arguments after a Web command reach `cortex web`, for example `pnpm run dev:web --no-open --port 3081`; `dev:web` also accepts `--skip-build` to reuse the existing artifact tree and `--no-serve` to run only the rebuild watchers beside a server started elsewhere. Both Web commands use the normal Harness home, while the Desktop commands use the isolated development home described in the [Desktop README](../apps/desktop/README.md). The root `Makefile` names the same commands as `make web`, `make dev-web`, `make desktop`, `make dev-desktop`, and `make build`; `ARGS='--no-open'` forwards options.
+
+### Built-in integrations
+
+MemOS, Brain, the progress board, AIDLC and Skills Manager ship inside the web bundle but are stand-alone npm projects under `integrations/`, outside the pnpm workspace: each has its own `package.json`, lockfile and toolchain, so `pnpm run build`, `pnpm run typecheck` and `pnpm test` never reach them. Build them after the workspace build, because they link the `@cortex/*` packages from this checkout:
+
+```bash
+pnpm run build                                   # the workspace first
+pnpm run build:integrations                      # all five, in dependency order
+pnpm run build:integrations --skip-install aidlc # only the named ones, no registry access
+```
+
+`build:integrations [--skip-install] [names]` installs an integration's third-party packages when its `node_modules` is missing (the only step that reaches the npm registry), links the Cortex packages it imports, and runs its own build. The server loads built output, so rebuild an integration after editing its source.
+
+Their checks run inside each folder, not from the repository root. For AIDLC:
+
+```bash
+cd integrations/aidlc
+npm run typecheck             # tsc --noEmit
+npm test                      # host and kit suites, then the client tests
+node scripts/build.mjs        # rebuild lib/ after a source edit
+node scripts/build-dev.mjs    # the AIDLC dev harness (writes .cache/dev/), used by the scripted pane checks
+```
+
+The package layout, the rules to keep when changing it and the single-suite commands are in [integrations/aidlc/README.md](../integrations/aidlc/README.md).
 
 ### TODO markers
 

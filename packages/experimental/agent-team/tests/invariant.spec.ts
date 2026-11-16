@@ -1,18 +1,42 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Context } from '@cortex/cordis'
+import AgentLoop from '@cortex/agent-loop'
+import { mountAgentLoopTestDependencies } from '@cortex/agent-loop-testkit'
 import InvariantService, { InvariantError } from '@cortex/invariants'
-import SessionStore, { SessionId } from '@cortex/session'
-import SessionProjectionRegistry from '@cortex/session-projection'
+import { SessionId } from '@cortex/session'
+import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
+import SubagentService from '@cortex/subagent'
+import { mountWorkingDirectoryFixture } from '../../../subagent/subagent/tests/working-directory-fixture.ts'
+import TeamService from '../src/index.ts'
 import * as TeamInvariant from '../src/invariant.ts'
-import { teamProjectionDefinition } from '../src/projection.ts'
 import { TeamId, TeamTaskId } from '../src/types.ts'
+import { TestSessionQuery } from './test-session-query.ts'
 
+const roots: string[] = []
+const contexts: Context[] = []
+
+afterEach(async () => {
+  for (const ctx of contexts.splice(0).reverse()) await ctx.fiber.dispose()
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+
+/** The companion reads the committed prefix through the Team service, so the service owns the registration here. */
 async function setup(): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(SessionProjectionRegistry)
-  ctx.sessionProjections.register(teamProjectionDefinition)
-  await ctx.plugin(InvariantService, { enabled: true })
+  contexts.push(ctx)
+  await mountAgentLoopTestDependencies(ctx)
+  await mountWorkingDirectoryFixture(ctx)
+  const storageRoot = mkdtempSync(join(tmpdir(), 'cortex-team-invariant-'))
+  roots.push(storageRoot)
+  await ctx.plugin(JsonlSessionPersistence, { root: storageRoot })
+  await ctx.plugin(TestSessionQuery)
+  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(SubagentService)
+  await ctx.plugin(TeamService)
+  if (ctx.get('invariants') === undefined) await ctx.plugin(InvariantService, { enabled: true })
   await ctx.plugin(TeamInvariant)
   return ctx
 }

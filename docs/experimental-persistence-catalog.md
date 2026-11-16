@@ -11,4 +11,10 @@ Run `pnpm run gen-persistence-catalog` to regenerate both persistence catalogs, 
 
 Shared Session event declarations and resolved schemas appear in the [Session persistence event catalog](persistence-catalog.md).
 
-No production package currently declares a plugin record.
+| Record | Owner | Purpose | Payload and source |
+|---|---|---|---|
+| `plugin:aidlc/activate` | `@cortex/experimental-aidlc` | Turns AIDLC on or off for one Session, by a person or by automatic detection. | <code>AidlcActivateRecord</code> · [`packages/experimental/aidlc-records/src/index.ts`](../packages/experimental/aidlc-records/src/index.ts) |
+| `plugin:aidlc/agent` | `@cortex/experimental-aidlc` | Tags, ends, moves or hands off one child agent of an AIDLC run, so the pane can place it. | <code>AidlcAgentRecord</code> · [`packages/experimental/aidlc-records/src/index.ts`](../packages/experimental/aidlc-records/src/index.ts) |
+| `plugin:aidlc/detect` | `@cortex/experimental-aidlc` | Announces a detected translation, refactor or general lifecycle request and whether it was stopped. | <code>AidlcDetect</code> · [`packages/experimental/aidlc-records/src/index.ts`](../packages/experimental/aidlc-records/src/index.ts) |
+| `plugin:aidlc/run` | `@cortex/experimental-aidlc` | Records a state change of the Session's AIDLC run (running, waiting for a person, paused, finished). | <code>AidlcRunRecord</code> · [`packages/experimental/aidlc-records/src/index.ts`](../packages/experimental/aidlc-records/src/index.ts) |
+| `plugin:aidlc/tick` | `@cortex/experimental-aidlc` | Announces that the file-derived AIDLC body changed; the body itself is fetched, never logged. | <code>AidlcTickRecord</code> · [`packages/experimental/aidlc-records/src/index.ts`](../packages/experimental/aidlc-records/src/index.ts) |

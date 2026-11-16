@@ -153,6 +153,7 @@ describe('cortex-tool-subagent-control/list-agents', () => {
     expect(parameters.required ?? []).toEqual([])
     expect(parameters.properties?.scope?.description).toContain('accept send_message in any status')
     expect(parameters.properties?.scope?.description).toContain('accept only interrupt_agent')
+    expect(ctx.tools.get('list_agents')?.isConcurrencySafe?.({})).toBe(true)
   })
 
   it('renders the empty result as (no subagents)', async () => {

@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@cortex/cordis'
 import AgentRegistry from '@cortex/agent'
+import SessionProjectionRegistry from '@cortex/session-projection'
+import type { ProjectionHandle } from '@cortex/session-projection'
 import type { Agent } from '@cortex/agent'
 import { agentPresetProjectionDefinition } from '@cortex/agent-preset-registry'
 import SessionStore, { SESSION_FORMAT_VERSION, SessionLogOffset, SessionId } from '@cortex/session'
-import type { SessionEvent, SessionHeader } from '@cortex/session'
+import type { Session, SessionEvent, SessionHeader } from '@cortex/session'
 import { SessionAlreadyOwnedError } from '@cortex/session-persistence'
 import type { SessionObservation } from '@cortex/session-query'
 import TypertRegistry from '@cortex/typert-registry'
@@ -18,7 +20,6 @@ import {
   ApiSessionSubagentOwnership,
   inspectApiSession,
 } from '../src/agent.ts'
-import { installModelSelectionProjection } from '../src/model-selection-projection.ts'
 import { installSessionReadTestServices, testSessionPersistence } from './test-remote.ts'
 
 const roots: Context[] = []
@@ -31,20 +32,29 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-async function harness(): Promise<{ ctx: Context; agents: ApiSessionAgentController }> {
+/** Booted controller harness plus the Agent preset projection handle its preset-service stubs read. */
+interface Harness {
+  ctx: Context
+  agents: ApiSessionAgentController
+  presets: ProjectionHandle<string | null>
+}
+
+async function harness(): Promise<Harness> {
   const ctx = new Context()
   roots.push(ctx)
   await ctx.plugin(TypertRegistry)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   installSessionReadTestServices(ctx)
-  ctx.sessionProjections.register(agentPresetProjectionDefinition)
-  installModelSelectionProjection(ctx)
+  const presets = await ctx.sessionProjections.register(agentPresetProjectionDefinition)
   ctx.provide('agentDefaultModel', {
     currentSelection: () => ({ provider: 'fixture', model: 'fixture-model' }),
     saveSelection: () => Promise.resolve(),
   } as never)
-  return { ctx, agents: new ApiSessionAgentController(ctx) }
+  const agents = new ApiSessionAgentController(ctx)
+  await agents.initialize()
+  return { ctx, agents, presets }
 }
 
 function header(id: string, cwd: string | null = '/workspace'): SessionHeader {
@@ -287,48 +297,6 @@ describe('ApiSession Agent lookup and recovery', () => {
   })
 })
 
-describe('ApiSession model selection', () => {
-  it('requires the model-selection projection', async () => {
-    const { ctx, agents } = await harness()
-    const live = agent(ctx, header('missing-model-projection'))
-    vi.spyOn(ctx.sessionProjections, 'stateOf').mockReturnValue(undefined)
-
-    expect(() => agents.selectionFor(live)).toThrow('required modelSelection projection')
-  })
-
-  it('reads a reasoning-free request and consumes only the exact pending selection', async () => {
-    const { ctx, agents } = await harness()
-    const logged = agent(ctx, header('logged-model'))
-    logged.session.append('request/header', {
-      header: { config: { provider: 'logged-provider', model: 'logged-model' } },
-      reason: 'initial',
-    })
-    expect(agents.selectionFor(logged).current).toEqual({
-      provider: 'logged-provider',
-      model: 'logged-model',
-    })
-
-    const pending = agent(ctx, header('pending-model'))
-    const selection = agents.selectionFor(pending)
-    agents.selectForNextRequest(pending, {
-      provider: 'selected-provider',
-      model: 'selected-model',
-      reasoningEffort: 'high' as never,
-    })
-    expect(selection.current).toMatchObject({
-      provider: 'selected-provider', model: 'selected-model', reasoningEffort: 'high',
-    })
-    expect(agents.consumeSelection(pending, 'other-provider', 'selected-model', 'high')).toBe(false)
-    expect(agents.consumeSelection(pending, 'selected-provider', 'other-model', 'high')).toBe(false)
-    expect(agents.consumeSelection(pending, 'selected-provider', 'selected-model', 'low')).toBe(false)
-    expect(agents.consumeSelection(pending, 'selected-provider', 'selected-model', 'high')).toBe(true)
-    expect(selection.current).toEqual({ provider: 'fixture', model: 'fixture-model' })
-
-    const untouched = agent(ctx, header('uninstalled-model'))
-    expect(agents.consumeSelection(untouched, 'fixture', 'fixture-model', undefined)).toBe(false)
-  })
-})
-
 describe('ApiSession create or adoption', () => {
   it('shares one in-flight creation between concurrent callers', async () => {
     const { ctx, agents } = await harness()
@@ -408,7 +376,7 @@ describe('ApiSession create or adoption', () => {
   })
 
   it('resumes a matching persisted identity and preserves its selected preset', async () => {
-    const { ctx, agents } = await harness()
+    const { ctx, agents, presets } = await harness()
     const meta = { ...header('stored'), agentPreset: 'minimal' }
     const events = [{
       type: 'agent-preset/selected',
@@ -421,6 +389,7 @@ describe('ApiSession create or adoption', () => {
       inspect: () => Promise.resolve({ meta, events }),
     })
     ctx.provide('agentPresets', {
+      presetForSession: (session: Session) => presets.stateOf(session),
       resolve: (id?: string) => Promise.resolve({ id: id ?? 'minimal' }),
       mount: () => Promise.resolve(),
     } as never)
@@ -453,6 +422,7 @@ describe('ApiSession create or adoption', () => {
       inspect: () => Promise.resolve({ meta: childMeta, events: [] }),
     })
     child.ctx.provide('agentPresets', {
+      presetForSession: (session: Session) => child.presets.stateOf(session),
       resolve: () => {
         child.ctx.sessions.create(childMeta.id, {
           meta: { ...childMeta, parentSession: SessionId('parent'), origin: 'subagent' },

@@ -1,0 +1,40 @@
+- complementary "AIDLC":
+  - heading "Streaming invoice export" [level=2]
+  - paragraph: billing-service, standard profile
+  - button "AIDLC settings for this repo"
+  - list "Lifecycle phases":
+    - listitem "G-REQ Intake, hard gate, passed": Intake
+    - listitem "G-DES Design, soft gate, passed with a warning": Design
+    - 'listitem "Design approval: waiting for you"': Approval
+    - listitem "G-PLN Planning, hard gate, not started": Planning
+    - listitem "G-IMP Implementation, hard gate, not started": Implementation
+    - listitem "G-VAL Validation, soft gate, not started": Validation
+    - listitem "G-MRG Integration, hard gate, not started": Integration
+    - listitem "G-DEP Deploy readiness, soft gate, not started": Deploy
+    - listitem "G-AUD Audit, hard gate, not started": Audit
+  - region "Now":
+    - text: Needs you {{clock}}
+    - heading "The design is ready for your approval" [level=3]
+    - paragraph: Planning starts once you approve. Read the three documents the planner wrote; nothing is built before your approval.
+    - button "docs/design/hld/export-pipeline.md"
+    - button "docs/architecture/ADR-014-parquet-row-groups.md"
+    - button "docs/design/lld/audit-log.md"
+    - button "Approve design"
+    - button "Request changes"
+    - button "Open the design"
+    - text: "Approving records a human review under your git identity. Agents cannot approve. Needed from you: approve the design or ask for changes."
+  - region "Tasks and agents":
+    - heading "Tasks" [level=3]
+    - 'button "Orchestrator, waiting: Waiting for your design approval"': Orchestrator Waiting for your design approval
+    - group:
+      - text: Design and planning No task yet
+      - 'button "Planner, finished: Design drafted: 1 HLD, 1 LLD, 1 ADR"': "Planner Design drafted: 1 HLD, 1 LLD, 1 ADR {{duration}}"
+    - paragraph: Tasks appear here once the design is approved and the plan is written.
+  - button "9 requirements"
+  - text: not tested yet Last gate check {{clock}}, passed with 1 warning Kit 0.2.0, orchestrated
+  - button "Activity"
+  - text: 2 events, 1 agent, 7,824 tokens
+  - button "9 requirements, not tested yet"
+  - text: Checked {{clock}}
+  - button "Activity"
+  - status

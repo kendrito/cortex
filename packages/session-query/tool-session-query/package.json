@@ -31,7 +31,6 @@
     "@cortex/agent": "workspace:*",
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",
-    "@cortex/session-projection": "workspace:*",
     "@cortex/session-query": "workspace:*",
     "@cortex/system-prompt": "workspace:*",
     "@cortex/timeout": "workspace:*",

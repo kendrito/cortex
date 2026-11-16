@@ -7,23 +7,38 @@
  */
 
 import type { SandboxMode } from '@cortex/sandbox'
-import { escalationHintMarker, sandboxDenialMarker } from '@cortex/sandbox'
+import { escalationHintMarker, repositoryGuardNotice, sandboxDenialMarker } from '@cortex/sandbox'
 import type { ShellProcess, ShellSandboxInfo } from '@cortex/shell'
 import type { JobChunk, JobHooks, JobOutcome, JobOutputSource } from '@cortex/jobs'
 
+/** Job hooks plus the original error of a job that failed before its process produced an outcome. */
+export interface ProcessJobHooks extends JobHooks {
+  /**
+   * The error that ended a `failed` job, kept with its own class and code;
+   * undefined while the job runs and for a completed or killed job.
+   * @returns the original failure, boxed so any thrown value is preserved.
+   */
+  failure(): { error: unknown } | undefined
+}
+
 /**
  * Sandbox facts worth the terminal detail: a runner that never ran the
- * command, or a denial (with the escalation hint this composition offers).
+ * command, or a denial (with the repository guard note when the output shows a
+ * refused write on a git folder, then the escalation hint this composition
+ * offers).
  * @param sandbox - settled sandbox facts, when this was a confined process.
  * @param escalationModes - escalation targets advertised by this composition.
+ * @param output - reads the settled output tail (stderr, then stdout); only called for a denial.
  * @returns the markers to append, oldest first.
  */
-function sandboxNotes(sandbox: ShellSandboxInfo | undefined, escalationModes: readonly SandboxMode[]): string[] {
+function sandboxNotes(sandbox: ShellSandboxInfo | undefined, escalationModes: readonly SandboxMode[], output: () => string): string[] {
   if (sandbox?.runnerFailed) {
     return [`[sandbox: the sandbox runner itself failed under ${sandbox.mode} mode — the command did not run; this is a sandbox problem, not a command failure]`]
   }
   if (sandbox?.denied) {
     const notes = [sandboxDenialMarker(sandbox.mode)]
+    const guard = repositoryGuardNotice(sandbox.mode, output())
+    if (guard !== undefined) notes.push(guard)
     if (escalationModes.length > 0) notes.push(escalationHintMarker('command'))
     return notes
   }
@@ -50,7 +65,9 @@ export function processOutcome(proc: ShellProcess, escalationModes: readonly San
   const base: JobOutcome = proc.status === 'killed'
     ? { status: 'killed', detail: proc.signal !== null ? `signal: ${proc.signal}` : 'killed before exit' }
     : { status: 'completed', detail: `exit code: ${proc.exitCode ?? 0}` }
-  const notes = sandboxNotes(proc.sandbox, escalationModes)
+  // The non-consuming readers hand back the retained tail without moving the model's cursor.
+  const output = (): string => `${proc.observed.stderr.readFrom(0).text}\n${proc.observed.stdout.readFrom(0).text}`
+  const notes = sandboxNotes(proc.sandbox, escalationModes, output)
   return notes.length === 0 ? base : { ...base, detail: `${base.detail}; ${notes.join(' ')}` }
 }
 
@@ -94,14 +111,16 @@ export function ringDelta(chunks: readonly JobChunk[]): string {
  * Adapt asynchronous shell preparation after job admission without exposing a partial process.
  * @param start - starts the process with job-owned cancellation.
  * @param outcome - projects the settled process into the job outcome.
- * @returns synchronous job hooks whose completion includes preparation and process settlement.
+ * @returns synchronous job hooks whose completion includes preparation and process settlement,
+ *   and the original error of a failed preparation for a caller that reports it.
  */
 export function processJob(
   start: (signal: AbortSignal) => Promise<ShellProcess>,
   outcome: (process: ShellProcess) => JobOutcome,
-): JobHooks {
+): ProcessJobHooks {
   const controller = new AbortController()
   let process: ShellProcess | undefined
+  let failure: { error: unknown } | undefined
   const done: Promise<JobOutcome> = (async () => {
     try {
       process = await start(controller.signal)
@@ -112,8 +131,10 @@ export function processJob(
       }
       return outcome(process)
     } catch (error: unknown) {
+      const killed = controller.signal.aborted && process === undefined
+      if (!killed) failure = { error }
       return {
-        status: controller.signal.aborted && process === undefined ? 'killed' : 'failed',
+        status: killed ? 'killed' : 'failed',
         detail: error instanceof Error ? error.message : String(error),
       }
     }
@@ -125,5 +146,6 @@ export function processJob(
       process?.kill()
     },
     done,
+    failure: () => failure,
   }
 }

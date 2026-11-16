@@ -1,0 +1,75 @@
+{
+  "name": "@cortex/mcp-manager",
+  "description": "MCP server manager: a settings-driven fleet of mcp-client instances with runtime status, restart, and probe",
+  "version": "0.2.0-rc.2.cortex.3",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/local/cortex.git",
+    "directory": "packages/mcp/mcp-manager"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./types": {
+      "types": "./lib/types/types.d.ts",
+      "default": "./lib/types/types.js"
+    },
+    "./typert": {
+      "types": "./lib/typert.host.d.ts",
+      "default": "./lib/typert.host.js"
+    },
+    "./remote": {
+      "types": "./lib/typert.remote-client.d.ts",
+      "default": "./lib/typert.remote-client.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/types/**/*.js",
+    "lib/types/**/*.d.ts",
+    "lib/typert.host.js",
+    "lib/typert.host.d.ts",
+    "lib/typert.remote-client.js",
+    "lib/typert.remote-client.d.ts"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@cortex/mcp-client": "workspace:*",
+    "@cortex/tools": "workspace:*",
+    "@cortex/util-values": "workspace:*",
+    "@cortex/cordis": "workspace:~",
+    "@cortex/cordis-plugin-loader": "workspace:~",
+    "@cortex/typert-protocol": "workspace:*"
+  },
+  "dependencies": {
+    "@cortex/timeout": "workspace:*",
+    "@cortex/schemastery": "workspace:~",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.0.0",
+    "@cortex/credentials": "workspace:*",
+    "@cortex/mcp-client": "workspace:*",
+    "@cortex/settings": "workspace:*",
+    "@cortex/system-prompt": "workspace:*",
+    "@cortex/tools": "workspace:*",
+    "@cortex/util-values": "workspace:*",
+    "@cortex/cordis": "workspace:~",
+    "@cortex/app-boot": "workspace:*",
+    "@cortex/config-editor": "workspace:*",
+    "@cortex/hmr": "workspace:*",
+    "@cortex/cordis-plugin-loader": "workspace:~",
+    "@cortex/cordis-plugin-timer": "workspace:~",
+    "@cortex/typert-protocol": "workspace:*"
+  }
+}

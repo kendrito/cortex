@@ -1,24 +1,24 @@
 /**
  * Storage-layer types.
  *
- * The rest of `core/` should depend on *these* types, not on better-sqlite3
- * directly. That gives us room to swap the engine later (e.g. libsql, turso)
- * without rewriting every repo.
+ * The rest of `core/` should depend on *these* types, not on the SQLite
+ * engine directly. That gives us room to swap the engine (as with the move to
+ * `node:sqlite`) without rewriting every repo.
  */
 
-import type BetterSqlite3 from "better-sqlite3";
+import type { RunResult, SqliteDatabase, SqliteStatement, TransactionMode } from "./sqlite.js";
 
 import type { EpochMs, EpisodeId, TraceId } from "../types.js";
 
 // ─── Database handle ─────────────────────────────────────────────────────────
 
 /**
- * Thin wrapper so every repo sees the same shape. We expose `raw` for the
- * rare places that genuinely need a better-sqlite3 feature (e.g. `pragma`),
- * but everything routine goes through the helper methods.
+ * Thin wrapper so every repo sees the same shape. We expose `raw` (the
+ * `node:sqlite` `DatabaseSync`) for the rare places that genuinely need the
+ * engine itself, but everything routine goes through the helper methods.
  */
 export interface StorageDb {
-  readonly raw: BetterSqlite3.Database;
+  readonly raw: SqliteDatabase;
   readonly filepath: string;
   /** User-home-resolved. Useful for debug logs / status endpoints. */
   readonly agent: string;
@@ -29,23 +29,32 @@ export interface StorageDb {
   /** Close the underlying connection. Idempotent. */
   close(): void;
 
-  /** Wrap a function in an immediate transaction. Rolls back on throw. */
-  tx<T>(fn: (db: StorageDb) => T): T;
+  /**
+   * Wrap a function in a transaction (`BEGIN DEFERRED` unless `mode` says
+   * otherwise; a savepoint when one is already open). Rolls back on throw.
+   */
+  tx<T>(fn: (db: StorageDb) => T, mode?: TransactionMode): T;
 
   /** Run a pragma or arbitrary DDL. */
   exec(sql: string): void;
 
   /** Prepare + cache a statement by (readonly) text. */
   prepare<TArgs = unknown, TRow = unknown>(sql: string): StorageStmt<TArgs, TRow>;
+
+  /**
+   * Switch SQLITE_DBCONFIG_DEFENSIVE. Returns false when the runtime has no
+   * switch (older Node 22), in which case SQLite's default applies.
+   */
+  setDefensive(on: boolean): boolean;
 }
 
-export interface StorageStmt<TArgs = unknown, TRow = unknown> {
-  run(args?: TArgs): BetterSqlite3.RunResult;
-  get(args?: TArgs): TRow | undefined;
-  all(args?: TArgs): TRow[];
-  /** Iterate lazily; useful for large result sets. */
-  iterate(args?: TArgs): IterableIterator<TRow>;
-}
+/**
+ * Prepared statement. One bind argument: an object binds named parameters,
+ * an array binds positional ones, a single value binds `?`.
+ */
+export type StorageStmt<TArgs = unknown, TRow = unknown> = SqliteStatement<TArgs, TRow>;
+
+export type { RunResult, TransactionMode };
 
 // ─── Open options ────────────────────────────────────────────────────────────
 
@@ -119,5 +128,5 @@ export interface FeedbackListFilter extends PageOptions, TimeRange {
 
 // ─── Internal: column de-serialization helpers ────────────────────────────────
 
-/** Raw row shape as produced by `better-sqlite3` (before JSON/Float32 re-inflate). */
+/** Raw row shape as produced by the storage wrapper (before JSON/Float32 re-inflate). */
 export type RawRow = Record<string, unknown>;

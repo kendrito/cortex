@@ -1,0 +1,14 @@
+# expect: unsupported schema_version
+# Written by a kit that speaks a schema this one does not. Half-reading it
+# would produce a plausible wrong answer, so it is refused outright.
+schema_version: 99
+id: "from-the-future"
+name: "From the future"
+version: "1.0.0"
+role: "implementer"
+summary: "Uses a schema major this kit does not implement."
+capabilities:
+  - "python"
+permissions:
+  tools:
+    - "read"

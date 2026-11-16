@@ -1,0 +1,281 @@
+- complementary "AIDLC":
+  - heading "Port libgeo from C++ to Rust" [level=2]
+  - paragraph: libgeo, C++ to Rust, about 35 min left
+  - button "AIDLC settings for this repo"
+  - list "Lifecycle phases":
+    - listitem "G-REQ Intake, hard gate, passed": Intake
+    - listitem "G-DES Design, soft gate, passed": Design
+    - 'listitem "Design approval: passed"': Approval
+    - listitem "G-PLN Planning, hard gate, passed": Planning
+    - listitem "G-IMP Implementation, hard gate, in progress": Implementation
+    - listitem "G-VAL Validation, soft gate, not started": Validation
+    - listitem "G-MRG Integration, hard gate, not started": Integration
+    - listitem "G-DEP Deploy readiness, soft gate, not started": Deploy
+    - listitem "G-AUD Audit, hard gate, not started": Audit
+  - region "Now":
+    - text: Implementation {{clock}}
+    - heading "Translating units, leaves first" [level=3]
+    - paragraph: 36 of 214 units verified, 31 in flight.
+    - text: Nothing needed from you.
+  - region "Campaign":
+    - heading "Campaign" [level=3]
+    - text: C++ to Rust 48.2k lines in 312 files, 214 units Translating 36 of 214 units verified 7,518 of 48.2k lines
+    - img "0 integrated, 36 verified, 24 in progress, 6 captured, 0 parked, 0 failed, 148 queued"
+    - text: Verified 36 In progress 24 Captured 6 Queued 148
+    - group "Units by module. Use arrow keys to move between units.":
+      - text: geom
+      - button "geom unit 1, verified"
+      - button "geom unit 2, verified"
+      - button "geom unit 3, verified"
+      - button "geom unit 4, verified"
+      - button "geom unit 5, verified"
+      - button "geom unit 6, verified"
+      - button "geom unit 7, verified"
+      - button "geom unit 8, verified"
+      - button "geom unit 9, verified"
+      - button "geom unit 10, verified"
+      - button "geom unit 11, verified"
+      - button "geom unit 12, verified"
+      - button "geom unit 13, verified"
+      - button "geom unit 14, verified"
+      - button "geom unit 15, verified"
+      - button "geom unit 16, verified"
+      - button "geom unit 17, verified"
+      - button "geom unit 18, verified"
+      - button "geom unit 19, verified"
+      - button "geom unit 20, verified"
+      - button "geom unit 21, verified"
+      - button "geom unit 22, verified"
+      - button "geom unit 23, verified"
+      - button "geom unit 24, verified"
+      - button "geom unit 25, verified"
+      - button "geom unit 26, verified"
+      - button "geom unit 27, verified"
+      - button "geom unit 28, verified"
+      - button "geom unit 29, verified"
+      - button "geom unit 30, verified"
+      - button "geom unit 31, verified"
+      - button "geom unit 32, verified"
+      - text: 100% index
+      - button "index unit 33, verified"
+      - button "index unit 34, verified"
+      - button "index unit 35, verified"
+      - button "index unit 36, verified"
+      - button "index::kd_nearest, in review"
+      - button "index::grid_bucket, in review"
+      - button "index::morton_code, in review"
+      - button "index::hilbert_key, in review"
+      - button "index::bulk_load, in review"
+      - button "index::prune, in review"
+      - button "index::rtree_insert_2, checking equivalence"
+      - button "index::rtree_query_2, checking equivalence"
+      - button "index::rtree_split_2, checking equivalence"
+      - button "index::kd_build_2, checking equivalence"
+      - button "index::kd_nearest_2, checking equivalence"
+      - button "index::grid_bucket_2, checking equivalence"
+      - button "index::morton_code_2, compiling"
+      - button "index::hilbert_key_2, compiling"
+      - button "index::bulk_load_2, compiling"
+      - button "index::prune_2, compiling"
+      - button "index::rtree_insert_3, compiling"
+      - button "index::rtree_query_3, compiling"
+      - button "index::rtree_split_3, translating"
+      - button "index::kd_build_3, translating"
+      - button "index::kd_nearest_3, translating"
+      - button "index::grid_bucket_3, translating"
+      - button "index::morton_code_3, translating"
+      - button "index::hilbert_key_3, translating"
+      - button "index::bulk_load_3, behaviour captured"
+      - button "index::prune_3, behaviour captured"
+      - text: 13% poly
+      - button "poly::area, behaviour captured"
+      - button "poly::centroid, behaviour captured"
+      - button "poly::is_convex, behaviour captured"
+      - button "poly::winding, behaviour captured"
+      - button "poly::contains_point, queued"
+      - button "poly unit 68, queued"
+      - button "poly unit 69, queued"
+      - button "poly unit 70, queued"
+      - button "poly unit 71, queued"
+      - button "poly unit 72, queued"
+      - button "poly unit 73, queued"
+      - button "poly unit 74, queued"
+      - button "poly unit 75, queued"
+      - button "poly unit 76, queued"
+      - button "poly unit 77, queued"
+      - button "poly unit 78, queued"
+      - button "poly unit 79, queued"
+      - button "poly unit 80, queued"
+      - button "poly unit 81, queued"
+      - button "poly unit 82, queued"
+      - button "poly unit 83, queued"
+      - button "poly unit 84, queued"
+      - button "poly unit 85, queued"
+      - button "poly unit 86, queued"
+      - button "poly unit 87, queued"
+      - button "poly unit 88, queued"
+      - button "poly unit 89, queued"
+      - button "poly unit 90, queued"
+      - button "poly unit 91, queued"
+      - button "poly unit 92, queued"
+      - button "poly unit 93, queued"
+      - button "poly unit 94, queued"
+      - button "poly unit 95, queued"
+      - button "poly unit 96, queued"
+      - button "poly unit 97, queued"
+      - button "poly unit 98, queued"
+      - button "poly unit 99, queued"
+      - button "poly unit 100, queued"
+      - button "poly unit 101, queued"
+      - button "poly unit 102, queued"
+      - button "poly unit 103, queued"
+      - text: 0% mesh
+      - button "mesh unit 104, queued"
+      - button "mesh unit 105, queued"
+      - button "mesh unit 106, queued"
+      - button "mesh unit 107, queued"
+      - button "mesh unit 108, queued"
+      - button "mesh unit 109, queued"
+      - button "mesh unit 110, queued"
+      - button "mesh unit 111, queued"
+      - button "mesh unit 112, queued"
+      - button "mesh unit 113, queued"
+      - button "mesh unit 114, queued"
+      - button "mesh unit 115, queued"
+      - button "mesh unit 116, queued"
+      - button "mesh unit 117, queued"
+      - button "mesh unit 118, queued"
+      - button "mesh unit 119, queued"
+      - button "mesh unit 120, queued"
+      - button "mesh unit 121, queued"
+      - button "mesh unit 122, queued"
+      - button "mesh unit 123, queued"
+      - button "mesh unit 124, queued"
+      - button "mesh unit 125, queued"
+      - button "mesh unit 126, queued"
+      - button "mesh unit 127, queued"
+      - button "mesh unit 128, queued"
+      - button "mesh unit 129, queued"
+      - button "mesh unit 130, queued"
+      - button "mesh unit 131, queued"
+      - button "mesh unit 132, queued"
+      - button "mesh unit 133, queued"
+      - button "mesh unit 134, queued"
+      - button "mesh unit 135, queued"
+      - button "mesh unit 136, queued"
+      - button "mesh unit 137, queued"
+      - button "mesh unit 138, queued"
+      - button "mesh unit 139, queued"
+      - button "mesh unit 140, queued"
+      - button "mesh unit 141, queued"
+      - text: 0% io
+      - button "io unit 142, queued"
+      - button "io unit 143, queued"
+      - button "io unit 144, queued"
+      - button "io unit 145, queued"
+      - button "io unit 146, queued"
+      - button "io unit 147, queued"
+      - button "io unit 148, queued"
+      - button "io unit 149, queued"
+      - button "io unit 150, queued"
+      - button "io unit 151, queued"
+      - button "io unit 152, queued"
+      - button "io unit 153, queued"
+      - button "io unit 154, queued"
+      - button "io unit 155, queued"
+      - button "io unit 156, queued"
+      - button "io unit 157, queued"
+      - button "io unit 158, queued"
+      - button "io unit 159, queued"
+      - button "io unit 160, queued"
+      - button "io unit 161, queued"
+      - button "io unit 162, queued"
+      - button "io unit 163, queued"
+      - button "io unit 164, queued"
+      - button "io unit 165, queued"
+      - button "io unit 166, queued"
+      - button "io unit 167, queued"
+      - button "io unit 168, queued"
+      - text: 0% simplify
+      - button "simplify unit 169, queued"
+      - button "simplify unit 170, queued"
+      - button "simplify unit 171, queued"
+      - button "simplify unit 172, queued"
+      - button "simplify unit 173, queued"
+      - button "simplify unit 174, queued"
+      - button "simplify unit 175, queued"
+      - button "simplify unit 176, queued"
+      - button "simplify unit 177, queued"
+      - button "simplify unit 178, queued"
+      - button "simplify unit 179, queued"
+      - button "simplify unit 180, queued"
+      - button "simplify unit 181, queued"
+      - button "simplify unit 182, queued"
+      - button "simplify unit 183, queued"
+      - button "simplify unit 184, queued"
+      - button "simplify unit 185, queued"
+      - button "simplify unit 186, queued"
+      - button "simplify unit 187, queued"
+      - button "simplify unit 188, queued"
+      - button "simplify unit 189, queued"
+      - button "simplify unit 190, queued"
+      - button "simplify unit 191, queued"
+      - button "simplify unit 192, queued"
+      - text: 0% cli
+      - button "cli unit 193, queued"
+      - button "cli unit 194, queued"
+      - button "cli unit 195, queued"
+      - button "cli unit 196, queued"
+      - button "cli unit 197, queued"
+      - button "cli unit 198, queued"
+      - button "cli unit 199, queued"
+      - button "cli unit 200, queued"
+      - button "cli unit 201, queued"
+      - button "cli unit 202, queued"
+      - button "cli unit 203, queued"
+      - button "cli unit 204, queued"
+      - button "cli unit 205, queued"
+      - button "cli unit 206, queued"
+      - button "cli unit 207, queued"
+      - button "cli unit 208, queued"
+      - button "cli unit 209, queued"
+      - button "cli unit 210, queued"
+      - button "cli unit 211, queued"
+      - button "cli unit 212, queued"
+      - button "cli unit 213, queued"
+      - button "cli unit 214, queued"
+      - text: 0%
+    - text: Equivalence 9,309 pairs match No open mismatches Unsafe budget 0 of 8 blocks No unsafe blocks used Source coverage 52% 233 carried tests, 8 min fuzzing Clippy 0 warnings Clean on the last lint run
+  - region "Tasks and agents":
+    - heading "Tasks" [level=3]
+    - 'button "Orchestrator, running: 6 agents working"': Orchestrator 6 agents working
+    - group:
+      - button "Module index, 4 of 30 units verified.": index 4 of 30 verified
+      - 'button "Translator, working: cargo check index::morton_code_2: repair round 1 of 6"': "Translator cargo check index::morton_code_2: repair round 1 of 6 {{duration}}"
+      - 'button "Translator, working: cargo check index::hilbert_key_2: repair round 2 of 6"': "Translator cargo check index::hilbert_key_2: repair round 2 of 6 {{duration}}"
+      - 'button "Translator, working: cargo check index::bulk_load_2: repair round 3 of 6"': "Translator cargo check index::bulk_load_2: repair round 3 of 6 {{duration}}"
+      - 'button "Equivalence verifier, working: Differential run index::rtree_insert_2: 356 pairs"': "Equivalence verifier Differential run index::rtree_insert_2: 356 pairs {{duration}}"
+      - button "1 more agents. Open the activity list.": +1 more agent
+      - button "Module poly, 0 of 41 units verified.": poly 0 of 41 verified
+      - 'button "Test author, working: Capturing golden I/O for poly::contains_point"': Test author Capturing golden I/O for poly::contains_point {{duration}}
+  - heading "Up next 4" [level=3]
+  - button "Module mesh, 0 of 38 units verified.": mesh 0%
+  - button "Module io, 0 of 27 units verified.": io 0%
+  - button "Module simplify, 0 of 24 units verified.": simplify 0%
+  - button "Module cli, 0 of 22 units verified.": cli 0%
+  - heading "Complete 1" [level=3]
+  - button "Module geom, 32 of 32 units verified.": geom 100%
+  - text: On the bench 31 in flight
+  - button "index::rtree_insert_2, checking equivalence. Comparing outputs on 356 pairs": index::rtree_insert_2 Comparing outputs on 356 pairs, Equivalence verifier
+  - button "index::morton_code_2, compiling. cargo check, repair round 1 of 6": index::morton_code_2 cargo check, repair round 1 of 6, Translator
+  - button "index::kd_nearest, in review. Clippy and unsafe review": index::kd_nearest Clippy and unsafe review, Idiom reviewer
+  - 'button "index::bulk_load_3, behaviour captured. Behaviour captured: 325 golden pairs"': "index::bulk_load_3 Behaviour captured: 325 golden pairs"
+  - button "index::rtree_query_2, checking equivalence. Comparing outputs on 291 pairs": index::rtree_query_2 Comparing outputs on 291 pairs
+  - button "+26 more in flight"
+  - text: Units 36 of 214 verified Last gate check {{clock}}, passed Kit 0.2.0, orchestrated
+  - button "Activity"
+  - text: 14 events, 12 agents, 70k tokens
+  - button "Stop campaign"
+  - text: 36 of 214 units verified Checked {{clock}}
+  - button "Activity"
+  - status

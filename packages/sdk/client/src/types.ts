@@ -6,7 +6,7 @@
  */
 
 import type { ContentBlock, ReasoningEffortId } from '@cortex/llm'
-import type { SdkPromptContentBlock } from '@cortex/sdk-protocol'
+import type { SdkPromptContentBlock, SdkUserQuestionAnswer, SdkUserQuestionRequest } from '@cortex/sdk-protocol'
 import type { SessionEvent } from '@cortex/session'
 
 /** One server-to-client notification as received off the wire. */
@@ -22,6 +22,8 @@ export type NotificationFilter = (notification: HarnessNotification) => boolean
 
 /** Launch and timeout options for {@link HarnessClient}. */
 export interface HarnessClientOptions {
+  /** Answer runtime questions without prescribing a UI; observe the signal to release host work on cancellation. */
+  onUserQuestion?: (request: SdkUserQuestionRequest, context: { signal: AbortSignal }) => Promise<SdkUserQuestionAnswer>
   /** Absolute or caller-relative cortex CLI module; omitted resolves this package's same-version dependency. */
   cortexBin?: string
   /** Named profile serving the SDK protocol (default `sdk`). */
@@ -64,6 +66,8 @@ export interface CortexHarnessOptions extends HarnessClientOptions {
   reasoningEffort?: ReasoningEffortId
   /** Maximum output tokens for each conversation-model request. */
   maxTokens?: number
+  /** Enable server approval requests; install client.onRequest() after client.start() and before harness.start(). */
+  approvalRequests?: boolean
 }
 
 /** One owned session activity interval, from enqueue receipt through idle. */
@@ -81,3 +85,4 @@ export interface RunResult {
 /** Re-exported content-block alias so SDK callers need no extra import. */
 export type { ContentBlock }
 export type { SdkPromptContentBlock }
+export type { SdkUserQuestionAnswer, SdkUserQuestionRequest }

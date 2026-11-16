@@ -1,0 +1,19 @@
+schema_version: 1
+id: "triage"
+name: "Triage"
+version: "1.1.0"
+role: "analyst"
+model_tier: "fast"
+summary: "Classifies incoming work, scope, and required capabilities."
+capabilities:
+  - "planning"
+  - "analysis"
+packs:
+  - "core/engineering-contract"
+  - "core/triage"
+permissions:
+  tools:
+    - "read"
+    - "search"
+budgets:
+  max_attempts: 3

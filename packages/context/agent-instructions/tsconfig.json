@@ -24,13 +24,13 @@
       "path": "../../core/session"
     },
     {
-      "path": "../../session/session-projection"
-    },
-    {
       "path": "../../core/tools"
     },
     {
       "path": "../../fs/fs"
+    },
+    {
+      "path": "../../fs/fs-patch"
     },
     {
       "path": "../../util/home-paths"

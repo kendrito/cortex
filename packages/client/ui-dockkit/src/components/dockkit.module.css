@@ -261,7 +261,8 @@
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  /* The scroll to a newly active chip glides rather than jumps. */
+  /* The scroll to a newly active chip glides; `jumpTo` in TabPanel.tsx
+     overrides this for the placements that must not animate. */
   scroll-behavior: smooth;
   scrollbar-width: none;
   touch-action: none;
@@ -410,6 +411,28 @@
 .tab:not(.floatTitle):focus-within .tabTitle,
 .tabActive .tabTitle {
   mask-image: linear-gradient(to right, black calc(100% - 30px), transparent calc(100% - 14px));
+}
+
+/* A fit title: an embedder's title whose root carries `data-dockkit-tab-fit`
+   declares its natural width, for a title that must always read whole (a
+   live status suffix). Its strip chip and a floating header both drop the
+   170px cap. The docked strip chip also never shrinks: a strip too short for
+   its chips scrolls in the chip box, and the other chips still shrink to the
+   80px floor. A floating header keeps the kit's shrink and floor, so a float
+   resized narrow still holds its dock and close buttons. While the strip chip
+   has a close, the title keeps the close fade's 30px as end room, so the text
+   ends where the fade starts and the chip is one width with and without the
+   close showing. */
+.tab:has(> .tabTitle [data-dockkit-tab-fit]) {
+  max-width: none;
+}
+
+.tab:not(.floatTitle):has(> .tabTitle [data-dockkit-tab-fit]) {
+  flex-shrink: 0;
+}
+
+.tab:not(.floatTitle):has(> .tabTitle [data-dockkit-tab-fit]):has(.tabClose) > .tabTitle {
+  padding-inline-end: 30px;
 }
 
 /* A 20px icon button inset 4px from the chip's end, holding a 14px glyph in
@@ -749,6 +772,15 @@
 
 .float {
   position: fixed;
+  /* A resting panel publishes its rectangle in these variables (`floatStyle`).
+     The clamp keeps its position and size inside the viewport and below the
+     caption floor even when the gesture hook read a stale viewport; `dvh`
+     follows `window.innerHeight` as the hook does. A gesture or return writes
+     left, top and the size inline instead. */
+  left: max(0px, min(var(--cortex-dockkit-float-x), 100vw - var(--cortex-dockkit-float-width)));
+  top: max(var(--cortex-dockkit-float-top, 0px), min(var(--cortex-dockkit-float-y), 100dvh - var(--cortex-dockkit-float-height)));
+  width: min(var(--cortex-dockkit-float-width), 100vw);
+  height: min(var(--cortex-dockkit-float-height), 100dvh - var(--cortex-dockkit-float-top, 0px));
   display: flex;
   flex-direction: column;
   /* The body inside is unpadded and reaches the edges, so the frame clips it

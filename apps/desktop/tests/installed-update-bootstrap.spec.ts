@@ -60,7 +60,7 @@ console.log(JSON.stringify({ paths: app.paths, home: process.env.CORTEX_HOME, jo
       const env = { CORTEX_HOME: 'existing' }
       const app = { getPath: () => directory, setPath: (): never => { throw new Error('unexpected path change') } }
       expect(() => configureInstalledUpdateIdentity(app, { id: 'a'.repeat(24), versions },
-        { version: versions[0], cortexDesktopAppId: 'com.deepseek.cortex' }, env)).toThrow('identity')
+        { version: versions[0], cortexDesktopAppId: 'com.cortex.desktop' }, env)).toThrow('identity')
       expect(await readdir(directory)).toEqual([])
       expect(env).toEqual({ CORTEX_HOME: 'existing' })
     })

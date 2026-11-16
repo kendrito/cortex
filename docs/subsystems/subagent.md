@@ -90,9 +90,10 @@ interface SubagentStartRequest {
    * overrides. Requires {@link SubagentCapabilities.agentOptions}; in-process
    * providers merge them over the parent Agent's options when they create the
    * child, while the CORTEX SDK provider merges them over its instance defaults
-   * before initializing the separate child runtime.
+   * before initializing the separate child runtime. An explicit undefined
+   * `reasoningEffort` clears the inherited effort (see {@link ChildAgentOptions}).
    */
-  readonly agentOptions?: AgentOptions
+  readonly agentOptions?: ChildAgentOptions
   /**
    * Object-rooted JSON Schema within `assertObjectJsonSchema`'s enforced subset. Start rejects
    * unsupported schemas or providers without the capability. Data must be plain host-realm JSON;
@@ -127,9 +128,11 @@ interface SubagentStartRequest {
 
 ```ts type-equiv
 /** Provider-facing request with an absolute directory selected before startup. */
-interface ResolvedSubagentStartRequest extends SubagentStartRequest {
+interface ResolvedSubagentStartRequest extends Omit<SubagentStartRequest, 'agentOptions'> {
   /** Absolute child directory captured from the parent or explicit request. */
   readonly cwd: string
+  /** Child Agent overrides with any undefined `reasoningEffort` key removed. */
+  readonly agentOptions?: AgentOptions
 }
 ```
 
@@ -410,15 +413,7 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.subagentModelSelection` — `SubagentModelSelectionConfig`
 
-Singleton settings owner read when delegation tools are composed for a Session.
-
-```ts cordis-catalog
-/**
- * Read a detached selection preference for the next eligible Session composition.
- * @returns the enabled state and exact allowed routes.
- */
-current(): SubagentModelSelectionSettings
-```
+Host settings owner that records Session authorization before the first model request.
 
 Source: [`packages/subagent/tool-subagent/src/model-selection-settings.ts`](../../packages/subagent/tool-subagent/src/model-selection-settings.ts)
 

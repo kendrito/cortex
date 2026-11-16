@@ -1,0 +1,111 @@
+# Contract-first feature delivery.
+#
+# The contract is written BEFORE the implementations, which is the whole point:
+# two specialists working from one contract proceed in parallel, while two
+# specialists negotiating as they go produce an integration surprise instead.
+#
+# `backend`, `frontend`, and `database` have disjoint write scopes, so the
+# scheduler may admit all three at once. `integrate` overlaps all of them, so
+# it is serialized after — by the scheduler, not by a declared wave.
+#
+# `requires_tools` (Task 85): every writer needs `write`; `triage` needs
+# `search` to find what a change touches (the failure classifier, which also
+# declares `analysis`, has none); `verify` needs `run-tests`.
+
+schema_version: 1
+id: "contract-first-feature"
+version: "1.1.0"
+summary: "Contract, then parallel implementation, then integration and QA."
+
+budgets:
+  max_attempts_per_node: 3
+  max_concurrent_nodes: 3
+  max_wall_clock_seconds: 3600
+
+nodes:
+  - id: "triage"
+    capability: "analysis"
+    summary: "Classify scope and required capabilities. Name what is ambiguous."
+    requires_tools:
+      - "search"
+    inputs: []
+    outputs:
+      - "triage-result"
+    write_scope: []
+
+  - id: "contract"
+    capability: "planning"
+    summary: "Write the interface both sides code against, and the task file."
+    requires_tools:
+      - "write"
+    inputs:
+      - "triage-result"
+    outputs:
+      - "contract"
+    write_scope:
+      - "docs/contracts/**"
+      - "aidlc/tasks/**"
+
+  - id: "database"
+    capability: "database"
+    summary: "Implement the schema and migrations the contract specifies."
+    requires_tools:
+      - "write"
+    inputs:
+      - "contract"
+    outputs:
+      - "database-impl"
+    write_scope:
+      - "db/**"
+      - "migrations/**"
+
+  - id: "backend"
+    capability: "python"
+    summary: "Implement the API surface the contract specifies."
+    requires_tools:
+      - "write"
+    inputs:
+      - "contract"
+    outputs:
+      - "backend-impl"
+    write_scope:
+      - "src/**"
+
+  - id: "frontend"
+    capability: "frontend"
+    summary: "Implement the UI against the contract, not against the backend."
+    requires_tools:
+      - "write"
+    inputs:
+      - "contract"
+    outputs:
+      - "frontend-impl"
+    write_scope:
+      - "web/**"
+
+  - id: "integrate"
+    capability: "integration"
+    summary: "Merge the implementations and verify they agree in practice."
+    requires_tools:
+      - "write"
+    inputs:
+      - "database-impl"
+      - "backend-impl"
+      - "frontend-impl"
+    outputs:
+      - "integrated"
+    write_scope:
+      - "src/**"
+      - "web/**"
+      - "db/**"
+
+  - id: "verify"
+    capability: "testing"
+    summary: "Run the whole suite against the integrated result."
+    requires_tools:
+      - "run-tests"
+    inputs:
+      - "integrated"
+    outputs:
+      - "verdict"
+    write_scope: []

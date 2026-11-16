@@ -185,6 +185,11 @@ function MetadataError({ error, t }: { readonly error: string | undefined; reado
   return error === undefined ? null : <p className={css.reason} role="status" data-package-meta-error>{t('metadataError', { error })}</p>
 }
 
+/** A failed component keeps its current Host diagnostic beside its controls. */
+function RuntimeError({ error, t }: { readonly error: string | undefined; readonly t: Translate }): ReactNode {
+  return error === undefined ? null : <p className={css.reason} role="status" data-plugin-runtime-error>{t('reasonLabel')}: {error}</p>
+}
+
 /**
  * A pack's rows as a list in the order the pack declares them: a state dot,
  * the row id, one line saying its state, a configure control for a row that
@@ -261,6 +266,7 @@ function RowsSection({ rows, t, resolveText, toggle, configure }: {
                     />}
                 </div>
                 <MetadataError error={row.meta?.error} t={t} />
+                <RuntimeError error={row.diagnostic} t={t} />
               </li>
             ))}
           </ul>
@@ -291,10 +297,28 @@ function EnableSwitch({ pkg, title, t, busy, onSetEnabled }: {
   )
 }
 
-/** The status one card carries: running, off, or a problem the Host reported. */
-function packageStatus(pkg: PackageView): 'running' | 'disabled' | 'problem' {
-  if (pkg.error !== undefined) return 'problem'
+/** The status one card carries: running, off, not running because the Host skipped a selected bundle's layer, or another problem. */
+type PackageStatus = 'running' | 'disabled' | 'not-running' | 'problem'
+
+/** The tag each status shows beside the title on a card and on its page; running and off show none. */
+const STATUS_TAG_KEYS = {
+  'running': undefined,
+  'disabled': undefined,
+  'not-running': 'statusNotRunning',
+  'problem': 'statusProblem',
+} satisfies Record<PackageStatus, PluginManagerLocaleKey | undefined>
+
+/** A selected bundle the Host reports an error for is not running when none of its rows has a live entry. */
+function packageStatus(pkg: PackageView): PackageStatus {
+  if (pkg.enabled && pkg.error !== undefined && pkg.rows.every(row => row.entryId === undefined)) return 'not-running'
+  if (pkg.error !== undefined || (pkg.enabled && pkg.rows.some(row => row.phase === 'failed'))) return 'problem'
   return pkg.enabled ? 'running' : 'disabled'
+}
+
+/** The danger tag a status carries. */
+function StatusTag({ status, t }: { readonly status: PackageStatus; readonly t: Translate }): ReactNode {
+  const key = STATUS_TAG_KEYS[status]
+  return key === undefined ? null : <Tag className={css.statusTag} tone="danger">{t(key)}</Tag>
 }
 
 /** The head every card shares: the artwork, the name that opens the page beside its tags, its one-liner, and what sits at the end. */
@@ -378,7 +402,10 @@ function DetailTop({ crumbLabel, crumbText, onBack, icon, actions }: {
   )
 }
 
-/** One package as a card that opens its page: its name, its one-liner, its tags, and its bundle switch. */
+/**
+ * One package as a card that opens its page: its name, its one-liner, its tags, its bundle switch, and why the Host
+ * skipped it or does not support its platform.
+ */
 function PackageCard({ pkg, t, resolveText, busy, highlighted, onOpen, onSetEnabled }: {
   readonly pkg: PackageView
   readonly t: Translate
@@ -405,13 +432,17 @@ function PackageCard({ pkg, t, resolveText, busy, highlighted, onOpen, onSetEnab
         tags={(
           <>
             {beta ? <Tag className={css.statusTag} tone="info">{t('statusBeta')}</Tag> : null}
-            {status === 'problem' ? <Tag className={css.statusTag} tone="danger">{t('statusProblem')}</Tag> : null}
+            <StatusTag status={status} t={t} />
           </>
         )}
         description={description}
         end={<EnableSwitch pkg={pkg} title={title} t={t} busy={busy} onSetEnabled={onSetEnabled} />}
       />
       <MetadataError error={pkg.meta?.error} t={t} />
+      {/* The card names an incompatibility without its requirement list; the page lists them. */}
+      {pkg.error !== undefined && (status === 'not-running' || pkg.error.code === 'unsupported-platform')
+        ? <p className={css.reason} role="status">{managementText({ ...pkg.error, incompatible: [] }, t)}</p>
+        : null}
     </li>
   )
 }
@@ -524,6 +555,7 @@ function RowDetail({ pkg, row, t, resolveText, onBack, renderSlot, form }: {
         <p className={css.detailDesc}>{description ?? renderSlot('plugins.row.config', { view: 'summary' }, { entryKey: key })}</p>
       </div>
       <MetadataError error={row.meta?.error} t={t} />
+      <RuntimeError error={row.diagnostic} t={t} />
       <div className={css.detailSections} data-plugin-config>
         {renderSlot('plugins.row.config', { view: 'page', form }, { entryKey: key })}
         {renderSlot('plugins.detail.section', { subject })}
@@ -535,10 +567,10 @@ function RowDetail({ pkg, row, t, resolveText, onBack, renderSlot, form }: {
 /**
  * One package's page: the crumb back to the list; its icon with its switch
  * and, for a package the profile installed, uninstall; its title beside its
- * version tag, its beta tag, and its problem tag; the package name the title
+ * version tag, its beta tag, and its problem or not-running tag; the package name the title
  * stands for, which is what installs it elsewhere; its one-liner; the Host's
  * problem when it reports one; the configuration the bundle registered for
- * itself; and its rows with their switches and configure controls.
+ * itself; and its rows with their switches and configure controls, unless the Host reports an error and no rows.
  */
 function PackageDetail({
   pkg, t, resolveText, busy, rowBusy, configured, configure, renderSlot,
@@ -596,7 +628,7 @@ function PackageDetail({
           <h3 className={css.detailTitle}>{title}</h3>
           {pkg.version === undefined ? null : <Tag className={css.versionTag} tone="neutral">{t('versionTag', { version: pkg.version })}</Tag>}
           {beta ? <Tag className={css.statusTag} tone="info">{t('statusBeta')}</Tag> : null}
-          {status === 'problem' ? <Tag className={css.statusTag} tone="danger">{t('statusProblem')}</Tag> : null}
+          <StatusTag status={status} t={t} />
           {renderSlot('plugins.detail.badge', { subject })}
         </div>
         <p className={css.detailName}><code data-plugin-name>{pkg.name}</code></p>
@@ -613,13 +645,16 @@ function PackageDetail({
             </section>
           )
           : null}
-        <RowsSection
-          rows={pkg.rows}
-          t={t}
-          resolveText={resolveText}
-          toggle={pkg.enabled ? { busy: row => busy || rowBusy(row), onSetEnabled: onSetRowEnabled } : undefined}
-          configure={configure}
-        />
+        {/* A Host error with no rows can mean the Host never read the patch, so the page does not claim the bundle has no components. */}
+        {pkg.error !== undefined && pkg.rows.length === 0 ? null : (
+          <RowsSection
+            rows={pkg.rows}
+            t={t}
+            resolveText={resolveText}
+            toggle={pkg.enabled ? { busy: row => busy || rowBusy(row), onSetEnabled: onSetRowEnabled } : undefined}
+            configure={configure}
+          />
+        )}
         {renderSlot('plugins.detail.section', { subject })}
       </div>
     </div>

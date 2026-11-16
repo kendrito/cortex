@@ -53,6 +53,7 @@
   ],
   "license": "MIT",
   "peerDependencies": {
+    "@cortex/agent": "workspace:*",
     "@cortex/shell": "workspace:*",
     "@cortex/commands": "workspace:*",
     "@cortex/invariants": "workspace:*",
@@ -69,6 +70,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@cortex/agent": "workspace:*",
     "@cortex/shell": "workspace:*",
     "@cortex/commands": "workspace:*",
     "@cortex/invariants": "workspace:*",
@@ -79,6 +81,7 @@
     "@cortex/typert-protocol": "workspace:*",
     "@cortex/user-approval": "workspace:*",
     "@cortex/cordis": "workspace:~",
-    "@cortex/settings": "workspace:*"
+    "@cortex/settings": "workspace:*",
+    "@cortex/agent-loop-testkit": "workspace:*"
   }
 }

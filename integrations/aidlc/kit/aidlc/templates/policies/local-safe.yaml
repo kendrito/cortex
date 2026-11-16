@@ -1,0 +1,54 @@
+# AIDLC project policy — the `local-safe` starter (Task 75).
+#
+# What it is: the project-level facts the Claude Code hook needs and an
+# AgentSpec cannot express — which shell commands count as "run the tests"
+# or "run the build", which hosts `network` may reach, and which extra paths
+# this project treats as secret. Schema: aidlc/schemas/policy.schema.json.
+#
+# Where it goes: copy this file to `aidlc/policy.yaml` and edit it there. The
+# hook reads `aidlc/policy.yaml` when it exists and falls back to this
+# starter otherwise. `python aidlc/cli agents validate` checks whichever is
+# in force.
+#
+# What it cannot do: widen a spec. An agent without `run-tests` runs no
+# command whatever `commands.test` lists; an agent without `network` fetches
+# nothing whatever `network.hosts` lists. Nor can it unprotect the paths the
+# hook always protects (gate config, `.git/`, run state, reviews, agent specs,
+# workflows, this policy, `aidlc/cli/`, `.claude/`).
+#
+# Why it is closed: an unknown key is an error, because the dangerous typo
+# in a policy is `denny:` for `deny:` — tolerated, it silently drops a rule.
+schema_version: 1
+id: "local-safe"
+version: "1.0.0"
+summary: "Local tests only; no build commands; no network; common credential files denied."
+
+commands:
+  # Literal argv prefixes, matched token by token: `python -m pytest` admits
+  # `python -m pytest tests/test_x.py -q` but not `python -m pytest-evil`.
+  # Shell metacharacters (; & | < > $ ` ( ) and friends) are refused in the
+  # command itself, so a prefix cannot be chained into something else.
+  #
+  # Running tests executes project code. An agent that holds both `write`
+  # and `run-tests` can therefore run code it wrote — that is what testing
+  # is. Isolate such agents in worktrees; this list bounds the command line,
+  # not what the tests do.
+  test:
+    - "python -m pytest"
+  build: []
+
+network:
+  # Hostnames `WebFetch` may reach over https on the default port. Exact
+  # names, or `*.example.com` for subdomains (never the bare parent).
+  hosts: []
+
+# Paths denied to every read and write, in addition to the built-in list
+# (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `secrets/`, `.aws/`, `.ssh/`,
+# `.git/`, `aidlc/.runs/`, `.claude/`).
+deny:
+  - "**/.npmrc"
+  - "**/.pypirc"
+  - "**/.netrc"
+  - "**/*.p12"
+  - "**/*.pfx"
+  - "**/*credentials*"

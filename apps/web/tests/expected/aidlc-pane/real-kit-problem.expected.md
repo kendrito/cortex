@@ -1,0 +1,31 @@
+- complementary "AIDLC":
+  - heading "seeded" [level=2]
+  - paragraph: seeded, standard profile, 1 of 1 tasks complete
+  - button "AIDLC settings for this repo"
+  - list "Lifecycle phases":
+    - listitem "G-REQ Intake, hard gate, no result": Intake
+    - listitem "G-DES Design, soft gate, no result": Design
+    - 'listitem "Design approval: passed"': Approval
+    - listitem "G-PLN Planning, hard gate, no result": Planning
+    - listitem "G-IMP Implementation, hard gate, no result": Implementation
+    - listitem "G-VAL Validation, soft gate, no result": Validation
+    - listitem "G-MRG Integration, hard gate, no result": Integration
+    - listitem "G-DEP Deploy readiness, soft gate, no result": Deploy
+    - listitem "G-AUD Audit, hard gate, in progress": Audit
+  - region "Now":
+    - text: Problem {{clock}}
+    - heading "The AIDLC kit was not found" [level=3]
+    - paragraph: "No AIDLC kit at {{kit}} (set in the \"Kit folder\" setting): the folder is empty. Guards are failing open, so writes under aidlc/reviews are not being checked."
+    - button "Retry the kit"
+    - button "Show kit path"
+    - text: "Needed from you: retry the kit, or check its path."
+  - region "Tasks and agents":
+    - heading "Tasks" [level=3]
+    - 'button "Orchestrator, running: Waiting for the AIDLC kit"': Orchestrator Waiting for the AIDLC kit
+  - heading "Complete 1" [level=3]
+  - button "Task 2, Port the parser module, complete. 0 of 8 gates passed.": 2Port the parser module 0000000
+  - text: Requirements No requirements written yet. Last gate check never, the kit was not found Kit not found
+  - button "Activity"
+  - text: {{n}} events No requirements yet No gate check, kit not found
+  - button "Activity"
+  - status

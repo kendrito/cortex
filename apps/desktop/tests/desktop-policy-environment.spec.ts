@@ -47,9 +47,13 @@ it('rejects login origins in production', () => {
     .toThrow('must not configure allowedAuthOrigins')
 })
 
-it.each([{ unsigned: true }, { prepareOnly: true }, {}])('fails before signing/preparation when policy is absent in %j', (options) => {
+// The mandatory-update policy service is disabled in this product, so packaging validation never asks for its origin.
+it.each([{ unsigned: true }, { prepareOnly: true }, {}])('validates packaging without a policy origin in %j', (options) => {
   for (const platform of ['win32', 'darwin'] as const) {
-    expect(() => { validateDesktopPackageEnvironment({ CORTEX_DESKTOP_APP_ID: 'com.example.test' }, { platform, arch: 'x64' }, options) })
-      .toThrow('CORTEX_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN')
+    let message = ''
+    try { validateDesktopPackageEnvironment({ CORTEX_DESKTOP_APP_ID: 'com.example.test' }, { platform, arch: 'x64' }, options) }
+    catch (error) { message = String(error) }
+    expect(message).not.toContain('MANDATORY_UPDATE')
+    if (options.unsigned) expect(message).toBe('')
   }
 })

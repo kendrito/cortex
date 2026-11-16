@@ -1,0 +1,17 @@
+schema_version: 1
+id: "failure-classifier"
+name: "Failure classifier"
+version: "1.1.0"
+role: "analyst"
+model_tier: "fast"
+summary: "Decides whether a failure is a defect, a flake, an environment fault, or a bad test."
+capabilities:
+  - "analysis"
+packs:
+  - "core/engineering-contract"
+  - "core/failure-classifier"
+permissions:
+  tools:
+    - "read"
+budgets:
+  max_attempts: 3

@@ -164,7 +164,7 @@ export async function readStoredBrain(home: string, action: string, params: URLS
   if (!exists.isFile()) throw new Error('Memory store must be a regular SQLite file');
   const db = openDb({ filepath: filename, agent: 'cortex', readonly: true, busyTimeoutMs: 1_000 });
   try {
-    db.raw.pragma('query_only = ON');
+    db.exec('PRAGMA query_only = ON');
     const reader = createBrainReader(db);
     if (action === 'summary') return { ...reader.summary(query), storage: { status: 'ready', readOnly: true, captureEnabledByViewer: false } };
     if (action === 'nodes') return reader.page(query as Parameters<typeof reader.page>[0]);

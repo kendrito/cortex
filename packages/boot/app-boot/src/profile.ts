@@ -28,6 +28,7 @@ import type { EntryOptions } from '@cortex/cordis-plugin-loader'
 import { applyEntryPatches, type PatchOptions } from '@cortex/cordis-plugin-include'
 import { resolveCortexHome } from '@cortex/home-paths'
 import type { CortexBundleManifest, CortexPackageManifest } from '@cortex/package-manifest'
+import { assertBundlePlatform } from './bundle-platform.ts'
 import { evaluatePluginCompatibility, pluginCompatibilityWarning } from './plugin-compatibility.ts'
 import { readProfileVersionExemptions } from './profile-compatibility.ts'
 import { loadOverlayPatches } from './index.ts'
@@ -216,6 +217,7 @@ export const OPTIONAL_BUNDLES: readonly string[] = [
   '@cortex/experimental-voice-input-bundle',
   '@cortex/experimental-auto-review',
   '@cortex/experimental-schedule-bundle',
+  '@cortex/experimental-client-ui-stats',
 ]
 
 const PROFILE_PATCH_TEMPLATE = `# Your patch layer for this cortex profile, applied after every bundle layer:
@@ -693,7 +695,8 @@ export function resolveBundleDir(
  * Load an already initialized profile directory without resolving it through
  * the shared Harness home. This is used by application-owned profiles whose
  * package project and lifecycle belong to that application.
- * Unreadable bundles, and bundles whose own cortex peers the profile does not exempt, are skipped
+ * Unreadable bundles, unsupported Host platforms, and bundles whose own cortex peers the profile does not exempt,
+ * are skipped
  * without changing the manifest and listed in `skippedBundles`; nothing is printed.
  * @param binName - the diagnostic prefix on thrown errors.
  * @param dir - absolute profile package directory.
@@ -720,6 +723,7 @@ export function loadProfileDirectory(
       if (bundle === undefined) {
         throw new Error(`${binName}: profile bundle ${JSON.stringify(packageName)} declares no cortex.bundle in its package.json`)
       }
+      assertBundlePlatform(bundle.platforms, process.platform)
       // A bundle is not a plugin row, so row admission never reads its own peers.
       const issue = evaluatePluginCompatibility(bundleManifest, exemptions)
       if (issue !== undefined && !issue.exempted) throw new Error(pluginCompatibilityWarning(issue))
@@ -739,8 +743,8 @@ export function loadProfileDirectory(
 
 /**
  * Load a profile: resolve every `cortex.profile.bundles` entry to its patch
- * layer and parse the profile's own patch file. Unreadable or incompatible bundles
- * are skipped and listed in `skippedBundles`; profile manifest and user patch errors still throw.
+ * layer and parse the profile's own patch file. Unreadable bundles, unsupported Host platforms,
+ * and incompatible bundles are skipped and listed in `skippedBundles`; profile manifest and user patch errors still throw.
  * @param binName - the diagnostic prefix on thrown errors.
  * @param name - the profile name.
  * @param installAnchor - absolute path of the cortex app's package.json (first resolution anchor).

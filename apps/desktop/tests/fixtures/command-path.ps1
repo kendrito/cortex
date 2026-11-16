@@ -3,10 +3,11 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 . $Worker
 $identity = [Guid]::NewGuid().ToString('N')
-$keyRoot = 'Software\DeepSeekHarness\CommandTests\' + $identity
+$keyRoot = 'Software\Cortex\CommandTests\' + $identity
 $environmentKey = $keyRoot + '\Environment'
 $ownerKey = $keyRoot + '\Owner'
-$options = @{ EnvironmentKey=$environmentKey; OwnerKey=$ownerKey; MachinePath=''; MutexName=('Local\CortexCommandTest-' + $identity) }
+$legacyKey = $keyRoot + '\LegacyOwner'
+$options = @{ EnvironmentKey=$environmentKey; OwnerKey=$ownerKey; LegacyOwnerKey=$legacyKey; MachinePath=''; MutexName=('Local\CortexCommandTest-' + $identity) }
 function Require([bool]$Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
 function UserPath {
     $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($environmentKey)
@@ -92,6 +93,37 @@ try {
     Require ((UserPath) -eq ($desktop + ';' + $invalidPath)) 'a notification failure changed the committed PATH'
     [void](Apply 'remove' $desktop)
     Require ((UserPath) -eq $invalidPath) 'removal changed invalid user PATH entries'
+    # Ownership recorded under the earlier shared key: another product's record stays, this launcher's record moves once.
+    function LegacyValue([string]$Name) {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($legacyKey)
+        if (-not $key) { return $null }
+        try { return $key.GetValue($Name, $null) } finally { $key.Dispose() }
+    }
+    function SetLegacy([string]$Directory) {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($legacyKey)
+        try {
+            $key.SetValue('Directory', $Directory, [Microsoft.Win32.RegistryValueKind]::String)
+            $key.SetValue('PathWasAbsent', 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+            $key.SetValue('RetainedEntries', 2, [Microsoft.Win32.RegistryValueKind]::DWord)
+        } finally { $key.Dispose() }
+    }
+    SetLegacy $system
+    $foreign = State $desktop
+    Require ($null -eq $foreign.ownedDirectory) 'another product ownership record was adopted'
+    Require ((LegacyValue 'Directory') -eq $system) 'another product ownership record was changed'
+    [void](Apply 'install' $desktop)
+    Require ((LegacyValue 'Directory') -eq $system) 'installation changed another product ownership record'
+    Require ((UserPath) -eq ($desktop + ';' + $invalidPath)) 'installation removed another product PATH entry'
+    SetLegacy $other
+    Require ((State $desktop).ownedDirectory -eq $desktop) 'an existing ownership record was replaced by the earlier one'
+    Require ((LegacyValue 'Directory') -eq $other) 'the earlier record was removed although ownership was already recorded'
+    [void](Apply 'remove' $desktop)
+    $carried = State $other
+    Require ($carried.ownedDirectory -eq $other -and $carried.managed) 'the earlier ownership record was not carried over'
+    Require ($null -eq (LegacyValue 'Directory')) 'the earlier ownership record was not deleted after carry-over'
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($ownerKey)
+    try { Require ($key.GetValue('PathWasAbsent') -eq 1 -and $key.GetValue('RetainedEntries') -eq 2) 'carry-over lost the recorded PATH state' }
+    finally { $key.Dispose() }
     'WINDOWS_COMMAND_PATH_OK'
 } finally {
     [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($keyRoot, $false)

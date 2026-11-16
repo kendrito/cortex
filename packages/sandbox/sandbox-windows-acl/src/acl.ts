@@ -167,22 +167,35 @@ function readCurrentSecurity(
  * @returns the ACL carrying the single inheritable label ACE.
  */
 export function buildLowLabelAcl(api: Win32Bindings, lowLabelSidPtr: NativePtr): NativePtr {
-  const sidLength = api.getLengthSid(lowLabelSidPtr)
-  if (sidLength === 0) throwLastError(api, 'GetLengthSid', 'Low mandatory label SID')
+  return buildLabelAcl(api, lowLabelSidPtr, abi.SUB_CONTAINERS_AND_OBJECTS_INHERIT, 'Low mandatory label')
+}
+
+/**
+ * Build a one-ACE label ACL: a SYSTEM_MANDATORY_LABEL_ACE naming `labelSidPtr`
+ * with the no-write-up policy and the given inheritance flags. The caller
+ * frees it with LocalFree; a half-built ACL is released before the error is
+ * thrown.
+ * @param api - the binding table.
+ * @param labelSidPtr - the integrity SID the label names.
+ * @param inheritance - the ACE flags (object only, or subcontainers and objects).
+ * @param what - the label name the error details use.
+ * @returns the ACL carrying the single label ACE.
+ */
+function buildLabelAcl(api: Win32Bindings, labelSidPtr: NativePtr, inheritance: number, what: string): NativePtr {
+  const sidLength = api.getLengthSid(labelSidPtr)
+  if (sidLength === 0) throwLastError(api, 'GetLengthSid', `${what} SID`)
   const aclLength = abi.ACL_HEADER_SIZE + abi.MANDATORY_ACE_OVERHEAD + sidLength
   const acl = api.localAlloc(abi.LPTR, aclLength)
-  if (isNullPtr(acl)) throwLastError(api, 'LocalAlloc', 'Low mandatory label ACL')
+  if (isNullPtr(acl)) throwLastError(api, 'LocalAlloc', `${what} ACL`)
   if (api.initializeAcl(acl, aclLength, abi.ACL_REVISION) === 0) {
     const win32Code = api.getLastError()
     api.localFree(acl) // best-effort on the error path
-    throwWin32(api, 'InitializeAcl', win32Code, 'Low mandatory label ACL')
+    throwWin32(api, 'InitializeAcl', win32Code, `${what} ACL`)
   }
-  if (api.addMandatoryAce(
-    acl, abi.ACL_REVISION, abi.SUB_CONTAINERS_AND_OBJECTS_INHERIT, abi.SYSTEM_MANDATORY_LABEL_NO_WRITE_UP, lowLabelSidPtr,
-  ) === 0) {
+  if (api.addMandatoryAce(acl, abi.ACL_REVISION, inheritance, abi.SYSTEM_MANDATORY_LABEL_NO_WRITE_UP, labelSidPtr) === 0) {
     const win32Code = api.getLastError()
     api.localFree(acl) // best-effort on the error path
-    throwWin32(api, 'AddMandatoryAce', win32Code, 'Low mandatory label ACL')
+    throwWin32(api, 'AddMandatoryAce', win32Code, `${what} ACL`)
   }
   return acl
 }
@@ -445,4 +458,113 @@ export function revokeWrite(api: Win32Bindings, path: string, sidPtr: NativePtr)
     )
     return true
   })
+}
+
+/** One repository-metadata guard kind, as `@cortex/sandbox` names it (`gitGuardEntries`). */
+export type GuardKind = 'file' | 'tree' | 'anchor'
+
+/**
+ * The deny ACE of each guard kind: its mask and inheritance, and whether it
+ * also gets an explicit Medium no-write-up label with the same inheritance.
+ * The label is what holds even if a write right escaped the write-restricted
+ * intersection: the Low-integrity confined child cannot write, delete,
+ * relabel or re-ACL a Medium object at all. An anchor gets no label (it
+ * would refuse creating files inside the folder), only the deny of rename,
+ * delete and security descriptor edits on the folder itself.
+ */
+const GUARD_SHAPES: Record<GuardKind, { mask: number; inheritance: number; label: boolean }> = {
+  file: { mask: abi.GUARD_FILE_MASK, inheritance: abi.NO_INHERITANCE, label: true },
+  tree: { mask: abi.GUARD_TREE_MASK, inheritance: abi.SUB_CONTAINERS_AND_OBJECTS_INHERIT, label: true },
+  anchor: { mask: abi.GUARD_ANCHOR_MASK, inheritance: abi.NO_INHERITANCE, label: false },
+}
+
+/**
+ * Apply the repository-metadata guard to one existing path: deny the
+ * workspace write SID every write-class right on it (a tree: on it and,
+ * inherited, on everything below it, present and future) and label it
+ * Medium no-write-up (a tree: inherited the same way) so the Low-integrity
+ * confined child cannot write it whatever its DACL says. The host user's own
+ * access is unchanged (the deny names only the capability SID, and the host
+ * runs at Medium or higher). An anchor (a folder on the way to a guarded
+ * path) gets only its rename, delete and re-ACL deny, not inherited, and no
+ * label, so the confined child keeps creating and changing files inside it.
+ *
+ * Idempotent: the exact deny and the exact explicit label (an anchor: the
+ * exact deny) skip the apply. Standing, like the workspace grant: never revoked. A file created in
+ * a guarded tree later (a host git that replaces `config` writes a lock file
+ * and renames it) inherits the deny and the label at creation; a file guarded
+ * on its own loses them when it is replaced, so callers re-apply the guard
+ * before every confined call and before every host git run that relies on
+ * it. Runs under the per-path lock; the caller must own the path and hold
+ * WRITE_OWNER on it (the label lives in the SACL), as for {@link grantWrite}.
+ * @param api - the binding table.
+ * @param path - the existing file or folder to guard.
+ * @param kind - how the path is guarded.
+ * @param sidPtr - the workspace write SID the deny names.
+ * @param mediumLabelSidPtr - the Medium integrity SID the label names.
+ */
+export function guardPath(
+  api: Win32Bindings,
+  path: string,
+  kind: GuardKind,
+  sidPtr: NativePtr,
+  mediumLabelSidPtr: NativePtr,
+): void {
+  const shape = GUARD_SHAPES[kind]
+  withPathLock(api, path, () => {
+    const { oldAcl, labelAcl, descriptor } = readCurrentSecurity(api, path)
+    const denyStands = oldAcl !== null && hasExactEntry(oldAcl, abi.ACCESS_DENIED_ACE_TYPE, shape.inheritance, shape.mask, sidPtr)
+    const labelStands = !shape.label || (labelAcl !== null && hasExactEntry(
+      labelAcl, abi.SYSTEM_MANDATORY_LABEL_ACE_TYPE, shape.inheritance, abi.SYSTEM_MANDATORY_LABEL_NO_WRITE_UP, mediumLabelSidPtr,
+    ))
+    if (denyStands && labelStands) {
+      if (descriptor !== null) {
+        const freed = api.localFree(descriptor)
+        if (!isNullPtr(freed)) throwLastError(api, 'LocalFree', `guardPath(${path}) descriptor`)
+      }
+      return
+    }
+    let labelEdit: LabelEdit = { kind: 'keep' }
+    if (shape.label) {
+      try {
+        labelEdit = { kind: 'apply', acl: buildLabelAcl(api, mediumLabelSidPtr, shape.inheritance, 'Medium guard label') }
+      } catch (error) {
+        if (descriptor !== null) api.localFree(descriptor)
+        throw error
+      }
+    }
+    mergeAndApply(
+      api, path, buildExplicitAccess(sidPtr, abi.DENY_ACCESS, shape.mask, shape.inheritance),
+      oldAcl, labelEdit, descriptor, 'guardPath',
+    )
+  })
+}
+
+/**
+ * Refuse when any process holds `path` open with write, append or delete
+ * access: open it for reading while sharing only reading, which Windows
+ * refuses with ERROR_SHARING_VIOLATION exactly when such a handle exists. A
+ * guard applied after a confined child opened the file does not revoke that
+ * child's handle, so a host that relies on the guard checks this right after
+ * applying it (new opens are then refused by the guard itself).
+ * @param api - the binding table.
+ * @param path - the guarded file or folder.
+ * @param directory - whether `path` is a folder (opened with backup semantics).
+ * @throws Win32Error CreateFileW with ERROR_SHARING_VIOLATION when a writer or deleter holds it, or the open's own failure.
+ */
+export function assertNoOpenWriters(api: Win32Bindings, path: string, directory: boolean): void {
+  const handle = api.createFileW(
+    path, abi.GENERIC_READ, abi.FILE_SHARE_READ, null, abi.OPEN_EXISTING,
+    directory ? abi.FILE_FLAG_BACKUP_SEMANTICS : 0, null,
+  )
+  if (isInvalidHandle(handle)) {
+    const win32Code = api.getLastError()
+    throwWin32(
+      api, 'CreateFileW', win32Code,
+      win32Code === abi.ERROR_SHARING_VIOLATION
+        ? `${path} is held open for writing or deleting by another process`
+        : path,
+    )
+  }
+  if (api.closeHandle(handle) === 0) throwLastError(api, 'CloseHandle', `guard probe ${path}`)
 }

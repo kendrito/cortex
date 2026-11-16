@@ -164,6 +164,9 @@ describe('cortex-tool-team', () => {
       const scope = scopeOf(lead.ctx)
       const spawnSchema = ctx.tools.get('spawn_teammate', scope)?.output.schema.properties?.member
       const listSchema = ctx.tools.get('list_agents', scope)?.output.schema.items
+      // Board reads are parallel-safe; Team list_agents and wait_agent stay exclusive.
+      expect(ctx.tools.get('team_task_list', scope)?.isConcurrencySafe?.({})).toBe(true)
+      expect(ctx.tools.get('team_task_get', scope)?.isConcurrencySafe?.({ task_id: '1' })).toBe(true)
       for (const schema of [spawnSchema, listSchema]) {
         expect(schema?.properties).toHaveProperty('target')
         expect(schema?.properties).not.toHaveProperty('id')
@@ -337,7 +340,8 @@ describe('cortex-tool-team', () => {
     expect(childRequest.tools).toEqual(parentRequest.tools)
     expect(childRequest.messages.slice(0, parentRequest.messages.length)).toEqual(parentRequest.messages)
     expect(childRequest.messages.findLast(message => message.source?.kind === 'user')?.content).toContainEqual({ type: 'text', text: 'Continue independently' })
-    expect(JSON.stringify(childRequest.messages)).not.toContain('system-reminder')
+    expect(handle.agent.session.snapshotEvents().slice(seed.length).filter(event =>
+      event.type === 'user/message' && event.data.source.kind === 'runtime-context')).toHaveLength(0)
     expect(handle.agent.session.snapshotEvents().slice(0, seed.length)).toEqual(seed)
     expect(ctx.agentTeams.listMembers(handle.agent).map(member => member.name)).toEqual(['lead'])
     await handle.dispose()

@@ -48,6 +48,7 @@
     "@cortex/sdk-app": "workspace:*",
     "@cortex/sdk-jsonrpc-server": "workspace:*",
     "@cortex/session": "workspace:*",
+    "@cortex/session-checkpoint-policy": "workspace:*",
     "@cortex/session-persistence-jsonl": "workspace:*",
     "@cortex/session-projection": "workspace:*",
     "@cortex/session-title": "workspace:*",

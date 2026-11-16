@@ -1,0 +1,9 @@
+schema_version: 1
+id: "python/idioms"
+version: "1.0.0"
+summary: "Python conventions and failure modes worth checking."
+applies_to:
+  - "python"
+requires_packs:
+  - "core/engineering-contract"
+budget_hint_bytes: 3000

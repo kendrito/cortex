@@ -65,3 +65,42 @@ setInterval(() => {}, 1000)
     await rm(scratch, { recursive: true, force: true })
   }
 }, 30_000)
+
+/** Worker threads held by this process show up as MessagePort handles; node-pty's conout reader is one. */
+function messagePorts(): number {
+  if (!('_getActiveHandles' in process) || typeof process._getActiveHandles !== 'function') {
+    throw new Error('this Node build does not expose its active handles')
+  }
+  const handles: unknown = process._getActiveHandles()
+  if (!Array.isArray(handles)) throw new Error('active handles are not a list')
+  return handles.filter((handle: unknown) => typeof handle === 'object' && handle !== null && handle.constructor.name === 'MessagePort').length
+}
+
+it.skipIf(process.platform !== 'win32')('leaves no conout worker behind after a bundled-console PTY ends by itself', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'cortex-windows-terminal-conout-'))
+  let host: Context | undefined
+  let terminal: SubprocessTerminalHandle | undefined
+  try {
+    const config = join(scratch, 'cordis.yml')
+    await writeFile(config, '- name: cordis:local-subprocess\n')
+    host = await boot('terminal-conout', config, [], (ctx) => {
+      ctx.loader.builtins['local-subprocess'] = LocalSubprocessRuntime
+    })
+    const before = messagePorts()
+    terminal = await host.subprocess.spawnTerminal({
+      argv: [process.execPath, '-e', 'process.stdout.write("done")'], cwd: scratch, rows: 24, cols: 80,
+      terminalType: 'dumb', graceMs: 100,
+    })
+    terminal.output.resume()
+    // While the shell runs, its conout reader is a live worker of this process.
+    expect(messagePorts()).toBeGreaterThan(before)
+    await expect(terminal.done).resolves.toMatchObject({ exitCode: 0 })
+    // No terminate() and no further output: the natural exit alone must end the reader
+    // (node-pty drains for one second before it stops the worker).
+    await vi.waitFor(() => { expect(messagePorts()).toBe(before) }, { timeout: 10_000, interval: 100 })
+  } finally {
+    await terminal?.terminate()
+    await host?.fiber.dispose()
+    await rm(scratch, { recursive: true, force: true })
+  }
+}, 30_000)

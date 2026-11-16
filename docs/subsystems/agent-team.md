@@ -124,6 +124,8 @@ interface TeamProjection {
 
 The `agentTeam` Session projection replays one root Session into the roster, task board, and queued-minus-delivered mailbox that every Team operation reads. It selects records by `TeamId`, so events inherited by an ordinary fork retain the ancestor id and never enter the new root's state. Session event `seq` and `time` remain the ordering and timing record; Team snapshots do not duplicate them. Roster and task reads reach callers as views; pending mail stays internal to delivery and recovery. The package [README](../../packages/experimental/agent-team/README.md) owns operation, authorization, recovery, and limit behavior.
 
+`TeamProjectionState` is that folded state as the service holds it: the full `TeamState` of the Team owned by the projected Session (Team id, member and task snapshots, queued and delivered mail, next task number) plus an optional `failure` naming the first rejected persisted Team record, after which the rest stays at the last valid state. It is checkpoint-safe and host-internal; browser clients only see the reduced `TeamProjection` above. `ctx.agentTeams.projectedState(session)` returns it for any Session through the service-owned registration without throwing on `failure`, and returns `undefined` while the service has not registered the unit; the `./invariant` companion reads it this way.
+
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
 <a id="cordis-surface"></a>
@@ -139,6 +141,15 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 Agent Teams service backed by the exact live Lead Session log.
 
 ```ts cordis-catalog
+/**
+ * Read the raw projected Team state of one Session through the service-owned registration. Unlike the Team
+ * operations it does not throw on a failed fold; the invariant companion replays candidate events against it.
+ * The returned state is live; do not mutate it.
+ * @param session - Session whose committed Team events are folded.
+ * @returns the projected state, or `undefined` while the service has not registered the unit yet.
+ */
+projectedState(session: Session): TeamProjectionState | undefined
+
 /**
  * Resolve one exact live Agent's Team role.
  * @param agent - exact live Agent used as the authority credential.
@@ -225,7 +236,7 @@ interrupt(caller: Agent, targetName: string): { previousStatus: 'running' | 'ina
 tryMembership(agent: Agent): TeamMembership | undefined
 ```
 
-Types: [Agent](core.md)
+Types: [Agent](core.md) · [Session](session.md)
 
 Source: [`packages/experimental/agent-team/src/index.ts`](../../packages/experimental/agent-team/src/index.ts)
 <!-- END GENERATED cordis-surface -->

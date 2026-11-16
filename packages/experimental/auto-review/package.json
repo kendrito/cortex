@@ -36,7 +36,8 @@
     "@cortex/permission-presets": "workspace:*",
     "@cortex/session": "workspace:*",
     "@cortex/tools": "workspace:*",
-    "@cortex/cordis": "workspace:~"
+    "@cortex/cordis": "workspace:~",
+    "@cortex/working-directory": "workspace:*"
   },
   "dependencies": {
     "@cortex/util-values": "workspace:*"
@@ -69,7 +70,8 @@
     "@cortex/tools": "workspace:*",
     "@cortex/user-approval": "workspace:*",
     "@cortex/cordis": "workspace:~",
-    "@cortex/llm-pi-ai": "workspace:*"
+    "@cortex/llm-pi-ai": "workspace:*",
+    "@cortex/working-directory": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

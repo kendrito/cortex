@@ -25,6 +25,26 @@ The Cordis framework and its foundation libraries are source-vendored into this 
 | `@cortex/cordis-plugin-hmr` | `@cordisjs/plugin-hmr` | [vendor/hmr](vendor/hmr/) | MIT |
 | `@cortex/cordis-plugin-logger-console` | `@cordisjs/plugin-logger-console` | [vendor/logger-console](vendor/logger-console/) | MIT |
 
+## Vendored integration assets
+
+The AIDLC integration ships the AIDLC kit and the tree-sitter runtime and grammars as files inside `integrations/aidlc`; nothing is fetched at run time. Each directory preserves its upstream licence text.
+
+| Asset | Version | Location | License | License text |
+| --- | --- | --- | --- | --- |
+| `aidlc-kit` | 0.2.0 | [integrations/aidlc/kit](integrations/aidlc/kit/) | MIT | [integrations/aidlc/kit/LICENSE](integrations/aidlc/kit/LICENSE) |
+| `web-tree-sitter` | 0.27.2 | [integrations/aidlc/vendor/tree-sitter](integrations/aidlc/vendor/tree-sitter/) | MIT | [integrations/aidlc/vendor/tree-sitter/LICENSE.web-tree-sitter](integrations/aidlc/vendor/tree-sitter/LICENSE.web-tree-sitter) |
+| `tree-sitter-c` | 0.24.1 | [integrations/aidlc/vendor/tree-sitter](integrations/aidlc/vendor/tree-sitter/) | MIT | [integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-c](integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-c) |
+| `tree-sitter-cpp` | 0.23.4 | [integrations/aidlc/vendor/tree-sitter](integrations/aidlc/vendor/tree-sitter/) | MIT | [integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-cpp](integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-cpp) |
+| `tree-sitter-rust` | 0.24.0 | [integrations/aidlc/vendor/tree-sitter](integrations/aidlc/vendor/tree-sitter/) | MIT | [integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-rust](integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-rust) |
+
+## Adapted source
+
+Portions of the following workspace packages are adapted from third-party source. Each package keeps the upstream licence text and its modification notice; the rest of the package is MIT.
+
+| Package | Adapted from | License of adapted portions | License text |
+| --- | --- | --- | --- |
+| `@cortex/fs-patch` | OpenAI Codex rust-v0.158.0, codex-rs/apply-patch/src (Copyright 2025 OpenAI) | Apache-2.0 | [packages/fs/fs-patch/LICENSE](packages/fs/fs-patch/LICENSE) |
+
 ## Runtime npm dependencies
 
 External packages installed for runtime use or distributed inside the prebuilt browser artifacts. Browser inputs are resolved through the shipping tsdown and Vite configurations, independently of npm dependency sections. The tier covers every plugin a user can mount from `cordis.yml` — not only what the `cortex` CLI, Web UI, and Python SDK runtime load by default.
@@ -80,6 +100,7 @@ External packages installed for runtime use or distributed inside the prebuilt b
 | [`execa`](https://github.com/sindresorhus/execa) | MIT |
 | [`fast-xml-parser`](https://github.com/NaturalIntelligence/fast-xml-parser) | MIT |
 | [`fflate`](https://github.com/101arrowz/fflate) | MIT |
+| [`hosted-git-info`](https://github.com/npm/hosted-git-info) | ISC |
 | [`immer`](https://github.com/immerjs/immer) | MIT |
 | [`js-yaml`](https://github.com/nodeca/js-yaml) | MIT |
 | [`katex`](https://github.com/KaTeX/KaTeX) | MIT |
@@ -94,6 +115,7 @@ External packages installed for runtime use or distributed inside the prebuilt b
 | [`micromark-factory-space`](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-space) | MIT |
 | [`micromark-util-character`](https://github.com/micromark/micromark/tree/main/packages/micromark-util-character) | MIT |
 | [`micromark-util-classify-character`](https://github.com/micromark/micromark/tree/main/packages/micromark-util-classify-character) | MIT |
+| [`micromark-util-decode-string`](https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-string) | MIT |
 | [`micromark-util-sanitize-uri`](https://github.com/micromark/micromark/tree/main/packages/micromark-util-sanitize-uri) | MIT |
 | [`micromark-util-symbol`](https://github.com/micromark/micromark/tree/main/packages/micromark-util-symbol) | MIT |
 | [`mime-types`](https://github.com/jshttp/mime-types) | MIT |
@@ -128,7 +150,7 @@ External packages installed for runtime use or distributed inside the prebuilt b
 pnpm applies local patches to the following packages at install time, so shipped artifacts carry modified copies; each patch file is the complete record of the modification:
 
 - `@browserbasehq/stagehand@4.1.0` — [`patches/@browserbasehq__stagehand@4.1.0.patch`](patches/@browserbasehq__stagehand@4.1.0.patch)
-- `@earendil-works/pi-ai@1.0.2` — [`patches/@earendil-works__pi-ai@1.0.2.patch`](patches/@earendil-works__pi-ai@1.0.2.patch)
+- `@earendil-works/pi-ai@1.3.0` — [`patches/@earendil-works__pi-ai@1.3.0.patch`](patches/@earendil-works__pi-ai@1.3.0.patch)
 - `@electron/osx-sign@1.3.3` — [`patches/@electron__osx-sign@1.3.3.patch`](patches/@electron__osx-sign@1.3.3.patch)
 - `@fortune-sheet/core@1.0.4` — [`patches/@fortune-sheet__core@1.0.4.patch`](patches/@fortune-sheet__core@1.0.4.patch)
 - `@fortune-sheet/react@1.0.4` — [`patches/@fortune-sheet__react@1.0.4.patch`](patches/@fortune-sheet__react@1.0.4.patch)
@@ -179,6 +201,7 @@ External packages **directly declared** for development, tests, types, or toolin
 | [`@testing-library/react`](https://github.com/testing-library/react-testing-library) | MIT |
 | [`@types/babel__code-frame`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
 | [`@types/compression`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
+| [`@types/hosted-git-info`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
 | [`@types/js-yaml`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
 | [`@types/jsdom`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
 | [`@types/mdast`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |

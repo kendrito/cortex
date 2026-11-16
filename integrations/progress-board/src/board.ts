@@ -48,6 +48,10 @@ export interface AgentView {
   startedAt: number
   endedAt: number
   todos: TodoItem[]
+  /** Whether the child's own board has reached this client yet. */
+  hasBoard: boolean
+  /** An external execution: no local child session, so never a board to load. */
+  isExternal: boolean
 }
 
 export type Tone = 'accent' | 'plain' | 'dim' | 'success' | 'warning' | 'error'
@@ -73,6 +77,12 @@ export interface Board {
 
 /** The bar stops short of full until the work really ends. */
 const CEILING = 0.97
+
+/** Longest activity phrase kept; it rides every tool call's projection frame. */
+export const MAX_ACTIVITY = 120
+
+const PHASES: ReadonlySet<string> = new Set<Phase>(['idle', 'working', 'done', 'stopped', 'failed'])
+const TODO_STATUSES: ReadonlySet<string> = new Set<TodoItem['status']>(['pending', 'in_progress', 'completed'])
 
 export const IDLE: BoardState = {
   v: 1,
@@ -281,7 +291,9 @@ function agentRows(agents: readonly AgentView[], now: number): BoardRow[] {
     const current = a.todos.find(t => t.status === 'in_progress')
     const steps = a.todos.length > 0 ? ` · ${done}/${a.todos.length}` : ''
     const start = a.startedAt
-    const tail = start > 0 ? clockText((a.isRunning ? Math.max(now, start) : Math.max(a.endedAt, start)) - start) : ''
+    // A finished child's time needs its board's end; without it the time is unknown.
+    const tail = start <= 0 ? '' : a.isRunning ? clockText(Math.max(now, start) - start)
+      : a.hasBoard ? clockText(Math.max(a.endedAt, start) - start) : ''
     const base = { key: `agent-${a.id}`, depth: a.depth, tail, isAgent: true }
 
     if (a.isRunning) {
@@ -290,7 +302,10 @@ function agentRows(agents: readonly AgentView[], now: number): BoardRow[] {
     if (a.phase === 'stopped') return { ...base, mark: 'stopped', text: `${a.label} · stopped`, tone: 'dim', isFinished: true }
     if (a.phase === 'failed') return { ...base, mark: 'failed', text: `${a.label} · failed`, tone: 'dim', isFinished: true }
 
-    return { ...base, mark: 'done', text: `${a.label}${steps} · ${a.tools} tool call${a.tools === 1 ? '' : 's'}`, tone: 'dim', isFinished: true }
+    // Without its board (not loaded yet, or an external execution) the counts are unknown, not zero.
+    const counts = a.hasBoard ? `${steps} · ${a.tools} tool call${a.tools === 1 ? '' : 's'}` : ''
+
+    return { ...base, mark: 'done', text: `${a.label}${counts}`, tone: 'dim', isFinished: true }
   })
 }
 
@@ -329,15 +344,22 @@ export function squeeze(rows: readonly BoardRow[], limit: number): BoardRow[] {
 }
 
 /** A subagent catalog entry, as the subagent package projects it. */
-interface CatalogEntry { id: string; createdAt: number; label?: string }
+interface CatalogEntry { id: string; createdAt: number; label?: string; mode?: string }
 
-/** The client's session list, as far as the card reads it. */
+/**
+ * The client's session store, as far as the card reads it. `projectionsBySession`
+ * holds every value the client has for a session: the full set for a session the
+ * host has loaded (its control baseline and frames), but only the list row's
+ * summary values for one it has not. The board is not a summary value, so a
+ * child's board is missing there until it is loaded (see {@link boardsToLoad}).
+ */
 export interface SessionListState {
   byId: Readonly<Record<string, { running?: boolean } | undefined>>
   projectionsBySession: Readonly<Record<string, { values: Readonly<Record<string, unknown>> } | undefined>>
 }
 
-export type Statuses = ReadonlyMap<string, { running: boolean }>
+/** Live status per session; `running` is undefined until a baseline or event sets it. */
+export type Statuses = ReadonlyMap<string, { running: boolean | undefined }>
 
 /**
  * The subagents worth a row: running ones, and ones started since this turn began,
@@ -355,21 +377,25 @@ export function collectAgents(
   return (catalog as CatalogEntry[]).flatMap(entry => {
     if (typeof entry?.id !== 'string') return []
     const values = list.projectionsBySession[entry.id]?.values ?? {}
+    const hasBoard = values.progressBoard !== undefined
     const child = readBoard(values.progressBoard)
     const isRunning = statuses.get(entry.id)?.running ?? list.byId[entry.id]?.running ?? child.phase === 'working'
-    if (!isRunning && entry.createdAt < since) return []
+    const createdAt = typeof entry.createdAt === 'number' ? entry.createdAt : 0
+    if (!isRunning && createdAt < since) return []
 
     const agent: AgentView = {
       id: entry.id,
-      label: entry.label?.trim() || 'Agent',
+      label: (typeof entry.label === 'string' ? entry.label.trim() : '') || 'Agent',
       depth,
       isRunning,
       phase: child.phase === 'idle' ? (isRunning ? 'working' : 'done') : child.phase,
       activity: child.phase === 'idle' ? 'Starting' : child.activity,
       tools: child.tools,
-      startedAt: child.startedAt || entry.createdAt,
+      startedAt: child.startedAt || createdAt,
       endedAt: child.endedAt,
       todos: child.todos,
+      hasBoard,
+      isExternal: entry.mode === 'external',
     }
     const nested = depth < 1 ? collectAgents(values.subagentCatalog, list, statuses, since, depth + 1) : []
 
@@ -377,11 +403,34 @@ export function collectAgents(
   })
 }
 
-/** A short phrase for what a tool call is doing. */
+/**
+ * Child sessions whose finished rows still lack their own board: ones the host has
+ * not loaded, so only their summary values reached this client. A running child
+ * needs no load (its frames carry the board), and an external execution has none.
+ * Given the rows on screen, only children with a row of their own are counted.
+ */
+export function boardsToLoad(agents: readonly AgentView[], rows?: readonly BoardRow[]): string[] {
+  const shown = rows === undefined ? undefined : new Set(rows.map(r => r.key))
+
+  return agents
+    .filter(a => !a.hasBoard && !a.isRunning && !a.isExternal && (shown === undefined || shown.has(`agent-${a.id}`)))
+    .map(a => a.id)
+}
+
+/**
+ * A short phrase for what a tool call is doing, built from its arguments only
+ * (never file contents) and cut to {@link MAX_ACTIVITY} characters.
+ */
 export function describeTool(name: string, args: Readonly<Record<string, unknown>>): string {
+  return clip(phraseFor(name, args), MAX_ACTIVITY)
+}
+
+function phraseFor(name: string, args: Readonly<Record<string, unknown>>): string {
   const file = basename(text(args.file_path) || text(args.path))
 
   switch (name) {
+    case 'apply_patch':
+      return describePatch(args.input)
     case 'read':
     case 'read_image':
       return file ? `Reading ${file}` : 'Reading'
@@ -422,6 +471,51 @@ export function describeTool(name: string, args: Readonly<Record<string, unknown
   return `Using ${name.replace(/[_-]+/g, ' ')}`
 }
 
+/** One file operation header of an apply_patch patch (`*** Update File: src/app.ts`). */
+const PATCH_HEADER = /^\*\*\* (Add File|Update File|Delete File|Move to):[ \t]*(.*?)[ \t\r]*$/gm
+
+const PATCH_VERB: Readonly<Record<string, string>> = {
+  'Add File': 'Creating',
+  'Update File': 'Editing',
+  'Delete File': 'Deleting',
+}
+
+/**
+ * The `apply_patch` phrase, read from the patch's file headers only: the one file
+ * it touches ("Editing app.ts", "Creating …", "Deleting …", "Moving …"), or how
+ * many files it touches. A move (`*** Move to:` under an Update header) counts as
+ * its source file. A patch with no readable header, or arguments still
+ * streaming, is still a patch to some files.
+ */
+function describePatch(input: unknown): string {
+  if (typeof input !== 'string') return 'Patching files'
+  const files = new Map<string, string>()
+  let last = ''
+
+  for (const match of input.matchAll(PATCH_HEADER)) {
+    const kind = match[1] ?? ''
+    const path = match[2] ?? ''
+    if (path === '') continue
+    if (kind === 'Move to') {
+      if (files.get(last) === PATCH_VERB['Update File']) files.set(last, 'Moving')
+      continue
+    }
+    files.set(path, PATCH_VERB[kind] ?? 'Editing')
+    last = path
+  }
+  if (files.size === 0) return 'Patching files'
+  if (files.size > 1) return `Patching ${files.size} files`
+  const [path, verb] = [...files][0] ?? ['', 'Editing']
+
+  return `${verb} ${basename(path) || path}`
+}
+
+/** Cuts a phrase to `max` characters, ending in an ellipsis when cut. */
+function clip(value: string, max: number): string {
+  if (value.length <= max) return value
+  return `${value.slice(0, max - 1).trimEnd()}…`
+}
+
 /** `m:ss`, or `h:mm:ss` past an hour. */
 export function clockText(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -432,17 +526,69 @@ export function clockText(ms: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
-/** Reads a stored board defensively: anything malformed starts over idle. */
+/**
+ * Reads a stored or received board defensively. A well-formed board comes back as
+ * the same object, so the host's schema check and the card's memos see no change
+ * where there is none; a board of another version starts over idle; a damaged
+ * field falls back to its idle value.
+ */
 export function readBoard(value: unknown): BoardState {
   if (typeof value !== 'object' || value === null || (value as { v?: unknown }).v !== 1) return IDLE
-  const raw = value as Partial<BoardState>
+  if (isBoardState(value)) return value
+  const raw = value as Record<string, unknown>
 
   return {
-    ...IDLE,
-    ...raw,
+    v: 1,
+    phase: typeof raw.phase === 'string' && PHASES.has(raw.phase) ? raw.phase as Phase : IDLE.phase,
+    startedAt: count(raw.startedAt, IDLE.startedAt),
+    endedAt: count(raw.endedAt, IDLE.endedAt),
+    tools: count(raw.tools, IDLE.tools),
+    sinceTaskChange: count(raw.sinceTaskChange, IDLE.sinceTaskChange),
+    activity: typeof raw.activity === 'string' ? raw.activity : IDLE.activity,
     todos: readTodos(raw.todos),
-    history: Array.isArray(raw.history) ? raw.history.filter((n): n is number => typeof n === 'number') : [],
+    taskBase: fraction(raw.taskBase, IDLE.taskBase),
+    floor: fraction(raw.floor, IDLE.floor),
+    expected: count(raw.expected, IDLE.expected) || IDLE.expected,
+    history: Array.isArray(raw.history) ? raw.history.filter(isCount) : [],
   }
+}
+
+/** Whether every field already has its type, so the board can be kept as it is. */
+function isBoardState(value: object): value is BoardState {
+  const raw = value as Record<string, unknown>
+
+  return typeof raw.phase === 'string' && PHASES.has(raw.phase)
+    && isCount(raw.startedAt) && isCount(raw.endedAt) && isCount(raw.tools) && isCount(raw.sinceTaskChange)
+    && typeof raw.activity === 'string'
+    && Array.isArray(raw.todos) && raw.todos.every(isTodo)
+    && isFraction(raw.taskBase) && isFraction(raw.floor)
+    && isCount(raw.expected) && raw.expected > 0
+    && Array.isArray(raw.history) && raw.history.every(isCount)
+}
+
+function isTodo(item: unknown): item is TodoItem {
+  if (typeof item !== 'object' || item === null) return false
+  const t = item as Record<string, unknown>
+
+  return typeof t.content === 'string' && t.content !== '' && t.content === t.content.trim()
+    && typeof t.status === 'string' && TODO_STATUSES.has(t.status)
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+/** `taskBase` is -1 until the list takes over, else a share of the bar. */
+function isFraction(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= -1 && value <= 1
+}
+
+function count(value: unknown, fallback: number): number {
+  return isCount(value) ? value : fallback
+}
+
+function fraction(value: unknown, fallback: number): number {
+  return isFraction(value) ? value : fallback
 }
 
 function readTodos(value: unknown): TodoItem[] {

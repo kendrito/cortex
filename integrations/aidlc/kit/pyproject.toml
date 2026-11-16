@@ -1,0 +1,176 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aidlc-kit"
+# Single version authority: aidlc/cli/__init__.py::__version__.
+# `kit_version` in aidlc/aidlc.config.toml and the consumer template must
+# agree with it; tests/test_release_contract.py fails the build if they drift.
+dynamic = ["version"]
+description = "Portable AI Development Life Cycle kit for Claude Code, Codex, and agentic software delivery."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "AIDLC contributors" },
+]
+keywords = ["aidlc", "claude-code", "codex", "lifecycle", "agentic"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# Quality tooling is dev/CI-only. `dependencies` above stays empty on
+# purpose: the kit runs from a bare CPython with no third-party imports,
+# and nothing here may leak into that promise (REQ-AIDLC-006).
+dev = [
+    "pytest>=7",
+    "coverage[toml]>=7",
+    "ruff>=0.15",
+    "mypy>=1.11",
+]
+# Reporting-only extras kept apart so the fast local suite stays fast.
+audit = [
+    "pip-audit>=2.7",
+]
+
+[project.scripts]
+aidlc = "aidlc.cli.__main__:main"
+
+[project.urls]
+Source = "https://github.com/vfreezy/aidlc"
+
+[tool.setuptools.dynamic]
+version = { attr = "aidlc.cli.__version__" }
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aidlc*"]
+exclude = ["tests*"]
+
+[tool.setuptools.package-data]
+aidlc = [
+    "README.md",
+    "process-flow.md",
+    "standards.md",
+    "profiles.md",
+    "aidlc.config.toml",
+    "task-tracker.md",
+    "core/**/*.md",
+    "core/**/*.yml",
+    "adapters/**/*.md",
+    "adapters/**/*.example",
+    "adapters/**/*.toml",
+    "templates/**/*",
+    "examples/**/*",
+    "prompt/README.md",
+]
+
+[tool.pytest.ini_options]
+# `testpaths` deliberately excludes aidlc/examples/: the reference stack has
+# its own tests, which the E2E harness runs as a *fixture*. Collecting them
+# here would make the kit's build depend on a deliberately seeded defect.
+testpaths = ["tests"]
+norecursedirs = ["aidlc/examples", "aidlc/.runs"]
+python_files = ["test_*.py"]
+addopts = "-ra"
+markers = [
+    "eval: evaluation-corpus tests (`pytest -m eval`). Part of the normal run; the marker exists so the corpus can be exercised on its own.",
+]
+
+
+# =============================================================================
+# Quality tooling
+# =============================================================================
+#
+# One command runs all of it: `python scripts/quality.py`.
+# See docs/development/quality.md for what each layer buys and how CI
+# splits required checks from the compatibility matrix.
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["aidlc/examples"]
+
+[tool.ruff.lint]
+# Curated rather than maximal. Every rule here has caught a real defect in
+# this repository or guards an invariant the kit depends on; noisy stylistic
+# families (ARG, PTH, ANN) are deliberately absent so a finding stays a
+# signal rather than a chore.
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes — unused imports/variables, undefined names
+    "I",    # import sorting
+    "B",    # bugbear — mutable defaults, loop-variable capture
+    "UP",   # pyupgrade — stay current with requires-python
+    "C4",   # comprehension clarity
+    "SIM",  # obvious simplifications
+    "RUF",  # ruff's own checks, incl. unused noqa
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Long inline fixture payloads are more legible unwrapped than folded.
+"tests/*" = ["E501"]
+# Column-aligned lookup table; wrapping it destroys the alignment that
+# makes a gate registry readable at a glance.
+"aidlc/cli/gates.py" = ["E501"]
+# These embed whole Markdown documents as string literals. Re-wrapping a
+# generated document to satisfy a Python line limit changes the artifact
+# the kit writes to disk.
+"aidlc/cli/log.py" = ["E501"]
+"aidlc/cli/commands/retrofit.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["aidlc", "tests"]
+
+[tool.mypy]
+python_version = "3.11"
+# `packages`, not `files`: the kit is importable both as `aidlc.cli.x` and
+# (from inside the tree) as `cli.x`, and a path-based invocation makes mypy
+# see the same module under two names and abort.
+packages = ["aidlc"]
+ignore_missing_imports = true
+# Not strict mode: the CLI is stdlib-only and heavily dict-shaped (configs
+# parsed from TOML), where full annotation would add ceremony without
+# catching bugs. What is enabled below are the checks that have found real
+# defects — Literal misuse and Optional leaking into non-Optional slots.
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+exclude = ["aidlc/examples/"]
+
+[tool.coverage.run]
+source = ["aidlc"]
+branch = false
+omit = ["aidlc/examples/*"]
+
+[tool.coverage.report]
+# Measured on 2026-10-10 at d535b51 (Windows, Python 3.12): 86% of 17,582
+# statements (2,547 missed). The floor sits two points below to absorb
+# platform-conditional branches that do not run on every OS in the matrix
+# (Task 109; the 2026-09-01 baseline was 65% of 4,240). Ratchet it up,
+# never down.
+fail_under = 84
+show_missing = true
+skip_covered = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]

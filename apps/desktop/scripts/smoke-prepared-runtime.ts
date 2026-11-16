@@ -32,6 +32,12 @@ export async function smokePreparedRuntime(
       '--expose-internals', resolve(import.meta.dirname, '../tests/fixtures/runtime-payload-smoke.mjs'), root, resourcesRuntime,
     ], { timeout: 120_000, windowsHide: true,
       env: desktopNodeEnvironment(node, join(resourcesRuntime, 'bin'), environment) })
+      .catch((error: { killed?: boolean; signal?: string | null; stdout?: string; stderr?: string }) => {
+        // A killed child means the 120 s bound was hit; its output names the check that hung.
+        process.stderr.write(`runtime payload smoke failed (killed=${String(error.killed)}, signal=${String(error.signal)})\n`
+          + `stdout:\n${error.stdout ?? ''}\nstderr:\n${error.stderr ?? ''}\n`)
+        throw error
+      })
     process.stdout.write(stdout)
     await smokeDesktopRuntime(root, node, descriptor, environment, resourcesRuntime)
   } finally {

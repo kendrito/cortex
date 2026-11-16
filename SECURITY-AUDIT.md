@@ -436,6 +436,19 @@ egress map entirely: the model now has no web search or fetch tools in any prese
 Remaining outbound paths are unchanged: the user-configured LLM provider, the Atlassian
 integration (inert until configured), model-run shell commands, and the editor sidecar (M1).
 
+**2026-11-14 — selective backport 4 reviewed.** The `0.2.0-rc.2.cortex.4` backport (selected
+units from upstream `origin/master` at `e8f7b93a34`, 166 commits after `dsh-v0.2.2-rc.2`, taken
+from upstream history that Cortex had not yet imported) was reviewed unit by unit for new egress
+and for guards it would loosen; the unit triage and the binding rulings are kept with the backport plan in the
+`cortex-next/upstream` working notes, outside this repository. No conclusion of this audit
+changes. Units that would have weakened a guard were taken only in a corrected form or refused
+(see the kept behaviours in [the upstream sync notes](docs/cortex-upstream-sync.md#selective-backports)):
+the read-before-write file policy stays on, link and UNC guards and Session-scoped image reads
+remain, `/api/file` stays `no-store`, saved keys are never sent to the browser, no request-header
+listener carries the Session id, and MCP `servers` stay owner-only. The backport adds no new
+outbound call in Cortex code; pi-ai 1.3.0 was installed only after its published package was
+audited.
+
 ## Limitations of this audit
 
 - Static analysis of the tracked tree at commit `9182f62` plus rebuilds and registry

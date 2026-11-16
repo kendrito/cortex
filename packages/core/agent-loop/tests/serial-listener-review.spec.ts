@@ -8,12 +8,7 @@ import AgentLoop from '@cortex/agent-loop'
 import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import { mountAgentLoopTestDependencies } from '@cortex/agent-loop-testkit'
 import { SessionId } from '@cortex/session'
-import { defineContentToolFixture } from '@cortex/tools'
-import { bindScopeParent, createScope, scopeOf } from '@cortex/scope'
 import LocalFileReference from '@cortex/file-reference-local'
-import SubagentRuntime from '@cortex/subagent'
-import * as SubagentSpawn from '@cortex/subagent-spawn-in-process'
-import * as SubagentTool from '@cortex/tool-subagent'
 import Selection from '@cortex/tool-subagent/model-selection-settings'
 import type { Agent } from '@cortex/agent'
 import { createUserMessage } from '@cortex/llm'
@@ -99,24 +94,13 @@ describe('serial creation listener integrations', () => {
     }
   })
 
-  it('rolls back creation when a shared preset tool installation fails', async () => {
+  it('rolls back creation when the Host settings service cannot capture model-selection policy', async () => {
     const ctx = await core()
-    const errors: string[] = []
-    ctx.logger.error = ((error: unknown) => { errors.push(String(error)) }) as typeof ctx.logger.error
-    await ctx.plugin(Selection)
-    await ctx.plugin(SubagentRuntime)
-    await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
-    const preset = createScope(ctx, { preset: 'review' })
-    await preset.ctx.plugin(SubagentTool, { provider: 'spawn', modelSelectionSettings: true })
+    await ctx.plugin(Selection, { enabled: true, allowedModels: [] })
     try {
       await expect(ctx.agents.create({
         sessionId: SessionId('review-tool'),
-        setup(agentCtx) {
-          bindScopeParent(scopeOf(agentCtx)!, scopeOf(preset.ctx)!)
-          agentCtx.tools.register(defineContentToolFixture({ name: 'subagent', description: 'occupied', parameters: {}, execute: () => Promise.resolve([]) }))
-        },
-      })).rejects.toThrow('subagent')
-      expect(errors.some(error => error.includes('subagent'))).toBe(true)
+      })).rejects.toThrow('subagent model selection requires at least one allowed model')
       expect(ctx.agents.list()).toEqual([])
       expect(ctx.sessions.list()).toEqual([])
     } finally {

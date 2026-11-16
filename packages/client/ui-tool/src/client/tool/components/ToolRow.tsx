@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, memo, useCallback, useMemo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   CodeBlock, DiffBlock, DisclosureRow, IconInspectOutlineRegular, ReadBlock, SearchBlock,
@@ -20,7 +20,7 @@ import {
 } from '../models/primitive-labels.ts'
 import type { AskQuestionCardModel } from '../models/ask-question-card-model.ts'
 import {
-  formatToolBody, type ToolRowState, type ToolRowVariant,
+  FILE_TARGET_MOVE, FILE_TARGET_SEPARATOR, formatToolBody, type ToolRowFileTarget, type ToolRowState, type ToolRowVariant,
 } from '../models/tool-call-model.ts'
 import type { WebCardModelProps } from '../models/web-card-model.ts'
 import { AskQuestionCard } from './AskQuestionCard.tsx'
@@ -91,6 +91,12 @@ export interface ToolRowProps {
   filePathLine?: number | undefined
   /** Open the path (already cwd-resolved), landing on `filePathLine` when given. */
   onOpenFile?: ((path: string, options?: OpenFileOptions) => void) | undefined
+  /**
+   * Files a patch row names. When onOpenFile is set, the row state is `ok`, and
+   * at least one target has a `filePath`, each such target renders as its own
+   * link in place of the summary text; otherwise the row shows `summary`.
+   */
+  fileTargets?: readonly ToolRowFileTarget[] | undefined
   /** Safe http(s) URL from tool args; when set, the summary renders as a link that opens it in a new tab. */
   href?: string | undefined
   /**
@@ -103,6 +109,30 @@ export interface ToolRowProps {
 /** Keep a summary link click from toggling the row; the browser still follows the link. */
 function stopLinkClick(event: MouseEvent<HTMLAnchorElement>): void {
   event.stopPropagation()
+}
+
+interface FileTargetLinkProps {
+  label: string
+  path: string
+  onOpenFile: (path: string, options?: OpenFileOptions) => void
+  onLinkKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+}
+
+/** One openable file inside a multi-file summary; activating it never toggles the row. */
+function FileTargetLink({ label, path, onOpenFile, onLinkKeyDown }: FileTargetLinkProps) {
+  return (
+    <button
+      type="button"
+      className={css.fileTargetLink}
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpenFile(path)
+      }}
+      onKeyDown={onLinkKeyDown}
+    >
+      {label}
+    </button>
+  )
 }
 
 /** Visually hidden run-state label for color-only running and settlement cues. */
@@ -147,6 +177,7 @@ export const ToolRow = memo(function ToolRow({
   filePath,
   filePathLine,
   onOpenFile,
+  fileTargets,
   href,
   inspect,
   useDisclosure,
@@ -198,6 +229,10 @@ export const ToolRow = memo(function ToolRow({
     }
     : undefined, [filePath, filePathLine, onOpenFile, settledWithCue])
   const linkHref = settledWithCue ? undefined : href
+  // Per-file links appear only on a successful result: TextShimmer accepts no
+  // buttons, so running and failed rows keep the plain summary text.
+  const openTarget = state === 'ok' && fileTargets?.some(target => target.filePath !== undefined) === true
+    ? onOpenFile : undefined
   // Keep Enter/Space on the focused path or URL link from bubbling to the row's
   // keydown handler, which would preventDefault() the key and toggle expand
   // instead of activating the link — the keyboard analogue of the click
@@ -214,7 +249,24 @@ export const ToolRow = memo(function ToolRow({
        its title shows no trailing dot). */
     <>
       <span className={css.sep} data-shimmer-decoration aria-hidden />
-      {exitLabel === null && openFile !== undefined ? (
+      {exitLabel === null && fileTargets !== undefined && openTarget !== undefined ? (
+        <span className={css.fileLinks}>
+          {fileTargets.map((target, index) => (
+            <Fragment key={target.id}>
+              {index > 0 && FILE_TARGET_SEPARATOR}
+              {target.from !== undefined && `${target.from}${FILE_TARGET_MOVE}`}
+              {target.filePath === undefined ? target.label : (
+                <FileTargetLink
+                  label={target.label}
+                  path={target.filePath}
+                  onOpenFile={openTarget}
+                  onLinkKeyDown={summaryLinkKeyDown}
+                />
+              )}
+            </Fragment>
+          ))}
+        </span>
+      ) : exitLabel === null && openFile !== undefined ? (
         <button
           type="button"
           className={css.fileLink}
@@ -252,7 +304,7 @@ export const ToolRow = memo(function ToolRow({
         </TextShimmer>
       )}
     </>
-  ), [summaryLinkKeyDown, linkHref, openFile, state, suffix, summaryText, exitLabel])
+  ), [summaryLinkKeyDown, linkHref, openFile, fileTargets, openTarget, state, suffix, summaryText, exitLabel])
   const expandedContent = useMemo(() => open ? (
     <div className={clsx(css.bodyWrap, detailsBody !== null && css.detailsBodyWrap)}>
       {askQuestionBody !== null
@@ -267,7 +319,19 @@ export const ToolRow = memo(function ToolRow({
             />
           )
           : diffBody !== null
-            ? <DiffBlock {...diffBody.card} labels={diffLabels} maxLines={CHAT_DIFF_MAX_LINES} className={css.diffBody} />
+            ? (
+              <>
+                <DiffBlock {...diffBody.card} labels={diffLabels} maxLines={CHAT_DIFF_MAX_LINES} className={css.diffBody} />
+                {state === 'error' && outputText !== null && (
+                  <div className={css.ioCard}>
+                    <div className={css.ioSection}>
+                      <span className={css.ioLabel}>{t('row.output')}</span>
+                      <span className={css.ioText} data-error>{outputText}</span>
+                    </div>
+                  </div>
+                )}
+              </>
+            )
             : readBody !== null
               ? <ReadBlock {...readBody} labels={readLabels} maxLines={CHAT_READ_MAX_LINES} className={css.readBody} />
               : imageBody !== null

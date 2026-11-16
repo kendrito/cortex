@@ -1,5 +1,6 @@
+import SessionProjectionRegistry from '@cortex/session-projection'
 import { describe, expect, it } from 'vitest'
-import { provideWorkingDirectoryFixture, unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { createInboxStub, provideWorkingDirectoryFixture, unsupportedModel } from '@cortex/agent-loop-testkit'
 import { Context } from '@cortex/cordis'
 import { ToolCallId } from '@cortex/llm'
 import { Session, SessionId } from '@cortex/session'
@@ -20,7 +21,7 @@ async function fakeAgent(ctx: Context, rawId: string): Promise<Agent> {
   const id = SessionId(rawId)
   const session = Session.create(id)
   const agent: Agent = {
-    id, options: {}, session, inbox: unsupportedInbox(),
+    id, options: {}, session, model: unsupportedModel(), inbox: createInboxStub(),
     status: 'idle',
     ctx: scope.ctx,
     send: () => {},
@@ -114,6 +115,7 @@ async function setupBase(jobs: boolean) {
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(TerminalSessionService)
   const stub = stubBackend()

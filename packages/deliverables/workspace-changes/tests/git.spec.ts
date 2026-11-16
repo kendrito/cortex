@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@cortex/cordis'
 import LocalSubprocessRuntime from '@cortex/subprocess-local'
-import { GitRunner, blobText, diffTrees, ignoredPaths, locateGitWorkspace, snapshotTree, treeBlob } from '../src/git.ts'
+import {
+  GitRunner, UnsafeRepositoryError, blobText, diffTrees, ignoredPaths, locateGitWorkspace, repositoryFilterPrograms, snapshotTree, treeBlob,
+} from '../src/git.ts'
 import { TurnRecorder } from '../src/recorder.ts'
 import SessionStore, { SessionId } from '@cortex/session'
 import { git, scratchDir, startTurn, toolCall } from './support.ts'
@@ -143,6 +145,32 @@ describe('repository edge cases', () => {
     await writeFile(blocked, 'not a directory')
     await expect(locateGitWorkspace(runnerGit, cwd, objectsIn(blocked), signal)).rejects.toThrow()
   })
+})
+
+describe('repository filter programs', () => {
+  it('reports each filter program with its scope and refuses a snapshot for any the repository itself names', async () => {
+    const cwd = await scratchDir('cortex-git-filter-', cleanups)
+    git(cwd, 'init', '-q', '-b', 'main')
+    await writeFile(join(cwd, 'a.txt'), 'a\n')
+    const { git: runnerGit } = await runner()
+    const store = objectsIn(await scratchDir('cortex-git-store-', cleanups))
+    const workspace = (await locateGitWorkspace(runnerGit, cwd, store, signal))!
+    const local = async () => (await repositoryFilterPrograms(runnerGit, workspace, signal)).filter(program => program.scope === 'local')
+    expect(await local()).toEqual([])
+    git(cwd, 'config', 'filter.lfs.clean', 'git-lfs clean -- %f')
+    git(cwd, 'config', 'filter.lfs.process', 'git-lfs filter-process --skip')
+    expect(await local()).toEqual([
+      { scope: 'local', key: 'filter.lfs.clean', value: 'git-lfs clean -- %f' },
+      { scope: 'local', key: 'filter.lfs.process', value: 'git-lfs filter-process --skip' },
+    ])
+    expect(await snapshotTree(runnerGit, workspace, signal)).toMatch(/^[0-9a-f]{40,64}$/)
+    // The standard key with another command line is a program of the repository's choosing.
+    git(cwd, 'config', 'filter.lfs.smudge', 'git-lfs smudge -- %f; touch ran')
+    await expect(snapshotTree(runnerGit, workspace, signal)).rejects.toThrow(UnsafeRepositoryError)
+    git(cwd, 'config', '--unset', 'filter.lfs.smudge')
+    git(cwd, 'config', 'filter.Mine.clean', 'cat')
+    await expect(snapshotTree(runnerGit, workspace, signal)).rejects.toThrow('configures its own filter program (filter.Mine.clean)')
+  }, 60_000)
 })
 
 describe('treeBlob and blobText', () => {

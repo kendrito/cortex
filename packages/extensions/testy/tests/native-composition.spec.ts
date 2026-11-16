@@ -18,7 +18,7 @@ import SessionProjectionRegistry from '@cortex/session-projection'
 import ToolRuntime from '@cortex/tools'
 import SystemPrompt from '@cortex/system-prompt'
 import AttachmentLocal from '@cortex/attachment-local'
-import { installModelSelectionProjection } from '@cortex/api-session-controller/src/model-selection-projection.ts'
+import { modelSelectionProjection } from '@cortex/api-session-controller/src/model-selection-projection.ts'
 import type {} from '@cortex/api-session-controller/types'
 import { z } from 'zod'
 import { describe, expect, it, onTestFinished } from 'vitest'
@@ -50,7 +50,7 @@ async function setup() {
     include: Include, sessions: SessionStore, persistence: JsonlSessionPersistence, query: SqliteSessionQuery, llm: LlmRuntime,
     agents: AgentRegistry, loop: AgentLoop, defaults: AgentDefaultModel, projections: SessionProjectionRegistry,
     tools: ToolRuntime, prompt: SystemPrompt, attachments: AttachmentLocal, testy: TestyService,
-    selection: { inject: ['sessionProjections'], apply: installModelSelectionProjection },
+    selection: { inject: ['sessionProjections'], apply: async (ctx: Context) => { await ctx.sessionProjections.register(modelSelectionProjection) } },
   })
   const rows = [
     { id: 'sessions', name: 'cordis:sessions' },

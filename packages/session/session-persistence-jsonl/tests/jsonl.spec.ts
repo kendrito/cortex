@@ -1387,11 +1387,17 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
     await expect(stat(rawLogPath(root, '/work', m.id))).rejects.toThrow()
     expect((await ctx.sessionPersistence.list()).map(s => s.header.id)).toContain(m.id)
     expect((await ctx.sessionPersistence.stat(m.id))?.sizeBytes).toBeUndefined()
+    expect((await ctx.sessionPersistence.stat(m.id))?.location).toBeUndefined()
+    expect((await ctx.sessionPersistence.list()).find(s => s.header.id === m.id)?.location).toBeUndefined()
 
     await handle.append(oneTurnLog())
     expect((await stat(dir)).isDirectory()).toBe(true)
     expect((await stat(rawLogPath(root, '/work', m.id))).isFile()).toBe(true)
+    const materializedPath = rawLogPath(root, '/work', m.id)
     expect((await ctx.sessionPersistence.list()).map(s => s.header.id)).toContain(m.id)
+    expect((await ctx.sessionPersistence.stat(m.id))?.location).toEqual({ kind: 'jsonl', path: materializedPath })
+    expect((await ctx.sessionPersistence.list()).find(s => s.header.id === m.id)?.location)
+      .toEqual({ kind: 'jsonl', path: materializedPath })
     await handle.close()
   })
 
@@ -1477,6 +1483,23 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
     const size = (await stat(rawLogPath(root, '/work', m.id))).size
     expect((await ctx.sessionPersistence.stat(m.id))?.sizeBytes).toBe(size)
     expect((await ctx.sessionPersistence.list()).find(s => s.header.id === m.id)?.sizeBytes).toBe(size)
+  })
+
+  it('reports the selected compressed artifact path in stat and list metadata', async () => {
+    const compressedRoot = await freshRoot()
+    const compressed = new Context()
+    try {
+      await compressed.plugin(JsonlSessionPersistence, { root: compressedRoot, compression: 'zstd' })
+      const header = meta('zstd-location', '/work')
+      await writeLog(compressed.sessionPersistence, header, oneTurnLog())
+      const path = logPath(compressedRoot, header.cwd, header.id, 'zstd')
+      expect((await compressed.sessionPersistence.stat(header.id))?.location)
+        .toEqual({ kind: 'jsonl', path })
+      const [listed] = await compressed.sessionPersistence.list()
+      expect(listed?.location).toEqual({ kind: 'jsonl', path })
+    } finally {
+      await compressed.fiber.dispose()
+    }
   })
 
   it('binds revisions to the physical artifact identity', async () => {

@@ -1,0 +1,36 @@
+﻿{
+  "schema_version": 1,
+  "profile": "standard",
+  "as_of": "2026-11-12",
+  "gates": {
+    "G-REQ": "hard",
+    "G-DES": "soft",
+    "G-PLN": "hard",
+    "G-IMP": "hard",
+    "G-VAL": "soft",
+    "G-MRG": "hard",
+    "G-DEP": "soft",
+    "G-AUD": "hard"
+  },
+  "active_tasks": [
+    {
+      "id": 2,
+      "file": "task-2-port-parser.md",
+      "status": "in_progress (2026-11-12)",
+      "awaiting_design_approval": true
+    }
+  ],
+  "oldest_in_progress": {
+    "id": 2,
+    "file": "task-2-port-parser.md",
+    "since": "2026-11-12",
+    "age_days": 0
+  },
+  "undated_in_progress": [],
+  "active_plans": [],
+  "active_runs": [],
+  "done_task_count": 0,
+  "tracker_missing_rows": [
+    2
+  ]
+}

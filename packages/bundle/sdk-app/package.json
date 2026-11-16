@@ -39,7 +39,14 @@
     "@cortex/schemastery": "workspace:~",
     "commander": "^15.0.0",
     "@cortex/skill-office": "workspace:*",
-    "@cortex/tool-workspace-dependencies": "workspace:*"
+    "@cortex/tool-workspace-dependencies": "workspace:*",
+    "@cortex/workspace": "workspace:*",
+    "@cortex/schedule": "workspace:*",
+    "@cortex/time-context": "workspace:*",
+    "@cortex/tool-ask-user": "workspace:*",
+    "@cortex/tool-present": "workspace:*",
+    "@cortex/file-reference-local": "workspace:*",
+    "@cortex/deliverable-file-references": "workspace:*"
   },
   "peerDependencies": {
     "@cortex/cordis": "workspace:~"

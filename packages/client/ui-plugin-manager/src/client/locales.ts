@@ -25,6 +25,8 @@ export const zh = {
   bundlesTitle: '已安装',
   officialTitle: '官方',
   statusProblem: '异常',
+  // English text: backported rows add no new translations.
+  statusNotRunning: 'Not running',
   statusBeta: '实验性',
   reasonLabel: '原因',
   metadataError: '包元信息错误：{error}',
@@ -186,6 +188,8 @@ export const zh = {
   reasonStaleApproval: '待允许的安装脚本列表已变化，请重新安装以刷新',
   reasonIncompatibleVersion: '{plugin} 与 CORTEX {runtime} 不兼容（要求 {peers}），运行它可能导致崩溃或数据丢失。',
   reasonIncompatibleVersionUnnamed: '这个插件与当前 CORTEX 版本不兼容，运行它可能导致崩溃或数据丢失。',
+  // English text: backported rows add no new translations.
+  reasonUnsupportedPlatform: 'This plugin does not support the operating system running Cortex.',
   reasonIncompatibleInstall: '请安装与当前 CORTEX 兼容的插件版本。',
   reasonIncompatibleInstalled: '请卸载后重新安装与当前 CORTEX 兼容的版本。',
   reasonOperationError: 'Host 报告了一个错误',
@@ -214,6 +218,7 @@ export const en = {
   bundlesTitle: 'Installed',
   officialTitle: 'Official',
   statusProblem: 'Problem',
+  statusNotRunning: 'Not running',
   statusBeta: 'Experimental',
   reasonLabel: 'Reason',
   metadataError: 'Package metadata error: {error}',
@@ -375,6 +380,7 @@ export const en = {
   reasonStaleApproval: 'The pending script approvals changed; install again to refresh them.',
   reasonIncompatibleVersion: '{plugin} is incompatible with CORTEX {runtime} (requires {peers}); running it may cause crashes or data loss.',
   reasonIncompatibleVersionUnnamed: 'This plugin is incompatible with the running CORTEX version; running it may cause crashes or data loss.',
+  reasonUnsupportedPlatform: 'This plugin does not support the operating system running Cortex.',
   reasonIncompatibleInstall: 'Install a plugin version compatible with this CORTEX.',
   reasonIncompatibleInstalled: 'Uninstall it and install a version compatible with this CORTEX.',
   reasonOperationError: 'The Host reported an error.',

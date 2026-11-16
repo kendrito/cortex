@@ -1,0 +1,13 @@
+schema_version: 1
+id: "react/review-checklist"
+version: "1.0.0"
+summary: "What to check when reviewing React and TypeScript."
+applies_to:
+  - "frontend"
+  - "react"
+  - "review"
+requires_tools:
+  - "read"
+requires_packs:
+  - "react/idioms"
+budget_hint_bytes: 1500

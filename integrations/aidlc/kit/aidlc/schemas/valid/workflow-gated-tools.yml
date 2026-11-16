@@ -1,0 +1,46 @@
+# A plan, a human gate, then work by agents that must hold named tools.
+# `kind: gate` runs no agent: it needs `approval: "human"`, declares no
+# capability, agent, tools, budgets, or write scope, and produces exactly
+# one artifact, its approval. `requires_tools` names tools from the closed
+# AgentSpec vocabulary that the staffing agent must hold (Task 85).
+schema_version: 1
+id: "plan-gate-build-verify"
+version: "1.0.0"
+summary: "Plan, a human sign-off, build, verify."
+nodes:
+  - id: "plan"
+    capability: "planning"
+    requires_tools:
+      - "write"
+    inputs: []
+    write_scope:
+      - "aidlc/tasks/**"
+    outputs:
+      - "task"
+  - id: "sign-off"
+    kind: "gate"
+    approval: "human"
+    inputs:
+      - "task"
+    outputs:
+      - "plan-approval"
+  - id: "build"
+    capability: "python"
+    requires_tools:
+      - "write"
+    inputs:
+      - "task"
+      - "plan-approval"
+    write_scope:
+      - "src/**"
+    outputs:
+      - "impl"
+  - id: "verify"
+    capability: "testing"
+    requires_tools:
+      - "run-tests"
+    inputs:
+      - "impl"
+    write_scope: []
+    outputs:
+      - "verdict"

@@ -44,5 +44,8 @@
     "@cortex/llm": "workspace:*",
     "@cortex/sandbox": "workspace:*",
     "@cortex/cordis": "workspace:~"
+  },
+  "dependencies": {
+    "@cortex/fs-patch": "workspace:*"
   }
 }

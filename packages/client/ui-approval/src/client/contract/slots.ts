@@ -2,7 +2,7 @@
 import type { ToolCallId } from '@cortex/llm'
 import type { SessionId } from '@cortex/session/types'
 import type {
-  PropsLocale, PropsRenderSlots, PropsRuntime,
+  PropsLocale, PropsRenderFactories, PropsRuntime,
 } from '@cortex/client-ui-slots'
 import type { ApprovalKey } from '../locales.ts'
 
@@ -30,6 +30,16 @@ declare module '@cortex/client-ui-slots' {
   interface LocaleNamespaceMap {
     /** Approval prompt copy. */
     approval: ApprovalKey
+  }
+
+  interface SlotFactoryMap {
+    /** Shared decision card; the caller owns authorization and persistence. */
+    'conversation.approval.card': {
+      scope: 'session'
+      props: ApprovalCardInput
+      locale: 'approval'
+      children: { 'conversation.approval.detail': { kind: 'single'; scope: 'session' } }
+    }
   }
 
   interface SlotMap {
@@ -188,7 +198,34 @@ export interface ApprovalInjected {
 /** Full props of the approval composer takeover. */
 export type ApprovalComposerProps =
   PropsRuntime<'conversation.composer'>
-  & PropsRenderSlots<'conversation.approval.detail'>
+  & PropsRenderFactories
   & { matched: PendingApproval }
   & PropsLocale<'approval'>
   & ApprovalInjected
+
+/** Data and decisions accepted by the shared approval card. */
+export interface ApprovalCardInput {
+  /** Identity whose change resets the pending submission. */
+  requestKey: string
+  /** Localized question describing the requested operation. */
+  title: string
+  /** Localized scope or consequence of the decision. */
+  description?: string
+  /**
+   * Subject metadata for human recognition. The card loads `icon` only when it is a `data:image/` source
+   * or same-origin; any other source is not rendered. Never an authorization identity.
+   */
+  subject?: { name: string; icon?: string }
+  /** Optional tool-owned detail rendered through the existing child slot. */
+  callId?: ToolCallId
+  /** Caller-specific scope label; ordinary approvals use Allow once. */
+  allowLabel?: string
+  /** Whether the caller still accepts an answer. */
+  canAnswer: () => boolean
+  /** Grant this request with the caller's stated scope. */
+  onAllow: () => Promise<void>
+  /** Refuse this request. */
+  onReject: () => Promise<void>
+  /** Explicit persistent choice; absent when the caller cannot save permission. */
+  onAlways?: () => Promise<void>
+}

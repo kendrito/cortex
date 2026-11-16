@@ -1,0 +1,56 @@
+# AIDLC Gate Registry
+#
+# Single source of truth for the 8 lifecycle gates. The CLI loads this
+# file when rendering check output, when printing doctor output, and
+# when documenting gate IDs in generated material. Internal config
+# keys (left column of the mapping below) are stable: they're how the
+# rest of the codebase refers to gates. The `id`, `label`,
+# `description`, and `verifier` fields can change without breaking
+# anything outside of generated docs.
+#
+# To add a new gate: add it here, register a verifier under
+# aidlc/cli/verifiers/<name>.py, wire it into aidlc/cli/commands/check.py
+# (VERIFIERS map), and add a default state for each profile in
+# aidlc/cli/profiles.py.
+
+gates:
+  intake:
+    id: G-REQ
+    label: Requirement Intake
+    description: REQ-ID exists for the task, or a Requirements Waiver is approved.
+    verifier: intake
+  design:
+    id: G-DES
+    label: Design
+    description: Design references resolve, or a Design Waiver is approved.
+    verifier: design_refs
+  planning:
+    id: G-PLN
+    label: Planning
+    description: Task and plan artifacts pass schema validation.
+    verifier: task_schema
+  implementation:
+    id: G-IMP
+    label: Implementation
+    description: Commit prefix, test tags, and agent-manifest rules pass.
+    verifier: implementation
+  validation:
+    id: G-VAL
+    label: Validation
+    description: RTM is regenerated and verification checks pass.
+    verifier: rtm
+  integration:
+    id: G-MRG
+    label: Merge / Integration
+    description: Merge evidence recorded and prefix-linked; CI green-ness delegated.
+    verifier: integration
+  deployment:
+    id: G-DEP
+    label: Deployment Readiness
+    description: Operational readiness artifacts (runbooks, migration notes, flag state) exist.
+    verifier: deployment
+  audit:
+    id: G-AUD
+    label: Audit
+    description: Task closeout and traceability are complete.
+    verifier: audit

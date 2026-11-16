@@ -453,6 +453,8 @@ export function registerScheduleTools(
       description: LIST_DESCRIPTION,
       parameters: {},
       output: { schema: LIST_OUTPUT_SCHEMA, render: renderValue },
+      // Listing reads the Session's stored reminders without changing them.
+      isConcurrencySafe: () => true,
       async execute(_args, exec): Promise<ScheduleListValue> {
         if (exec.agent !== agent) return internalError()
         if (exec.signal.aborted) return internalError()

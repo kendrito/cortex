@@ -38,6 +38,13 @@ describe('bundled Windows ACL diagnosis skill', () => {
       // The body names the bundled script — the repair path the model must use
       // instead of editing ACLs by hand.
       expect(loaded?.content).toContain('scripts\\diagnose-windows-sandbox-acl.ps1')
+      // A write inside a git folder is the repository guard at work: the catalog line and
+      // the body both file it under expected denials, so the model explains it and never
+      // asks for a repair or wider access (live scenario L1).
+      expect(entry.description).toContain('any write inside a .git folder')
+      expect(loaded?.content).toContain('any write inside a `.git` folder by a sandboxed command (`index.lock`, `config`, hooks, refs)')
+      expect(loaded?.content).toContain('For a `.git` write never repair and never escalate: say that git writes are held by CORTEX.')
+      expect(loaded?.content).toContain('The script refuses a `-Path` inside a git folder.')
       // Leave room for the tool wrapper below the default 8192-character prune threshold.
       expect(loaded?.content.length).toBeLessThan(7_000)
 

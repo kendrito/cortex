@@ -1,0 +1,76 @@
+/* The optional-plugin notice cannot depend on theme delivery succeeding: every
+ * theme token carries a local fallback. The notice is an elevated surface, so its
+ * hairline stroke lives in the elevation shadow (no border beside it), and its
+ * radii are the shared --dsw-radius-* scale with the same values as fallbacks. */
+
+.notice {
+  --cortex-boot-notice-bg: #ffffff;
+  --cortex-boot-notice-label-primary: #0f1115;
+  --cortex-boot-notice-label-secondary: #61666b;
+  --cortex-boot-notice-border: rgb(0 0 0 / 10%);
+  --cortex-boot-notice-shadow: 0 0 0 0.5px rgb(0 0 0 / 10%), 0 4px 16px rgb(0 0 0 / 12%);
+  --cortex-boot-notice-radius: 12px;
+  --cortex-boot-notice-control-radius: 8px;
+
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  max-width: min(420px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  border: 0;
+  border-radius: var(--dsw-radius-md, var(--cortex-boot-notice-radius));
+  background: var(--dsw-alias-bg-base, var(--cortex-boot-notice-bg));
+  box-shadow: var(--dsw-elevation-prominent, var(--cortex-boot-notice-shadow));
+}
+
+:global(body[data-ds-dark-theme]) .notice {
+  --cortex-boot-notice-bg: #1b1d21;
+  --cortex-boot-notice-label-primary: #f9fafb;
+  --cortex-boot-notice-label-secondary: #cfd3d6;
+  --cortex-boot-notice-border: rgb(255 255 255 / 12%);
+  --cortex-boot-notice-shadow: 0 0 0 0.5px rgb(255 255 255 / 12%), 0 4px 16px rgb(0 0 0 / 40%);
+}
+
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, var(--cortex-boot-notice-label-primary));
+}
+
+.body {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary, var(--cortex-boot-notice-label-secondary));
+  overflow-wrap: anywhere;
+}
+
+.dismiss {
+  flex: none;
+  padding: 2px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2, var(--cortex-boot-notice-border));
+  border-radius: var(--dsw-radius-sm, var(--cortex-boot-notice-control-radius));
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary, var(--cortex-boot-notice-label-primary));
+  cursor: pointer;
+}
+
+.dismiss:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, rgb(65 118 230)));
+  outline-offset: 1px;
+}

@@ -1,5 +1,6 @@
 import { Context } from '@cortex/cordis'
 import AgentRegistry from '@cortex/agent'
+import SessionProjectionRegistry from '@cortex/session-projection'
 import type { Agent, AgentHandle, CreateAgentOptions } from '@cortex/agent'
 import type {} from '@cortex/agent-preset-registry'
 import { createUserMessage } from '@cortex/llm'
@@ -31,6 +32,7 @@ function controllerAgents(overrides: object = {}): ApiSessionAgentController {
 async function baseContext(): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   installSessionReadTestServices(ctx)
   ctx.provide('agentDefaultModel', {

@@ -1,6 +1,5 @@
 /** Creates a new Git branch and checkout, then changes the calling Session's working directory. */
 
-import { randomUUID } from 'node:crypto'
 import { Context, Service } from '@cortex/cordis'
 import z from '@cortex/schemastery'
 import type { Agent } from '@cortex/agent'
@@ -9,11 +8,25 @@ import type {} from '@cortex/sandbox-policy'
 import type {} from '@cortex/working-directory'
 import { MAX_TIMER_DELAY_MS } from '@cortex/timeout'
 import { PREPARE_DIRECTORY } from './directory.ts'
+import { generatedWorktreeName } from './name.ts'
 import { runCommand } from './process.ts'
 import type { ProcessConfig } from './process.ts'
 import type { CreatedWorktree, CreateWorktreeRequest } from './types.ts'
 
+/**
+ * The refusal for a sandboxed Session. Registering a worktree writes the repository folder (.git),
+ * which the standing repository guard keeps read-only for every confined command, so creation can
+ * only succeed with full access. Saying so before any command runs replaces a bare Git
+ * "Permission denied" with the two ways forward.
+ * @param mode - the calling Session's sandbox mode.
+ * @returns the model-facing sentence.
+ */
+export function worktreeNeedsFullAccess(mode: string): string {
+  return `create_worktree needs full access: under ${mode} mode sandboxed commands cannot write the repository folder (.git), so nothing was created or changed. Do not retry and do not repair permissions; tell the person to either switch this session to full access (danger-full-access) and ask again, or run "git worktree add" themselves and then have you enter that checkout with working_directory.`
+}
+
 export type { CreatedWorktree, CreateWorktreeRequest } from './types.ts'
+export { generatedWorktreeName } from './name.ts'
 
 /** Worktree location, generated names, executables, and subprocess resource limits. */
 export interface Config {
@@ -25,7 +38,7 @@ export interface Config {
   gitCommand?: string
   /** Node executable used for sandboxed directory allocation. */
   nodeCommand?: string
-  /** Deadline in milliseconds for one command. */
+  /** Deadline in milliseconds for one command; 5 minutes by default so large checkouts finish. */
   timeoutMs?: number
   /** Subprocess termination grace in milliseconds. */
   graceMs?: number
@@ -52,7 +65,7 @@ function relativePath(value: string): boolean {
     && value.split('/').every(part => part.length > 0 && part !== '.' && part !== '..')
 }
 
-/** Creates retained Git worktrees under the mounted filesystem and sandbox providers. */
+/** Creates retained Git worktrees for full-access Sessions; a sandboxed Session is refused before any command runs. */
 export class WorktreeService extends Service {
   static inject = ['workingDirectory', 'fs', 'subprocess', 'sandbox', 'sandboxPolicy']
 
@@ -61,7 +74,7 @@ export class WorktreeService extends Service {
     namePrefix: z.string().default('worktree-'),
     gitCommand: z.string().default('git'),
     nodeCommand: z.string().default('node'),
-    timeoutMs: z.number().default(60_000),
+    timeoutMs: z.number().default(300_000),
     graceMs: z.number().default(3_000),
     maxOutputBytes: z.number().default(65_536),
   })
@@ -94,6 +107,8 @@ export class WorktreeService extends Service {
 
   /**
    * Create a fresh branch and checkout at a pinned local revision, then enter it.
+   * Requires a full-access Session: under read-only or workspace-write the call fails before any
+   * Git command with {@link worktreeNeedsFullAccess}, because confined Git cannot write `.git`.
    * Existing branches or checkout paths fail. Uncommitted files stay in the source checkout.
    * Checkout disables configured clean, smudge, and process filters without changing Git config.
    * Repository-local replacement refs still apply; baseCommit reports the resolved object name.
@@ -107,7 +122,7 @@ export class WorktreeService extends Service {
   async create(agent: Agent, request: CreateWorktreeRequest = {}, signal?: AbortSignal): Promise<CreatedWorktree> {
     const operationSignal = signal === undefined ? this.lifetime.signal : AbortSignal.any([this.lifetime.signal, signal])
     operationSignal.throwIfAborted()
-    const operation = this.createCheckout(agent, this.resolve(request), operationSignal)
+    const operation = this.createCheckout(agent, this.resolve(agent, request), operationSignal)
     this.pending.add(operation)
     try {
       return await operation
@@ -116,8 +131,8 @@ export class WorktreeService extends Service {
     }
   }
 
-  private resolve(request: CreateWorktreeRequest): WorktreeSpec {
-    const branch = request.name ?? `${this.config.namePrefix}${randomUUID()}`
+  private resolve(agent: Agent, request: CreateWorktreeRequest): WorktreeSpec {
+    const branch = request.name ?? generatedWorktreeName(this.config.namePrefix, agent.session.id)
     if (!relativePath(branch) || branch.startsWith('-')) throw new Error('worktree name must be a relative Git branch name')
     const revision = request.from ?? 'HEAD'
     if (revision.length === 0) throw new Error('worktree from must name a local commit, branch, or tag')
@@ -127,6 +142,7 @@ export class WorktreeService extends Service {
   private async createCheckout(agent: Agent, { branch, revision }: WorktreeSpec, signal: AbortSignal): Promise<CreatedWorktree> {
     const cwd = await this.ctx.workingDirectory.ensure(agent, signal)
     const policy = this.ctx.sandboxPolicy.resolve({ session: agent.session })
+    if (policy.mode !== 'danger-full-access') throw new Error(worktreeNeedsFullAccess(policy.mode))
     const version = await runCommand(this.ctx, this.config, policy, cwd, [this.config.gitCommand, '--version'], signal)
     const release = /^git version (\d+)\.(\d+)(?:\.|$)/u.exec(version.stdout.trim())
     if (release === null || Number(release[1]) < 2 || Number(release[1]) === 2 && Number(release[2]) < 45) {

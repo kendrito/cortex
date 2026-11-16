@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-11-15-assistant-attempt-facts.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-11-15-assistant-attempt-facts.md
+/:
+  en: 3d5a424ae7d7e46b
+  zh: c22a8e4a62d8cc1a
+/2026-11-15-assistant-attempt-facts:
+  en: 7dde7b11bfff6346
+  zh: a3d8aad219c3024c
+/2026-11-15-assistant-attempt-facts/summary:
+  en: 31261a06c8891268
+  zh: 9fa742be2f3ff632
+/2026-11-15-assistant-attempt-facts/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-11-15-assistant-attempt-facts/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-11-15-assistant-attempt-facts/compatibility:
+  en: a02d2f8ba9e3761e
+  zh: 8a2265c1e1019d6c
+/2026-11-15-assistant-attempt-facts/verification:
+  en: 7e3a7ad5f3b203a0
+  zh: 013e6aa3816804db
+/2026-11-15-assistant-attempt-facts/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269

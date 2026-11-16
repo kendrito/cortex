@@ -1,0 +1,12 @@
+schema_version: 1
+id: "python/review-checklist"
+version: "1.0.0"
+summary: "What to check when reviewing Python."
+applies_to:
+  - "python"
+  - "review"
+requires_tools:
+  - "read"
+requires_packs:
+  - "python/idioms"
+budget_hint_bytes: 1500

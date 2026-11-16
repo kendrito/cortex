@@ -1,0 +1,10 @@
+schema_version: 1
+id: "database/idioms"
+version: "1.0.0"
+summary: "Schema, migration, and query conventions."
+applies_to:
+  - "database"
+  - "sql"
+requires_packs:
+  - "core/engineering-contract"
+budget_hint_bytes: 3000

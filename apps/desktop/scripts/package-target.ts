@@ -1,7 +1,7 @@
 /** Build one release target with matching Electron and cortex architecture. */
 
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { join, resolve } from 'node:path'
 import {
@@ -23,6 +23,7 @@ import { suggestDesktopBuildVersion } from './desktop-build-version-discovery.ts
 import { desktopBuildCommitEnvironment, readDesktopBuildCommit, resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { requireDesktopToolchain } from './desktop-toolchain-preflight.ts'
 import { withMacOSNotarizationProxy } from './macos-notarization-proxy.ts'
+import { DESKTOP_INTEGRATIONS } from './prepare-package-set.ts'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const REPOSITORY_ROOT = resolve(APP_ROOT, '..', '..')
@@ -448,6 +449,11 @@ export async function packageTarget(
     })
   }
   await execute(['run', 'build:official'], buildEnv, REPOSITORY_ROOT)
+  // prepare:packages packs each integration's lib/ as found, so build them here (after build:official,
+  // whose output they link) or a stale build ships. Installed integrations are never reinstalled.
+  const integrationsInstalled = DESKTOP_INTEGRATIONS
+    .every(folder => existsSync(join(REPOSITORY_ROOT, 'integrations', folder, 'node_modules')))
+  await execute(['run', 'build:integrations', ...(integrationsInstalled ? ['--skip-install'] : [])], buildEnv, REPOSITORY_ROOT)
   await execute(['run', 'release:pack', '--family', 'cortex', '--out', buildPaths.packedCortex, ...packArguments], buildEnv, REPOSITORY_ROOT)
   await execute([
     '--dir',

@@ -1,0 +1,8 @@
+# expect: not parseable
+# Corrupted on disk — a half-written file, as an interrupted generator
+# would leave behind. The loader must report the file, not crash.
+schema_version: 1
+id: "truncated"
+permissions:
+      tools:
+  - "read"

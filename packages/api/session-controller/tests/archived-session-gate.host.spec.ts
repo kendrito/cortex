@@ -1,7 +1,8 @@
+import SessionProjectionRegistry from '@cortex/session-projection'
 import { Context } from '@cortex/cordis'
 import AgentRegistry from '@cortex/agent'
 import type { Agent } from '@cortex/agent'
-import { unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, unsupportedInbox } from '@cortex/agent-loop-testkit'
 import SessionStore, { SessionId } from '@cortex/session'
 import type { Session } from '@cortex/session'
 import type {} from '@cortex/workspace'
@@ -16,6 +17,7 @@ interface Harness {
 async function harness(): Promise<Harness> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   const archived: SessionId[] = []
   ctx.provide('workspaceRegistry', { get archivedSessionIds() { return archived } } as never)
@@ -29,6 +31,7 @@ async function liveAgent(ctx: Context, session: Session): Promise<Agent> {
     id: session.id,
     options: {},
     session,
+    model: unsupportedModel(),
     inbox: unsupportedInbox(),
     status: 'idle',
     ctx,
@@ -47,7 +50,7 @@ async function liveAgent(ctx: Context, session: Session): Promise<Agent> {
 /** Propose one model step for the Agent; the innermost decision enters. */
 const proposed = (ctx: Context, agent: Agent) => ctx.waterfall(
   'agent/pre-step',
-  { agent, messages: [], turn: 1, step: 1, signal: new AbortController().signal },
+  { modelSelection: { provider: 'mock', model: 'mock' }, agent, messages: [], turn: 1, step: 1, signal: new AbortController().signal },
   () => Promise.resolve({ kind: 'enter' as const, messages: [] }),
 )
 
@@ -107,6 +110,7 @@ describe('Archived-session gate: lifetime', () => {
   it('stops rejecting once the plugin fiber is disposed', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     const archived: SessionId[] = []
     ctx.provide('workspaceRegistry', { get archivedSessionIds() { return archived } } as never)

@@ -506,6 +506,61 @@ function collectVendored(): (VendoredRow & { sourceDirectory: string })[] {
   })
 }
 
+/** A third-party asset vendored inside the AIDLC integration and shipped with it. */
+interface IntegrationAsset {
+  name: string
+  version: string
+  license: string
+  /** Where the asset sits in the repository. */
+  location: string
+  /** Repository-relative path of the licence text the asset ships with. */
+  licenseFile: string
+}
+
+/**
+ * Read the assets vendored inside `integrations/aidlc`: the AIDLC kit (its
+ * `kit/VENDORED.json`) and the tree-sitter runtime and grammars (their
+ * `vendor/tree-sitter/VENDORED.json`). Both ship in the package `files`.
+ * @returns one row per asset, the kit first, then the tree-sitter packages in manifest order.
+ */
+function collectIntegrationAssets(): IntegrationAsset[] {
+  const base = 'integrations/aidlc'
+  const read = (rel: string): unknown => JSON.parse(readFileSync(resolve(root, base, rel), 'utf8')) as unknown
+  const kit = read('kit/VENDORED.json') as { name: string; version: string; license: string }
+  const treeSitter = read('vendor/tree-sitter/VENDORED.json') as {
+    packages: { name: string; version: string; license: string; licenseFile: string }[]
+  }
+  const rows: IntegrationAsset[] = [{
+    name: kit.name, version: kit.version, license: kit.license,
+    location: `${base}/kit`, licenseFile: `${base}/kit/LICENSE`,
+  }]
+  for (const pkg of treeSitter.packages) {
+    rows.push({
+      name: pkg.name, version: pkg.version, license: pkg.license,
+      location: `${base}/vendor/tree-sitter`, licenseFile: `${base}/vendor/tree-sitter/${pkg.licenseFile}`,
+    })
+  }
+  for (const row of rows) {
+    if (!existsSync(resolve(root, row.licenseFile))) {
+      throw new Error(`gen-third-party-notices: ${row.name} has no licence file at ${row.licenseFile}.`)
+    }
+    if (!isPermissive(row.license)) {
+      throw new Error(`gen-third-party-notices: ${row.name} declares ${row.license}, which is not a permissive licence.`)
+    }
+  }
+  return rows
+}
+
+/** Source adapted from a third-party project into a workspace package; the package keeps the upstream licence text. */
+const ADAPTED_SOURCES: readonly { pkg: string; upstream: string; license: string; licenseFile: string }[] = [
+  {
+    pkg: '@cortex/fs-patch',
+    upstream: 'OpenAI Codex rust-v0.158.0, codex-rs/apply-patch/src (Copyright 2025 OpenAI)',
+    license: 'Apache-2.0',
+    licenseFile: 'packages/fs/fs-patch/LICENSE',
+  },
+]
+
 /** Whether a parsed TOML value is a table rather than an array or scalar. */
 function isTomlTable(value: TomlValueWithoutBigInt | undefined): value is TomlTableWithoutBigInt {
   return value !== undefined && typeof value === 'object' && !Array.isArray(value)
@@ -767,6 +822,7 @@ export async function render(): Promise<string> {
   const devDeps = npm.filter(dep => !dep.runtime)
   const kitRuntime = runtimeDeps.some(dep => dep.name === LIBREOFFICE_KIT_PACKAGE)
   const vendored = collectVendored()
+  const integrationAssets = collectIntegrationAssets()
   const python = collectPython()
   const bundledPython = collectBundledPythonDependencies(primaryRuntimeLock.pythonPackages)
   const patched = collectPatched()
@@ -798,6 +854,22 @@ The Cordis framework and its foundation libraries are source-vendored into this 
 | Package | Upstream name | Source | License |
 | --- | --- | --- | --- |
 ${vendored.map(row => `| \`${row.npmName}\` | \`${row.upstreamName}\` | [${row.sourceDirectory}](${row.sourceDirectory}/) | MIT |`).join('\n')}
+
+## Vendored integration assets
+
+The AIDLC integration ships the AIDLC kit and the tree-sitter runtime and grammars as files inside \`integrations/aidlc\`; nothing is fetched at run time. Each directory preserves its upstream licence text.
+
+| Asset | Version | Location | License | License text |
+| --- | --- | --- | --- | --- |
+${integrationAssets.map(row => `| \`${row.name}\` | ${row.version} | [${row.location}](${row.location}/) | ${row.license} | [${row.licenseFile}](${row.licenseFile}) |`).join('\n')}
+
+## Adapted source
+
+Portions of the following workspace packages are adapted from third-party source. Each package keeps the upstream licence text and its modification notice; the rest of the package is MIT.
+
+| Package | Adapted from | License of adapted portions | License text |
+| --- | --- | --- | --- |
+${ADAPTED_SOURCES.map(row => `| \`${row.pkg}\` | ${row.upstream} | ${row.license} | [${row.licenseFile}](${row.licenseFile}) |`).join('\n')}
 
 ## Runtime npm dependencies
 

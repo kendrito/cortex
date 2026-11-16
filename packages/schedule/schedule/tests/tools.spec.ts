@@ -38,6 +38,15 @@ async function executeBody(test: Awaited<ReturnType<typeof setup>>, name: string
 }
 
 describe('Schedule model tools', () => {
+  it('declares only schedule_list parallel-safe', async () => {
+    const test = await setup()
+    expect(test.ctx.tools.get('schedule_list')?.isConcurrencySafe?.({})).toBe(true)
+    for (const name of ['schedule_create', 'schedule_delete']) {
+      expect(test.ctx.tools.get(name)).toBeDefined()
+      expect(test.ctx.tools.get(name)).not.toHaveProperty('isConcurrencySafe')
+    }
+  })
+
   it('creates and lists a lossless daily JSON rule rather than a one-shot', async () => {
     const test = await setup()
     const created = await execute(test, 'schedule_create', {

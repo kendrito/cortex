@@ -1,0 +1,13 @@
+# expect: must match
+# `id` is referenced by workflows, so it is API: lowercase, [a-z0-9-] only.
+schema_version: 1
+id: "Python Implementer!"
+name: "Bad id"
+version: "1.0.0"
+role: "implementer"
+summary: "Uses characters that cannot appear in a workflow reference."
+capabilities:
+  - "python"
+permissions:
+  tools:
+    - "read"

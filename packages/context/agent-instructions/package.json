@@ -33,11 +33,11 @@
     "@cortex/home-paths": "workspace:*",
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",
-    "@cortex/session-projection": "workspace:*",
     "@cortex/tools": "workspace:*",
     "@cortex/working-directory": "workspace:*"
   },
   "dependencies": {
+    "@cortex/fs-patch": "workspace:*",
     "@cortex/util-values": "workspace:*",
     "@cortex/schemastery": "workspace:~"
   },

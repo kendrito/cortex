@@ -16,7 +16,7 @@ import type { GenerateOptions, LlmResolvedModelInfo, StreamChunk } from '@cortex
 import Sessions, { SessionId } from '@cortex/session'
 import * as JsonlSessionPersistence from '@cortex/session-persistence-jsonl'
 import Agents from '@cortex/agent'
-import type { Agent } from '@cortex/agent'
+import type { Agent, AgentHandle } from '@cortex/agent'
 import AgentLoop from '@cortex/agent-loop'
 import Projections from '@cortex/session-projection'
 import { bindScopeParent } from '@cortex/scope'
@@ -25,12 +25,25 @@ import { BrowserMcpConfig, mountSessionMcp, validateBrowserMcpConfig } from '../
 const fixture = fileURLToPath(new URL('./mcp-fixture.mjs', import.meta.url))
 const roots: string[] = []
 const contexts: Context[] = []
+const activations: Promise<void>[] = []
 const TOOL = 'mcp__browser-fixture__visit'
 
 afterEach(async () => {
-  await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose()))
-  await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+  const disposed = await Promise.allSettled(contexts.splice(0).map(ctx => ctx.fiber.dispose()))
+  await Promise.all(activations.splice(0))
+  const removed = await Promise.allSettled(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+  const failures: unknown[] = []
+  for (const result of [...disposed, ...removed]) {
+    if (result.status === 'rejected') failures.push(result.reason)
+  }
+  if (failures.length > 0) throw new AggregateError(failures, 'MCP fixture cleanup failed')
 })
+
+/** Observe pending creation or resume before a readiness assertion can fail; callers retain its original result. */
+function observeActivation(activation: Promise<AgentHandle>): Promise<AgentHandle> {
+  activations.push(activation.then(() => {}, () => {}))
+  return activation
+}
 
 class FixtureModel extends LlmAdapter {
   requests: GenerateOptions[] = []
@@ -144,6 +157,7 @@ it('waits for SystemPrompt and ToolRuntime before reserving the provider', async
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(BrowserUse)
+  await ctx.plugin(Projections)
   await ctx.plugin(Agents)
   const tools = ctx.plugin(Tools)
   const browser = ctx.plugin({
@@ -247,9 +261,8 @@ describe('Session MCP Loader composition', () => {
 
   it('allows another Session to answer while attached-browser discovery is pending', async () => {
     const { ctx, root, model, browser } = await load(true, 'hold')
-    const first = ctx.agents.create({ sessionId: SessionId('first') })
-    const rejected = expect(first).rejects.toThrow()
-    await vi.waitFor(async () => { expect((await events(root)).some(event => event.event === 'probe')).toBe(true) })
+    const first = observeActivation(ctx.agents.create({ sessionId: SessionId('first') }))
+    await expect.poll(async () => (await events(root)).some(event => event.event === 'probe')).toBe(true)
     const second = await ctx.agents.create({ sessionId: SessionId('second'), agentOptions: { provider: 'fixture', model: 'fixture' } })
     second.agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Answer without using the browser.' }], source: { kind: 'user' } }))
     await second.agent.whenIdle()
@@ -257,7 +270,7 @@ describe('Session MCP Loader composition', () => {
     expect(model.requests[0]?.tools ?? []).toEqual([])
     expect((await events(root)).filter(event => event.event === 'start')).toHaveLength(1)
     await browser.dispose()
-    await rejected
+    await expect(first).rejects.toThrow()
     expect(ctx.agents.get(SessionId('first'))).toBeUndefined()
     expect(ctx.sessions.get(SessionId('first'))).toBeUndefined()
   })
@@ -285,11 +298,10 @@ describe('Session MCP Loader composition', () => {
       expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }))
     }
     const held = await load(false, 'hold')
-    const pendingOwner = held.ctx.agents.create({ sessionId: SessionId('pending') })
-    const interrupted = expect(pendingOwner).rejects.toThrow()
-    await vi.waitFor(async () => { expect((await events(held.root)).some(event => event.event === 'probe')).toBe(true) })
+    const pendingOwner = observeActivation(held.ctx.agents.create({ sessionId: SessionId('pending') }))
+    await expect.poll(async () => (await events(held.root)).some(event => event.event === 'probe')).toBe(true)
     await held.browser.dispose()
-    await interrupted
+    await expect(pendingOwner).rejects.toThrow()
     expect(held.ctx.agents.get(SessionId('pending'))).toBeUndefined()
     for (const { pid } of (await events(held.root)).filter(event => event.event === 'start')) {
       expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }))
@@ -302,7 +314,15 @@ describe('Session MCP Loader composition', () => {
     await warm(ctx, owner.agent)
     const servingPid = (await events(root)).find(event => event.event === 'initialize')!.pid
     await execute(ctx, owner.agent, 'mcp__browser-fixture__disconnect')
-    await vi.waitFor(() => { expect(() => process.kill(servingPid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' })) })
+    let exitError: unknown
+    await expect.poll(() => {
+      try { process.kill(servingPid, 0) } catch (error) {
+        exitError = error
+        return true
+      }
+      return false
+    }).toBe(true)
+    expect(exitError).toEqual(expect.objectContaining({ code: 'ESRCH' }))
     await warm(ctx, owner.agent)
     expect((await events(root)).filter(event => event.event === 'initialize')).toHaveLength(1)
     expect((await execute(ctx, owner.agent)).isError).toBe(true)
@@ -414,7 +434,7 @@ describe('Session MCP Loader composition', () => {
     await ctx.plugin(PresentationRuntime)
     let created = false
     let initializing!: Agent
-    const creation = ctx.agents.create({
+    const creation = observeActivation(ctx.agents.create({
       sessionId: SessionId('ptc-first-request'), agentOptions: { provider: 'fixture', model: 'fixture' },
       setup: (inner, agent) => {
         initializing = agent
@@ -426,8 +446,8 @@ describe('Session MCP Loader composition', () => {
     }).then((handle) => {
       created = true
       return handle
-    })
-    await vi.waitFor(async () => { expect((await events(root)).some(event => event.event === 'probe')).toBe(true) })
+    }))
+    await expect.poll(async () => (await events(root)).some(event => event.event === 'probe')).toBe(true)
     expect(created).toBe(false)
     expect(model.requests).toEqual([])
     expect((await execute(ctx, initializing)).isError).toBe(true)
@@ -443,7 +463,7 @@ describe('Session MCP Loader composition', () => {
     const { ctx, root, model } = await load(true, 'gate')
     const controller = new AbortController()
     let initializing!: Agent
-    const creation = ctx.agents.create({
+    const creation = observeActivation(ctx.agents.create({
       sessionId: SessionId('canceled-startup'), signal: controller.signal,
       agentOptions: { provider: 'fixture', model: 'fixture' },
       setup: (inner, agent) => {
@@ -452,11 +472,10 @@ describe('Session MCP Loader composition', () => {
           agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Visit the fixture.' }], source: { kind: 'user' } }))
         }, { prepend: true })
       },
-    })
-    const rejected = expect(creation).rejects.toThrow('cancel browser startup')
-    await vi.waitFor(async () => { expect((await events(root)).some(event => event.event === 'probe')).toBe(true) })
+    }))
+    await expect.poll(async () => (await events(root)).some(event => event.event === 'probe')).toBe(true)
     controller.abort(new Error('cancel browser startup'))
-    await rejected
+    await expect(creation).rejects.toThrow('cancel browser startup')
     expect(model.requests).toEqual([])
     expect(ctx.agents.get(initializing.id)).toBeUndefined()
     expect(ctx.sessions.get(initializing.id)).toBeUndefined()
@@ -522,7 +541,7 @@ describe('Session MCP Loader composition', () => {
     await rm(join(root, 'release'))
 
     const controller = new AbortController()
-    const canceledResume = ctx.agents.resume({
+    const canceledResume = observeActivation(ctx.agents.resume({
       resumeSessionId: sessionId, signal: controller.signal,
       agentOptions: { provider: 'fixture', model: 'fixture' },
       setup: (inner, agent) => {
@@ -530,12 +549,11 @@ describe('Session MCP Loader composition', () => {
           agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Visit again.' }], source: { kind: 'user' } }))
         }, { prepend: true })
       },
-    })
-    const rejected = expect(canceledResume).rejects.toThrow('cancel browser resume')
-    await vi.waitFor(async () => { expect((await events(root)).filter(event => event.event === 'probe')).toHaveLength(2) })
+    }))
+    await expect.poll(async () => (await events(root)).filter(event => event.event === 'probe')).toHaveLength(2)
     expect(model.requests).toHaveLength(2)
     controller.abort(new Error('cancel browser resume'))
-    await rejected
+    await expect(canceledResume).rejects.toThrow('cancel browser resume')
     expect(ctx.agents.get(sessionId)).toBeUndefined()
     expect(ctx.sessions.get(sessionId)).toBeUndefined()
     for (const { pid } of (await events(root)).filter(event => event.event === 'start')) {
@@ -543,11 +561,11 @@ describe('Session MCP Loader composition', () => {
     }
 
     let resumed = false
-    const resuming = ctx.agents.resume({ resumeSessionId: sessionId }).then((handle) => {
+    const resuming = observeActivation(ctx.agents.resume({ resumeSessionId: sessionId }).then((handle) => {
       resumed = true
       return handle
-    })
-    await vi.waitFor(async () => { expect((await events(root)).filter(event => event.event === 'probe')).toHaveLength(3) })
+    }))
+    await expect.poll(async () => (await events(root)).filter(event => event.event === 'probe')).toHaveLength(3)
     expect(resumed).toBe(false)
     expect(model.requests).toHaveLength(2)
     await writeFile(join(root, 'release'), '')

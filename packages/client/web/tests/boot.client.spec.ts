@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppWebEntry } from '../src/boot.ts'
 
 const MODULES_ID = '@cortex/client-modules'
+const REQUIRED_ID = '@cortex/client-ui-chat'
 const PROVIDER_CLIENT_ID = 'provider/client'
 const RUNTIME_CLIENT_ID = 'runtime/client'
 const win = globalThis as CortexWindow
@@ -70,19 +71,19 @@ describe('bootstrap failure rendering', () => {
     await entry.dispose()
   })
 
-  it.each([false, true])('routes failed plugin activation with carrier presentation=%s', async (carrier) => {
+  it.each([false, true])('routes failed required plugin activation with carrier presentation=%s', async (carrier) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const container = document.createElement('div')
     document.body.append(container)
     const target = installFacade()
     win.__CORTEX_BOOT__ = {
       rev: 'graph',
-      entries: [{ id: 'broken', url: '/broken.js', rev: '1' }],
-      batches: [{ phase: 'application', url: '/application.js', rev: '1', entries: ['broken'] }],
+      entries: [{ id: REQUIRED_ID, url: '/broken.js', rev: '1' }],
+      batches: [{ phase: 'application', url: '/application.js', rev: '1', entries: [REQUIRED_ID] }],
     }
     const entry = new AppWebEntry(container, {
       loadBundle: async () => {
-        target.load({ id: 'broken', factory: () => ({ apply() { throw new Error('plugin activation failed') } }) })
+        target.load({ id: REQUIRED_ID, factory: () => ({ apply() { throw new Error('plugin activation failed') } }) })
       },
     })
     const report = vi.fn<(reason: unknown) => void>()
@@ -90,17 +91,91 @@ describe('bootstrap failure rendering', () => {
       await entry.run(carrier ? report : undefined)
       if (carrier) {
         expect(report).toHaveBeenCalledOnce()
-        expect(String(report.mock.calls[0]![0])).toContain('broken')
+        expect(String(report.mock.calls[0]![0])).toContain(`${REQUIRED_ID} (required): failed: Error: plugin activation failed`)
         expect(container.querySelector('[data-cortex-boot-spinner]')).not.toBeNull()
         expect(container.textContent).not.toContain('Failed to load plugins')
       } else {
         expect(report).not.toHaveBeenCalled()
         expect(container.textContent).toContain('Failed to load plugins')
-        expect(container.textContent).toContain('broken')
+        expect(container.textContent).toContain(`${REQUIRED_ID} (required): failed: Error: plugin activation failed`)
       }
     } finally {
       await entry.dispose()
     }
+  })
+
+  it.each([false, true])('mounts past a failed optional plugin without a failure report with carrier presentation=%s', async (carrier) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const container = document.createElement('div')
+    document.body.append(container)
+    const target = installFacade()
+    const entries: WebBootEntry[] = [
+      { id: 'broken', url: '/broken.js', rev: '1' },
+      { id: 'renderer', url: '/renderer.js', rev: '1' },
+    ]
+    win.__CORTEX_BOOT__ = {
+      rev: 'graph',
+      entries,
+      batches: [{ phase: 'application', url: '/application.js', rev: '1', entries: entries.map(row => row.id) }],
+    }
+    const mounted = vi.fn<(element: HTMLElement) => () => void>(() => () => {})
+    const entry = new AppWebEntry(container, {
+      loadBundle: async () => {
+        target.load({ id: 'broken', factory: () => ({ apply() { throw new Error('plugin activation failed') } }) })
+        target.load({
+          id: 'renderer',
+          factory: () => ({ apply: (ctx: Context) => { ctx.reflect.provide('uiRenderer', { mount: mounted }) } }),
+        })
+      },
+    })
+    const report = vi.fn<(reason: unknown) => void>()
+    try {
+      await entry.run(carrier ? report : undefined)
+      expect(mounted).toHaveBeenCalledExactlyOnceWith(container)
+      expect(report).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledExactlyOnceWith('web boot: warning: 1 entry did not activate\nbroken: failed: Error: plugin activation failed')
+      expect(container.textContent).not.toContain('Failed to load plugins')
+      // Cortex: the failure is visible over the mounted application, not only in the console.
+      const notice = document.querySelector<HTMLElement>('[data-cortex-boot-notice]')
+      expect(notice?.getAttribute('role')).toBe('status')
+      expect(notice?.textContent).toContain('A plugin did not load')
+      expect(notice?.textContent).toContain('broken')
+      notice?.querySelector('button')?.click()
+      expect(document.querySelector('[data-cortex-boot-notice]')).toBeNull()
+    } finally {
+      await entry.dispose()
+    }
+  })
+
+  it('removes the optional-plugin notice on dispose', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const container = document.createElement('div')
+    document.body.append(container)
+    const target = installFacade()
+    const entries: WebBootEntry[] = [
+      { id: 'broken', url: '/broken.js', rev: '1' },
+      { id: 'renderer', url: '/renderer.js', rev: '1' },
+    ]
+    win.__CORTEX_BOOT__ = {
+      rev: 'graph',
+      entries,
+      batches: [{ phase: 'application', url: '/application.js', rev: '1', entries: entries.map(row => row.id) }],
+    }
+    const entry = new AppWebEntry(container, {
+      loadBundle: async () => {
+        target.load({ id: 'broken', factory: () => ({ apply() { throw new Error('plugin activation failed') } }) })
+        target.load({
+          id: 'renderer',
+          factory: () => ({ apply: (ctx: Context) => { ctx.reflect.provide('uiRenderer', { mount: () => () => {} }) } }),
+        })
+      },
+    })
+    await entry.run()
+    expect(document.querySelector('[data-cortex-boot-notice]')).not.toBeNull()
+    await entry.dispose()
+    expect(document.querySelector('[data-cortex-boot-notice]')).toBeNull()
   })
 
   it('renders a missing bootstrap facade', async () => {

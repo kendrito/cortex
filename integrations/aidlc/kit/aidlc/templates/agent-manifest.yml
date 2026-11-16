@@ -1,0 +1,107 @@
+# Agent output manifest
+#
+# Every AIDLC agent invocation that produces committed artifacts (code,
+# tests, docs, task / plan files) writes one of these to
+# aidlc/agent-handoffs/task-NN.yml. The verifier
+# (`aidlc check --gate implementation`) walks the file and fails when:
+#
+#   (a) any required top-level key is missing
+#   (b) any cited file does not exist
+#   (c) any cited REQ-ID does not match the configured regex
+#   (d) any cited TEST-ID does not match the configured regex
+#   (e) any test command reports a non-zero exit code
+#   (f) timestamps are malformed or completed_at < started_at
+#   (g) `agent.adapter` is not in {claude-code, codex, generic}
+#
+# YAML or JSON are accepted; both are validated structurally. The kit's
+# YAML parser handles the constrained shape below (no anchors, no flow
+# style). For richer YAML, use JSON instead.
+#
+# See aidlc/standards.md §8 for the authoritative spec.
+
+schema_version: 1
+task_id: 42
+task_file: aidlc/tasks/task-42-example.md
+
+agent:
+  name: Claude Code
+  model: claude-opus-4-7
+  role: backend-engineer
+  adapter: claude-code           # one of: claude-code, codex, generic
+  session_id: ""                 # optional; harness-reported. Used by the
+                                 # review loop to enforce reviewer != implementer.
+
+started_at: 2026-04-29T12:00:00Z
+completed_at: 2026-04-29T12:30:00Z
+
+commits:
+  - sha: abc1234567890abcdef     # full or 7+ char abbrev
+    summary: "Task 42: implement X"
+
+files_created:
+  - path: src/example.py
+    references:
+      req_ids:
+        - REQ-001
+      test_ids: []
+      design_refs:
+        - docs/design/lld/example.md#example
+
+files_modified:
+  - path: tests/test_example.py
+    reason: Added regression coverage.
+
+tests_added:
+  - test_id: TEST-UNIT-0001
+    verifies:
+      - REQ-001
+    file: tests/test_example.py
+
+tests_run:
+  commands:
+    - command: python -m pytest
+      passed: 10
+      failed: 0
+      skipped: 0
+      exit_code: 0
+
+# Optional (Task 47). Records which context influenced the attempt, so
+# "why did the agent not know X?" is answerable from an artifact rather
+# than by re-running with more logging.
+#
+# `digest` covers the included paths and their content hashes, NOT the
+# content itself: a manifest carrying the repository's bytes is an
+# artifact carrying the repository's secrets. Emit it from
+# `Bundle.manifest()`.
+context:
+  digest: "a1b2c3d4e5f60718"
+  budget_bytes: 120000
+  used_bytes: 48213
+  packs:
+    - "core/engineering-contract@1.0.0"
+    - "python/idioms@1.2.0"
+  included:
+    - path: aidlc/tasks/task-1-example.md
+      origin: task
+      size: 4210
+      digest: "1122334455667788"
+  # Every exclusion carries a reason: included | denied | budget | duplicate |
+  # unreadable. "denied" and "budget" are different diagnoses and must stay
+  # distinguishable.
+  excluded:
+    - path: src/.env
+      origin: selector
+      reason: denied
+      detail: "deny rule '**/.env'"
+
+rtm_delta:
+  new_orphan_reqs: []
+  new_orphan_tests: []
+  resolved_orphans: []
+
+caveats: |
+  Free-form notes for the next agent or the human reviewer. Examples:
+  - "Skipped Playwright E2E because no dev stack was available; verified
+     manually with curl. See <URL> for the recording."
+  - "The legacy upsert path in repository.py was left untouched; a
+     separate task is needed to migrate it."

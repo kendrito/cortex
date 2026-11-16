@@ -1,21 +1,21 @@
 /**
  * Behavior of the workflow-first policy section: it appears exactly while the
- * Session's durable model selection names the `workflows` effort and the
- * workflow tool is visible, it reaches the model only through the logged system
- * prompt, and disposal removes it.
+ * selection the step uses (else the Session's durable model selection) names
+ * the `workflows` effort and the workflow tool is visible, it reaches the
+ * model only through the logged system prompt, and disposal removes it.
  */
 
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@cortex/cordis'
-import LlmRuntime, { ReasoningEffortId, createUserMessage, type GenerateOptions, type Message } from '@cortex/llm'
+import LlmRuntime, { ReasoningEffortId, createUserMessage, type GenerateOptions, type LlmModelReasoningInfo, type Message } from '@cortex/llm'
 import SessionStore, { SESSION_FORMAT_VERSION, Session, SessionId, type SessionEvent, type SessionHeader } from '@cortex/session'
 import SessionProjectionRegistry from '@cortex/session-projection'
 import SystemPrompt, { renderPrompt } from '@cortex/system-prompt'
 import ToolRuntime, { defineContentToolFixture } from '@cortex/tools'
 import AgentRegistry, { assembleContextFor, type Agent } from '@cortex/agent'
 import AgentLoop from '@cortex/agent-loop'
-import { unsupportedInbox } from '@cortex/agent-loop-testkit'
-import { installModelSelectionProjection } from '@cortex/api-session-controller/src/model-selection-projection.ts'
+import { unsupportedInbox, unsupportedModel } from '@cortex/agent-loop-testkit'
+import * as modelSelectionOwner from './fixtures/model-selection.ts'
 import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 import * as guidance from '../src/index.ts'
 
@@ -23,9 +23,21 @@ const POLICY_SECTION = 'workflow-effort:policy'
 /** Stable fragment of the model-facing guidance text. */
 const MARKER = 'configured for workflow-first execution'
 const WORKFLOW_TOOL = 'workflow'
+/**
+ * Reasoning metadata of the scripted route. The Agent loop applies the step's
+ * recorded selection, effort included, to the request, and the LLM runtime
+ * rejects an effort the model does not declare; the real adapter declares the
+ * synthetic `workflows` tier beside its ordinary efforts.
+ */
+const MOCK_REASONING: LlmModelReasoningInfo = {
+  efforts: [
+    { id: ReasoningEffortId('high'), name: 'High' },
+    { id: ReasoningEffortId(guidance.WORKFLOWS_EFFORT), name: 'Workflows' },
+  ],
+}
 
 interface HarnessOptions {
-  /** Register the API Session Controller's durable model-selection projection. */
+  /** Compose the API Session Controller's model-selection owner (projection plus reader). */
   readonly modelSelectionProjection?: boolean
   /** Register the `workflow` tool definition. */
   readonly workflowTool?: boolean
@@ -56,7 +68,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(AgentLoop, { agents: [] })
-  if (options.modelSelectionProjection ?? true) installModelSelectionProjection(ctx)
+  if (options.modelSelectionProjection ?? true) await ctx.plugin(modelSelectionOwner)
   if (options.workflowTool ?? true) {
     ctx.tools.register(defineContentToolFixture({
       name: options.config?.toolName ?? WORKFLOW_TOOL,
@@ -134,6 +146,7 @@ function fabricatedAgent(ctx: Context, session: Session): Agent {
     id: session.id,
     options: {},
     session,
+    model: unsupportedModel(),
     inbox: unsupportedInbox(),
     status: 'idle',
     ctx,
@@ -149,7 +162,7 @@ function fabricatedAgent(ctx: Context, session: Session): Agent {
 
 describe('workflow effort guidance', () => {
   it('tells the model to use the workflow tool when the durable selection is the workflows effort, and logs the same text', async () => {
-    const adapter = new MockAdapter([textResponse('Orchestrating.')])
+    const adapter = new MockAdapter([textResponse('Orchestrating.')], MOCK_REASONING)
     const bench = await harness({ adapter })
     const agent = await bench.ctx.agentLoop.create(SessionId('wf-projection'), { provider: 'mock', model: 'mock' })
     selectEffort(agent, guidance.WORKFLOWS_EFFORT)
@@ -176,7 +189,7 @@ describe('workflow effort guidance', () => {
   })
 
   it('adds nothing for another effort, including when the selection still records the previous route', async () => {
-    const adapter = new MockAdapter([textResponse('Direct answer.')])
+    const adapter = new MockAdapter([textResponse('Direct answer.')], MOCK_REASONING)
     const bench = await harness({ adapter })
     const agent = await bench.ctx.agentLoop.create(SessionId('wf-other-effort'), { provider: 'mock', model: 'mock' })
     selectEffort(agent, 'high')
@@ -188,6 +201,55 @@ describe('workflow effort guidance', () => {
     expect(requestSystem(bench.requests()[0])).not.toContain(MARKER)
     expect(systemText(agent)).not.toContain(MARKER)
     expect(agent.session.snapshotEvents().filter(event => event.type === 'system/message')).toHaveLength(1)
+  })
+
+  it('reads the step-fixed selection on a first step whose effort comes only from the live default options', async () => {
+    const adapter = new MockAdapter([textResponse('Orchestrating.')], MOCK_REASONING)
+    const bench = await harness({ adapter })
+    const agent = await bench.ctx.agentLoop.create(SessionId('wf-live-default'), {
+      provider: 'mock',
+      model: 'mock',
+      reasoningEffort: ReasoningEffortId(guidance.WORKFLOWS_EFFORT),
+    })
+    // Nothing is recorded yet: no durable selection and no request header.
+    expect(bench.ctx.sessionController.modelSelectionOf(agent.session)).toEqual({ lastUsed: null, pending: null })
+    expect(agent.session.requestHeader()).toBeUndefined()
+
+    const idle = waitForIdle(bench.ctx, agent)
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'do a broad audit' }], source: { kind: 'user' } }))
+    await idle
+
+    // The first request already carries the guidance its own effort selects.
+    expect(requestSystem(bench.requests()[0])).toContain(MARKER)
+    expect(systemText(agent)).toContain(MARKER)
+    expect(agent.session.snapshotEvents().some(event => event.type === 'model/selection')).toBe(false)
+  })
+
+  it('prefers the step-fixed selection over the durable selection and the logged header', async () => {
+    const bench = await harness()
+    const agent = await bench.ctx.agentLoop.create(SessionId('wf-step-first'), { provider: 'mock', model: 'mock' })
+    selectEffort(agent, guidance.WORKFLOWS_EFFORT)
+    agent.session.append('request/header', {
+      header: { config: { provider: 'mock', model: 'mock', reasoningEffort: ReasoningEffortId(guidance.WORKFLOWS_EFFORT) } },
+      reason: 'initial',
+    })
+    const stepPrompt = async (reasoningEffort?: string): Promise<string> => renderPrompt(await bench.ctx.systemPrompt.assemble({
+      ...assembleContextFor(agent),
+      modelSelection: reasoningEffort === undefined
+        ? { provider: 'mock', model: 'mock' }
+        : { provider: 'mock', model: 'mock', reasoningEffort: ReasoningEffortId(reasoningEffort) },
+    }))
+
+    // Durable selection and header both name workflows; the step uses another effort.
+    expect(await stepPrompt('high')).not.toContain(MARKER)
+    // A step whose effort is left to the adapter reads no conversation choice.
+    expect(await stepPrompt()).not.toContain(MARKER)
+    expect(await stepPrompt(guidance.WORKFLOWS_EFFORT)).toContain(MARKER)
+
+    // The reverse: the durable selection moved on, the step still uses workflows.
+    selectEffort(agent, 'high')
+    expect(await renderedPrompt(bench.ctx, agent)).not.toContain(MARKER)
+    expect(await stepPrompt(guidance.WORKFLOWS_EFFORT)).toContain(MARKER)
   })
 
   it('reads a request header as the fallback when the model-selection projection is not composed', async () => {
@@ -221,7 +283,7 @@ describe('workflow effort guidance', () => {
       reason: 'initial',
     })
 
-    const state = bench.ctx.sessionProjections.stateOf(agent.session, 'modelSelection')
+    const state = bench.ctx.sessionController.modelSelectionOf(agent.session)
     expect(state).toEqual({
       lastUsed: { provider: 'mock', model: 'mock', reasoningEffort: guidance.WORKFLOWS_EFFORT },
       pending: null,

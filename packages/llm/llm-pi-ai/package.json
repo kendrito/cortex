@@ -41,7 +41,7 @@
     "@cortex/brand": "workspace:*",
     "@cortex/util-values": "workspace:*",
     "@cortex/schemastery": "workspace:~",
-    "@earendil-works/pi-ai": "1.0.2"
+    "@earendil-works/pi-ai": "1.3.0"
   },
   "devDependencies": {
     "@cortex/cordis": "workspace:~",
@@ -54,7 +54,10 @@
     "@cortex/timeout": "workspace:*",
     "@cortex/http-proxy": "workspace:*",
     "@cortex/cordis-plugin-loader": "workspace:~",
-    "@cortex/settings": "workspace:*"
+    "@cortex/settings": "workspace:*",
+    "@cortex/agent-loop-testkit": "workspace:*",
+    "@cortex/session": "workspace:*",
+    "@cortex/tools": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@cortex/cordis-plugin-loader": {

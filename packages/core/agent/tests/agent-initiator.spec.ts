@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@cortex/cordis'
 import { runInNewContext } from 'node:vm'
 import AgentRegistry from '@cortex/agent'
+import SessionProjectionRegistry from '@cortex/session-projection'
 import type { Agent } from '@cortex/agent'
 import { SessionId } from '@cortex/session'
 
@@ -15,6 +16,7 @@ async function harness(): Promise<{
   dispose: () => Promise<void>
 }> {
   const ctx = new Context()
+  await ctx.plugin(SessionProjectionRegistry)
   const fiber = await ctx.plugin(AgentRegistry)
   return {
     ctx,

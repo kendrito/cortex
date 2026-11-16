@@ -1,0 +1,4 @@
+# Recorded kit output and the throwaway workspace it came from: keep the bytes exact
+# (byte order marks and CRLF line ends are part of what the parsers are tested on).
+* -text
+* -whitespace

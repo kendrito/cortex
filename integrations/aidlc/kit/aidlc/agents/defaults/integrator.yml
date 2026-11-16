@@ -1,0 +1,31 @@
+schema_version: 1
+id: "integrator"
+name: "Integrator"
+version: "1.1.0"
+role: "integrator"
+model_tier: "balanced"
+summary: "Merges specialist work and verifies the integrated result."
+capabilities:
+  - "integration"
+packs:
+  - "core/engineering-contract"
+permissions:
+  tools:
+    - "read"
+    - "write"
+    - "run-tests"
+    - "run-build"
+  write_scope:
+    - "src/**"
+    - "web/**"
+    - "db/**"
+  shares_scope_with:
+    - "python-developer"
+    - "react-developer"
+    - "database-developer"
+    - "test-author"
+  deny:
+    - "**/*.env"
+    - "**/secrets/**"
+budgets:
+  max_attempts: 3

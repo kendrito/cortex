@@ -1,0 +1,30 @@
+# Every optional block populated, including a namespaced adapter extension.
+schema_version: 1
+id: "python-implementer"
+name: "Python implementer"
+version: "1.2.0"
+role: "implementer"
+summary: "Writes and modifies Python application code."
+capabilities:
+  - "python"
+  - "backend"
+packs:
+  - "core/engineering-contract"
+  - "python/idioms"
+permissions:
+  tools:
+    - "read"
+    - "write"
+    - "run-tests"
+  write_scope:
+    - "src/**"
+    - "tests/**"
+  deny:
+    - "**/*.env"
+budgets:
+  max_attempts: 3
+  max_context_bytes: 120000
+owner: "backend-team"
+extensions:
+  some-harness:
+    reasoning_effort: "high"

@@ -6,7 +6,7 @@
 
 import type { ShellRunResult, ShellSandboxInfo, CollectedOutput } from '@cortex/shell'
 import type { SandboxMode } from '@cortex/sandbox'
-import { escalationHintMarker, sandboxDenialMarker } from '@cortex/sandbox'
+import { escalationHintMarker, repositoryGuardNotice, sandboxDenialMarker } from '@cortex/sandbox'
 
 /** Append the truncation notice (with the full-output spill path) to a stream's text. */
 function streamText(output: CollectedOutput): string {
@@ -44,6 +44,9 @@ export function renderResult(
   // Keep the exit marker last because parseExitStatus anchors there.
   if (result.sandbox?.denied) {
     markers.push(sandboxDenialMarker(result.sandbox.mode))
+    // A refused write on a .git path is the standing repository guard, not a broken permission.
+    const guard = repositoryGuardNotice(result.sandbox.mode, `${result.stderr.text}\n${result.stdout.text}`)
+    if (guard !== undefined) markers.push(guard)
     // Hint only when the composition exposes escalation, before the final exit marker.
     if (escalationModes.length > 0) {
       markers.push(escalationHintMarker('command'))
@@ -69,7 +72,7 @@ export function renderResult(
  * Shape a foreground call that stopped waiting into the text the model sees:
  * the output captured so far (one consuming registry read taken at that
  * point, so `job_output` continues exactly after it), then the still-running
- * marker and the job hand-off guidance.
+ * marker. The `tool:jobs` system-prompt section explains how to follow up.
  * @param promoted - the promoted result value: the job id, the wait that
  *   expired, and the output so far.
  * @returns the model-facing text for a promoted call.
@@ -78,9 +81,7 @@ export function renderPromoted(promoted: { jobId: string; timeoutMs: number; out
   const body = promoted.output.length > 0
     ? promoted.output.endsWith('\n') ? promoted.output : `${promoted.output}\n`
     : ''
-  return `${body}[still running after ${promoted.timeoutMs}ms; moved to background job ${promoted.jobId}]\n`
-    + 'The command keeps running in the background. You will be notified when it finishes; '
-    + 'read newer output with job_output, stop it with job_kill.'
+  return `${body}[still running after ${promoted.timeoutMs}ms; moved to background job ${promoted.jobId}]`
 }
 
 /**
@@ -111,6 +112,8 @@ export function renderJobRead(
     notices.push(`[sandbox: the sandbox runner itself failed under ${sandbox.mode} mode — the command did not run; this is a sandbox problem, not a command failure]`)
   } else if (sandbox?.denied) {
     notices.push(sandboxDenialMarker(sandbox.mode))
+    const guard = repositoryGuardNotice(sandbox.mode, delta)
+    if (guard !== undefined) notices.push(guard)
     if (escalationModes.length > 0) {
       notices.push(escalationHintMarker('command'))
     }

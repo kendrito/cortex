@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@cortex/cordis'
 import AgentRegistry from '@cortex/agent'
+import SessionProjectionRegistry from '@cortex/session-projection'
+import type { ProjectionHandle } from '@cortex/session-projection'
 import type { Agent, AgentFactory } from '@cortex/agent'
 import { agentPresetProjectionDefinition } from '@cortex/agent-preset-registry'
 import SessionStore, { SessionId } from '@cortex/session'
@@ -25,13 +27,14 @@ function stubAgent(session: Session): Agent {
   return { id: session.id, session, status: 'idle' } as unknown as Agent
 }
 
-function roster(ids: readonly string[]): unknown {
+function roster(ids: readonly string[], preset: ProjectionHandle<string | null>): unknown {
   const presetOf = (id: string): object => ({
     id,
     trust: 'system',
   })
   return {
     defaultId: ids[0],
+    presetForSession: (session: Session) => preset.stateOf(session),
     resolve: (id?: string) => {
       const wanted = id ?? ids[0] ?? ''
       if (!ids.includes(wanted)) {
@@ -53,9 +56,11 @@ async function harness(presets?: readonly string[]) {
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   if (presets !== undefined) {
-    ctx.provide('agentPresets', roster(presets) as never)
+    const preset = await ctx.sessionProjections.register(agentPresetProjectionDefinition)
+    ctx.provide('agentPresets', roster(presets, preset) as never)
   }
 
   const factory: AgentFactory = {
@@ -75,11 +80,10 @@ async function harness(presets?: readonly string[]) {
     },
   }
   ctx.agents.setFactory(factory)
-  const remote = createSessionTestRemote(ctx, {
+  const remote = await createSessionTestRemote(ctx, {
     defaultModelSelection: () => ({ provider: 'test', model: 'test-model' }),
     cwd,
   })
-  if (presets !== undefined) ctx.sessionProjections.register(agentPresetProjectionDefinition)
   return { ctx, remote }
 }
 

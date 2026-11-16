@@ -9,8 +9,8 @@
 import { randomUUID } from 'node:crypto'
 import { isAbsolute, resolve } from 'node:path'
 import type {} from '@cortex/working-directory'
-import type { Context } from '@cortex/cordis'
-import type { Agent, AgentOptions, CreateAgentOptions } from '@cortex/agent'
+import { FiberState, type Context } from '@cortex/cordis'
+import type { Agent, AgentOptions, CreateAgentOptions, ModelSelection } from '@cortex/agent'
 import { brandString } from '@cortex/brand'
 import { ReasoningEffortId, contentHasImage, createUserMessage, errorChain } from '@cortex/llm'
 import type { ContentBlock, MessageId, MessageSource } from '@cortex/llm'
@@ -21,7 +21,7 @@ import type { SessionObservation, SessionQueryEngine } from '@cortex/session-que
 import type { ToolRestriction, ObjectJsonSchema } from '@cortex/tools'
 import {
   appendDelegatedPolicyOverrides, applyChildComposition, captureDelegatedPolicyOverrides,
-  childSessionMeta, resolveChildAgentOptions, resolveChildDepth,
+  childSessionMeta, definedChildAgentOptions, resolveChildAgentOptions, resolveChildDepth,
 } from './child-agent.ts'
 import type { DelegatedPolicyOverrides } from './child-agent.ts'
 import { createAgentMessage, withContinuableReturnGuidance, createSettlementMessage } from './continuation-messages.ts'
@@ -126,6 +126,45 @@ function failureMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'unknown teardown failure'
 }
 
+/**
+ * Effective reasoning effort of a child's current selection. The selection
+ * projection omits an effort the adapter defaulted on the latest inherited
+ * request, while delegation copies that header's resolved effort into the
+ * child's options; on the same provider and model, that defaulted header
+ * effort is therefore the effort the child already runs with.
+ * @param child - the unpublished child Agent.
+ * @param current - the child's current selection.
+ * @returns the explicit or adapter-defaulted effort, if any.
+ */
+function effectiveChildEffort(child: Agent, current: Readonly<ModelSelection>): ReasoningEffortId | undefined {
+  if (current.reasoningEffort !== undefined) return current.reasoningEffort
+  const header = child.session.requestHeader()
+  if (header === undefined || header.adapterDefaults?.reasoningEffort !== true) return undefined
+  if (header.config.provider !== current.provider || header.config.model !== current.model) return undefined
+  return header.config.reasoningEffort
+}
+
+/**
+ * Record a fresh child's resolved route when inherited history would otherwise
+ * override it. A forked child folds the parent's request headers into its own
+ * model selection, so a child created on another provider, model, or effort
+ * records that route before publication. A child already on its resolved
+ * route records nothing, including an ordinary fork whose options carry the
+ * effort the adapter defaulted on the parent's latest request: that effort is
+ * compared as the child's effective effort, so the fork keeps following the
+ * adapter default instead of pinning it as an explicit choice.
+ * @param child - the unpublished child Agent.
+ * @param options - the child's resolved Agent options.
+ */
+function recordChildRoute(child: Agent, options: AgentOptions): void {
+  const { provider, model, reasoningEffort } = options
+  if (!provider || !model) return
+  const current = child.model.current()
+  if (current?.provider === provider && current.model === model
+    && effectiveChildEffort(child, current) === reasoningEffort) return
+  child.model.select({ provider, model, ...reasoningEffort === undefined ? {} : { reasoningEffort } })
+}
+
 /** Own subagent requests and the resources of every live activation. */
 export class SubagentManager {
   /** Child session id → its live Activation. Process-local, never durable. */
@@ -168,6 +207,14 @@ export class SubagentManager {
     this.ownerCtx = scope.ctx
     ctx.on('agent/disposed', ({ agent }) => {
       this.closingScopes.delete(agent)
+      // A resident local child whose Agent is disposed outside this manager
+      // closes its activation, so no slot or residency outlives the Agent.
+      const activation = this.resident.get(agent.id)
+      if (activation?.kind === 'local' && activation.handle.agent === agent) {
+        void this.close(activation, () => this.finishDisposal(activation, false)).catch((error: unknown) => {
+          this.reportTeardownFailure(activation, error)
+        })
+      }
     })
     ctx.effect(function* (this: SubagentManager) {
       yield scope.dispose
@@ -490,6 +537,8 @@ export class SubagentManager {
     let activation: Activation | undefined
     try {
       const cwd = await this.resolveDirectory(spec.request, spec.signal)
+      // Backends receive strict Agent options: an explicit undefined effort is dropped.
+      const { agentOptions: requestedAgentOptions, ...externalRequest } = spec.request
       activation = await this.materialize({
         kind: 'external',
         childId: pendingId,
@@ -498,7 +547,11 @@ export class SubagentManager {
         signal: spec.signal,
         delivery: spec.delivery,
         start: signal => this.host.startExternal(spec.provider, {
-          ...spec.request, cwd, label: spec.label, signal,
+          ...externalRequest,
+          ...requestedAgentOptions === undefined ? {} : { agentOptions: definedChildAgentOptions(requestedAgentOptions) },
+          cwd,
+          label: spec.label,
+          signal,
         }),
       })
       this.assertAdmitting(parent)
@@ -885,6 +938,7 @@ export class SubagentManager {
         if (create !== undefined) {
           child.session.append('subagent/descriptor', create.descriptor)
           appendDelegatedPolicyOverrides(child.session, create.delegatedPolicies)
+          recordChildRoute(child, inputs.agentOptions)
           const workingDirectory = childCtx.get('workingDirectory')
           if (workingDirectory === undefined) throw new Error('local subagents require the working-directory service')
           await workingDirectory.set(child, create.cwd, inputs.signal)
@@ -917,7 +971,15 @@ export class SubagentManager {
           setup,
         })
 
-      resource = { kind: 'local', handle, outputStart: handle.agent.session.seq, structured, failureAt: undefined, poke: Promise.withResolvers<void>() }
+      resource = {
+        kind: 'local',
+        handle,
+        outputStart: handle.agent.session.seq,
+        structured,
+        failureAt: undefined,
+        poke: Promise.withResolvers<void>(),
+        omitClosingText: false,
+      }
     }
     const observer = this.host.observeActivation(provider, childId, parent)
 
@@ -946,8 +1008,19 @@ export class SubagentManager {
       if (activation.kind === 'local') {
         observeLocalFailure(activation, wakeSettlement)
         activation.handle.agent.ctx.on('agent/inbox/inserted', wakeSettlement)
-        activation.handle.agent.ctx.on('agent/inbox/claimed', wakeSettlement)
+        activation.handle.agent.ctx.on('agent/inbox/claimed', () => {
+          // Claimed input means the closing text may report work the child's
+          // last message to its parent did not.
+          activation.omitClosingText = false
+          wakeSettlement()
+        })
         activation.handle.agent.ctx.on('agent/inbox/discarded', wakeSettlement)
+        // A tool call logged after the message also voids it; logged calls
+        // cannot be skipped by tool policy. `send_message` is not concurrency
+        // safe, so a later call in its step is logged after it executes.
+        activation.handle.agent.ctx.on('session/event', (_session, event) => {
+          if (event.type === 'tool/call') activation.omitClosingText = false
+        })
       }
       observer.start(activationAgent(activation))
     } catch (error: unknown) {
@@ -1168,6 +1241,10 @@ export class SubagentManager {
         { cause: new AggregateError(failures) },
       )
     }
+    if (failure !== undefined && result.stopReason === 'completed' && child !== undefined
+      && (child.inbox.nextStep.length > 0 || child.inbox.nextTurn.length > 0)) {
+      result = { ...result, stopReason: 'error' }
+    }
     this.resident.delete(childId)
     activation.releaseSlot()
     const terminal: SubagentResult = failure === undefined ? result : { output: [], stopReason: 'error' }
@@ -1184,9 +1261,10 @@ export class SubagentManager {
     if (!activation.announced || activation.delivery === 'caller') return
     try {
       const parent = this.ctx.agents.get(activation.parent.id)
-      if (parent !== activation.parent) return
+      // A parent already unloading cannot accept a waking settlement message.
+      if (parent !== activation.parent || parent.ctx.fiber.state !== FiberState.ACTIVE) return
       const message = createSettlementMessage(
-        activation.childId, terminal, activationAgent(activation) !== undefined,
+        activation.childId, terminal, activation.kind === 'local', activation.kind === 'local' && activation.omitClosingText,
       )
       if (this.closingTeardownFor(parent) !== undefined) {
         parent.inject(message)
@@ -1278,7 +1356,7 @@ export class SubagentManager {
 
   /** Deliver one resident continuable child's message to its live direct parent. */
   private sendToParent(
-    activation: Activation,
+    activation: LocalActivation,
     sender: Agent,
     content: ContentBlock[],
   ): MessageId {
@@ -1299,6 +1377,7 @@ export class SubagentManager {
     }
     const message = createAgentMessage(sender, content)
     this.sendAgentMessage(parent, message)
+    activation.omitClosingText = true
     return message.id
   }
 

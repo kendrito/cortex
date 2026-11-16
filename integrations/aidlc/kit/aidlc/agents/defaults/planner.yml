@@ -1,0 +1,25 @@
+schema_version: 1
+id: "planner"
+name: "Planner"
+version: "1.1.0"
+role: "planner"
+model_tier: "deep"
+summary: "Turns a classified request into a task file and an interface contract."
+capabilities:
+  - "planning"
+packs:
+  - "core/engineering-contract"
+  - "core/planner"
+permissions:
+  tools:
+    - "read"
+    - "write"
+    - "search"
+  write_scope:
+    - "aidlc/tasks/**"
+    - "docs/contracts/**"
+  deny:
+    - "**/*.env"
+    - "**/secrets/**"
+budgets:
+  max_attempts: 3

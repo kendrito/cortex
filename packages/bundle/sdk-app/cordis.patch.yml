@@ -38,3 +38,38 @@
       config:
         assetRoot: !!js "process.getBuiltinModule('node:path').resolve(process.env.CORTEX_PRIMARY_RUNTIME ?? process.env.CORTEX_BUNDLED_PRIMARY_RUNTIME ?? '', '..', 'office-skills')"
         node: !!js "process.getBuiltinModule('node:path').resolve(process.env.CORTEX_PRIMARY_RUNTIME ?? process.env.CORTEX_BUNDLED_PRIMARY_RUNTIME ?? '', 'dependencies', 'node', 'bin', process.platform === 'win32' ? 'node.exe' : 'node')"
+
+# Share native desktop tools and model context without starting a Web server.
+# CORTEX_TOOLS_MODE (native|ptc|both) is the same temporary process-wide PTC
+# opt-in as the Web and headless profiles; unset keeps native tool calling.
+- id: tools
+  config:
+    mode: !!js process.env.CORTEX_TOOLS_MODE
+
+# Schedule registers its own schedule_* tools (Cortex has no separate
+# tool-schedule package) and resolves reminder Sessions through the SDK server's
+# `schedule/resolve-agent` handler; the sdkSessionActivation marker orders it
+# after that handler is installed. Browser-only services (connection, file
+# upload) stay out: no row in this composition consumes them.
+- insert:
+    - id: workspace
+      name: '@cortex/workspace'
+
+    - id: schedule
+      name: '@cortex/schedule'
+      inject: [sdkSessionActivation]
+
+    - id: time-context
+      name: '@cortex/time-context'
+
+    - id: tool-ask-user
+      name: '@cortex/tool-ask-user'
+
+    - id: present
+      name: '@cortex/tool-present'
+
+    - id: file-reference-local
+      name: '@cortex/file-reference-local'
+
+    - id: deliverable-file-references
+      name: '@cortex/deliverable-file-references'

@@ -1,0 +1,1772 @@
+{
+  "v": 1,
+  "kit": {
+    "version": "0.2.0",
+    "sourceCommit": "38536a6b5b7e9c06710196ccdc3e9fe2d4b4504d"
+  },
+  "names": [
+    "claude",
+    "codex",
+    "anthropic",
+    "openai"
+  ],
+  "written": {
+    "governance": {
+      "files": 186,
+      "named": 84,
+      "hits": [
+        {
+          "path": "AI_AGENT.md",
+          "names": {
+            "claude": 3,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/.aidlc-install.json",
+          "names": {
+            "claude": 13,
+            "codex": 15
+          }
+        },
+        {
+          "path": "aidlc/README.md",
+          "names": {
+            "claude": 8,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/README.md",
+          "names": {
+            "claude": 23,
+            "codex": 19,
+            "openai": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/CLAUDE.md",
+          "names": {
+            "claude": 12
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/README.md",
+          "names": {
+            "claude": 57,
+            "anthropic": 1,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/harness-profile.toml",
+          "names": {
+            "claude": 46
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/settings.json.example",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/agent-body.md",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/aidlc-run.SKILL.md",
+          "names": {
+            "claude": 12
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/workflow.js.tmpl",
+          "names": {
+            "claude": 9
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/AGENTS.md",
+          "names": {
+            "codex": 22,
+            "openai": 2,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/README.md",
+          "names": {
+            "codex": 47,
+            "openai": 4,
+            "claude": 7
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/harness-profile.toml",
+          "names": {
+            "codex": 51,
+            "openai": 2,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/instructions.md",
+          "names": {
+            "codex": 23,
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/adapters/generic/AI_AGENT.md",
+          "names": {
+            "claude": 3,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/generic/README.md",
+          "names": {
+            "claude": 3,
+            "codex": 5
+          }
+        },
+        {
+          "path": "aidlc/aidlc.config.toml",
+          "names": {
+            "claude": 20,
+            "codex": 12,
+            "openai": 1,
+            "anthropic": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/__init__.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/__main__.py",
+          "names": {
+            "claude": 36,
+            "codex": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/adoption.py",
+          "names": {
+            "claude": 5,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/agents/native_claude.py",
+          "names": {
+            "claude": 42
+          }
+        },
+        {
+          "path": "aidlc/cli/agents/rendering.py",
+          "names": {
+            "claude": 9,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/claude_settings.py",
+          "names": {
+            "claude": 11
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/adapter.py",
+          "names": {
+            "claude": 23,
+            "codex": 25
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/agents.py",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/doctor.py",
+          "names": {
+            "claude": 30,
+            "codex": 34
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/__init__.py",
+          "names": {
+            "claude": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/correlate.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/policy.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/respond.py",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/route.py",
+          "names": {
+            "codex": 5
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook_codex.py",
+          "names": {
+            "codex": 28
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hooks.py",
+          "names": {
+            "claude": 7
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/init_cmd.py",
+          "names": {
+            "claude": 25,
+            "codex": 9
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/install.py",
+          "names": {
+            "claude": 8,
+            "codex": 7
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/resume.py",
+          "names": {
+            "claude": 6
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/cli.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/guards.py",
+          "names": {
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/prompt.py",
+          "names": {
+            "claude": 11,
+            "codex": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/run.py",
+          "names": {
+            "claude": 38,
+            "codex": 36
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/run_claude.py",
+          "names": {
+            "claude": 31
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/workflows.py",
+          "names": {
+            "claude": 13
+          }
+        },
+        {
+          "path": "aidlc/cli/config.py",
+          "names": {
+            "claude": 26,
+            "codex": 35
+          }
+        },
+        {
+          "path": "aidlc/cli/evals.py",
+          "names": {
+            "claude": 2,
+            "anthropic": 1,
+            "openai": 1,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/claude.py",
+          "names": {
+            "claude": 33
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/__init__.py",
+          "names": {
+            "codex": 32,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/events.py",
+          "names": {
+            "codex": 14,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/full_access.py",
+          "names": {
+            "codex": 17
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/home.py",
+          "names": {
+            "codex": 35,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/run.py",
+          "names": {
+            "codex": 38
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/sandbox.py",
+          "names": {
+            "codex": 49,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_guard.py",
+          "names": {
+            "codex": 29
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_os.py",
+          "names": {
+            "codex": 16
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_supervisor.py",
+          "names": {
+            "codex": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/fsutil.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/harness_profile.py",
+          "names": {
+            "claude": 33,
+            "codex": 37
+          }
+        },
+        {
+          "path": "aidlc/cli/log.py",
+          "names": {
+            "claude": 5,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/artifacts.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/codex_policy.py",
+          "names": {
+            "codex": 15,
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/compile_claude.py",
+          "names": {
+            "claude": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/gates.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_policy.py",
+          "names": {
+            "claude": 10
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_run.py",
+          "names": {
+            "claude": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_workspace.py",
+          "names": {
+            "claude": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/ledger.py",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/__init__.py",
+          "names": {
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/checkpoints.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/integrate.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/workspace.py",
+          "names": {
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/scheduler.py",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/state.py",
+          "names": {
+            "claude": 2,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/workspaces.py",
+          "names": {
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/verifiers/agent_manifest.py",
+          "names": {
+            "claude": 2,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/core/README.md",
+          "names": {
+            "claude": 9,
+            "codex": 4
+          }
+        },
+        {
+          "path": "aidlc/examples/walkthrough/README.md",
+          "names": {
+            "claude": 10
+          }
+        },
+        {
+          "path": "aidlc/process-flow.md",
+          "names": {
+            "claude": 5
+          }
+        },
+        {
+          "path": "aidlc/profiles.md",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/prompt/README.md",
+          "names": {
+            "claude": 6,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/standards.md",
+          "names": {
+            "claude": 7,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/templates/agent-manifest.yml",
+          "names": {
+            "claude": 5,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/templates/aidlc.config.toml",
+          "names": {
+            "claude": 20,
+            "codex": 12,
+            "openai": 1,
+            "anthropic": 1
+          }
+        },
+        {
+          "path": "aidlc/templates/policies/local-safe.yaml",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/templates/review.md",
+          "names": {
+            "claude": 1,
+            "codex": 1
+          }
+        }
+      ]
+    },
+    "assisted": {
+      "files": 240,
+      "named": 84,
+      "hits": [
+        {
+          "path": "AI_AGENT.md",
+          "names": {
+            "claude": 3,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/.aidlc-install.json",
+          "names": {
+            "claude": 13,
+            "codex": 15
+          }
+        },
+        {
+          "path": "aidlc/README.md",
+          "names": {
+            "claude": 8,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/README.md",
+          "names": {
+            "claude": 23,
+            "codex": 19,
+            "openai": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/CLAUDE.md",
+          "names": {
+            "claude": 12
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/README.md",
+          "names": {
+            "claude": 57,
+            "anthropic": 1,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/harness-profile.toml",
+          "names": {
+            "claude": 46
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/settings.json.example",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/agent-body.md",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/aidlc-run.SKILL.md",
+          "names": {
+            "claude": 12
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/workflow.js.tmpl",
+          "names": {
+            "claude": 9
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/AGENTS.md",
+          "names": {
+            "codex": 22,
+            "openai": 2,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/README.md",
+          "names": {
+            "codex": 47,
+            "openai": 4,
+            "claude": 7
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/harness-profile.toml",
+          "names": {
+            "codex": 51,
+            "openai": 2,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/instructions.md",
+          "names": {
+            "codex": 23,
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/adapters/generic/AI_AGENT.md",
+          "names": {
+            "claude": 3,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/generic/README.md",
+          "names": {
+            "claude": 3,
+            "codex": 5
+          }
+        },
+        {
+          "path": "aidlc/aidlc.config.toml",
+          "names": {
+            "claude": 20,
+            "codex": 12,
+            "openai": 1,
+            "anthropic": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/__init__.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/__main__.py",
+          "names": {
+            "claude": 36,
+            "codex": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/adoption.py",
+          "names": {
+            "claude": 5,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/agents/native_claude.py",
+          "names": {
+            "claude": 42
+          }
+        },
+        {
+          "path": "aidlc/cli/agents/rendering.py",
+          "names": {
+            "claude": 9,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/claude_settings.py",
+          "names": {
+            "claude": 11
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/adapter.py",
+          "names": {
+            "claude": 23,
+            "codex": 25
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/agents.py",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/doctor.py",
+          "names": {
+            "claude": 30,
+            "codex": 34
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/__init__.py",
+          "names": {
+            "claude": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/correlate.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/policy.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/respond.py",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/route.py",
+          "names": {
+            "codex": 5
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook_codex.py",
+          "names": {
+            "codex": 28
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hooks.py",
+          "names": {
+            "claude": 7
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/init_cmd.py",
+          "names": {
+            "claude": 25,
+            "codex": 9
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/install.py",
+          "names": {
+            "claude": 8,
+            "codex": 7
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/resume.py",
+          "names": {
+            "claude": 6
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/cli.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/guards.py",
+          "names": {
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/prompt.py",
+          "names": {
+            "claude": 11,
+            "codex": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/run.py",
+          "names": {
+            "claude": 38,
+            "codex": 36
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/run_claude.py",
+          "names": {
+            "claude": 31
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/workflows.py",
+          "names": {
+            "claude": 13
+          }
+        },
+        {
+          "path": "aidlc/cli/config.py",
+          "names": {
+            "claude": 26,
+            "codex": 35
+          }
+        },
+        {
+          "path": "aidlc/cli/evals.py",
+          "names": {
+            "claude": 2,
+            "anthropic": 1,
+            "openai": 1,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/claude.py",
+          "names": {
+            "claude": 33
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/__init__.py",
+          "names": {
+            "codex": 32,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/events.py",
+          "names": {
+            "codex": 14,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/full_access.py",
+          "names": {
+            "codex": 17
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/home.py",
+          "names": {
+            "codex": 35,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/run.py",
+          "names": {
+            "codex": 38
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/sandbox.py",
+          "names": {
+            "codex": 49,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_guard.py",
+          "names": {
+            "codex": 29
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_os.py",
+          "names": {
+            "codex": 16
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_supervisor.py",
+          "names": {
+            "codex": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/fsutil.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/harness_profile.py",
+          "names": {
+            "claude": 33,
+            "codex": 37
+          }
+        },
+        {
+          "path": "aidlc/cli/log.py",
+          "names": {
+            "claude": 5,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/artifacts.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/codex_policy.py",
+          "names": {
+            "codex": 15,
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/compile_claude.py",
+          "names": {
+            "claude": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/gates.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_policy.py",
+          "names": {
+            "claude": 10
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_run.py",
+          "names": {
+            "claude": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_workspace.py",
+          "names": {
+            "claude": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/ledger.py",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/__init__.py",
+          "names": {
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/checkpoints.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/integrate.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/workspace.py",
+          "names": {
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/scheduler.py",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/state.py",
+          "names": {
+            "claude": 2,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/workspaces.py",
+          "names": {
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/verifiers/agent_manifest.py",
+          "names": {
+            "claude": 2,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/core/README.md",
+          "names": {
+            "claude": 9,
+            "codex": 4
+          }
+        },
+        {
+          "path": "aidlc/examples/walkthrough/README.md",
+          "names": {
+            "claude": 10
+          }
+        },
+        {
+          "path": "aidlc/process-flow.md",
+          "names": {
+            "claude": 5
+          }
+        },
+        {
+          "path": "aidlc/profiles.md",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/prompt/README.md",
+          "names": {
+            "claude": 6,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/standards.md",
+          "names": {
+            "claude": 7,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/templates/agent-manifest.yml",
+          "names": {
+            "claude": 5,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/templates/aidlc.config.toml",
+          "names": {
+            "claude": 20,
+            "codex": 12,
+            "openai": 1,
+            "anthropic": 1
+          }
+        },
+        {
+          "path": "aidlc/templates/policies/local-safe.yaml",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/templates/review.md",
+          "names": {
+            "claude": 1,
+            "codex": 1
+          }
+        }
+      ]
+    },
+    "orchestrated": {
+      "files": 278,
+      "named": 88,
+      "hits": [
+        {
+          "path": "AI_AGENT.md",
+          "names": {
+            "claude": 3,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/.aidlc-install.json",
+          "names": {
+            "claude": 13,
+            "codex": 15
+          }
+        },
+        {
+          "path": "aidlc/README.md",
+          "names": {
+            "claude": 8,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/README.md",
+          "names": {
+            "claude": 23,
+            "codex": 19,
+            "openai": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/CLAUDE.md",
+          "names": {
+            "claude": 12
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/README.md",
+          "names": {
+            "claude": 57,
+            "anthropic": 1,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/harness-profile.toml",
+          "names": {
+            "claude": 46
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/settings.json.example",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/agent-body.md",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/aidlc-run.SKILL.md",
+          "names": {
+            "claude": 12
+          }
+        },
+        {
+          "path": "aidlc/adapters/claude-code/templates/workflow.js.tmpl",
+          "names": {
+            "claude": 9
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/AGENTS.md",
+          "names": {
+            "codex": 22,
+            "openai": 2,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/README.md",
+          "names": {
+            "codex": 47,
+            "openai": 4,
+            "claude": 7
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/harness-profile.toml",
+          "names": {
+            "codex": 51,
+            "openai": 2,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/codex/instructions.md",
+          "names": {
+            "codex": 23,
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/adapters/generic/AI_AGENT.md",
+          "names": {
+            "claude": 3,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/adapters/generic/README.md",
+          "names": {
+            "claude": 3,
+            "codex": 5
+          }
+        },
+        {
+          "path": "aidlc/aidlc.config.toml",
+          "names": {
+            "claude": 20,
+            "codex": 12,
+            "openai": 1,
+            "anthropic": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/__init__.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/__main__.py",
+          "names": {
+            "claude": 36,
+            "codex": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/adoption.py",
+          "names": {
+            "claude": 5,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/agents/native_claude.py",
+          "names": {
+            "claude": 42
+          }
+        },
+        {
+          "path": "aidlc/cli/agents/rendering.py",
+          "names": {
+            "claude": 9,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/claude_settings.py",
+          "names": {
+            "claude": 11
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/adapter.py",
+          "names": {
+            "claude": 23,
+            "codex": 25
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/agents.py",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/doctor.py",
+          "names": {
+            "claude": 30,
+            "codex": 34
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/__init__.py",
+          "names": {
+            "claude": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/correlate.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/policy.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/respond.py",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook/route.py",
+          "names": {
+            "codex": 5
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hook_codex.py",
+          "names": {
+            "codex": 28
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/hooks.py",
+          "names": {
+            "claude": 7
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/init_cmd.py",
+          "names": {
+            "claude": 25,
+            "codex": 9
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/install.py",
+          "names": {
+            "claude": 8,
+            "codex": 7
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/resume.py",
+          "names": {
+            "claude": 6
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/cli.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/guards.py",
+          "names": {
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/review/prompt.py",
+          "names": {
+            "claude": 11,
+            "codex": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/run.py",
+          "names": {
+            "claude": 38,
+            "codex": 36
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/run_claude.py",
+          "names": {
+            "claude": 31
+          }
+        },
+        {
+          "path": "aidlc/cli/commands/workflows.py",
+          "names": {
+            "claude": 13
+          }
+        },
+        {
+          "path": "aidlc/cli/config.py",
+          "names": {
+            "claude": 26,
+            "codex": 35
+          }
+        },
+        {
+          "path": "aidlc/cli/evals.py",
+          "names": {
+            "claude": 2,
+            "anthropic": 1,
+            "openai": 1,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/claude.py",
+          "names": {
+            "claude": 33
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/__init__.py",
+          "names": {
+            "codex": 32,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/events.py",
+          "names": {
+            "codex": 14,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/full_access.py",
+          "names": {
+            "codex": 17
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/home.py",
+          "names": {
+            "codex": 35,
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/run.py",
+          "names": {
+            "codex": 38
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex/sandbox.py",
+          "names": {
+            "codex": 49,
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_guard.py",
+          "names": {
+            "codex": 29
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_os.py",
+          "names": {
+            "codex": 16
+          }
+        },
+        {
+          "path": "aidlc/cli/executors/codex_supervisor.py",
+          "names": {
+            "codex": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/fsutil.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/harness_profile.py",
+          "names": {
+            "claude": 33,
+            "codex": 37
+          }
+        },
+        {
+          "path": "aidlc/cli/log.py",
+          "names": {
+            "claude": 5,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/artifacts.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/codex_policy.py",
+          "names": {
+            "codex": 15,
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/compile_claude.py",
+          "names": {
+            "claude": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/gates.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_policy.py",
+          "names": {
+            "claude": 10
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_run.py",
+          "names": {
+            "claude": 21
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/harness_workspace.py",
+          "names": {
+            "claude": 8
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/ledger.py",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/__init__.py",
+          "names": {
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/checkpoints.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/integrate.py",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/runner/workspace.py",
+          "names": {
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/scheduler.py",
+          "names": {
+            "claude": 4
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/state.py",
+          "names": {
+            "claude": 2,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/cli/orchestration/workspaces.py",
+          "names": {
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/cli/verifiers/agent_manifest.py",
+          "names": {
+            "claude": 2,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/core/README.md",
+          "names": {
+            "claude": 9,
+            "codex": 4
+          }
+        },
+        {
+          "path": "aidlc/evals/README.md",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/examples/walkthrough/README.md",
+          "names": {
+            "claude": 10
+          }
+        },
+        {
+          "path": "aidlc/process-flow.md",
+          "names": {
+            "claude": 5
+          }
+        },
+        {
+          "path": "aidlc/profiles.md",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/prompt/README.md",
+          "names": {
+            "claude": 6,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/schemas/invalid/agentspec-unknown-effort.yml",
+          "names": {
+            "claude": 1
+          }
+        },
+        {
+          "path": "aidlc/schemas/policy.schema.json",
+          "names": {
+            "claude": 2
+          }
+        },
+        {
+          "path": "aidlc/standards.md",
+          "names": {
+            "claude": 7,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/templates/agent-manifest.yml",
+          "names": {
+            "claude": 5,
+            "codex": 2
+          }
+        },
+        {
+          "path": "aidlc/templates/aidlc.config.toml",
+          "names": {
+            "claude": 20,
+            "codex": 12,
+            "openai": 1,
+            "anthropic": 1
+          }
+        },
+        {
+          "path": "aidlc/templates/policies/local-safe.yaml",
+          "names": {
+            "claude": 3
+          }
+        },
+        {
+          "path": "aidlc/templates/review.md",
+          "names": {
+            "claude": 1,
+            "codex": 1
+          }
+        },
+        {
+          "path": "aidlc/workflows/README.md",
+          "names": {
+            "claude": 4
+          }
+        }
+      ]
+    }
+  },
+  "json": {
+    "status": [],
+    "resume": [],
+    "check": [],
+    "doctor": [
+      {
+        "at": "$.checks[29].name",
+        "names": {
+          "claude": 1
+        }
+      },
+      {
+        "at": "$.checks[29].message",
+        "names": {
+          "claude": 1
+        }
+      },
+      {
+        "at": "$.checks[30].name",
+        "names": {
+          "claude": 1
+        }
+      },
+      {
+        "at": "$.checks[30].message",
+        "names": {
+          "claude": 2
+        }
+      },
+      {
+        "at": "$.checks[31].name",
+        "names": {
+          "codex": 1
+        }
+      },
+      {
+        "at": "$.checks[31].message",
+        "names": {
+          "codex": 1
+        }
+      },
+      {
+        "at": "$.checks[32].name",
+        "names": {
+          "codex": 1
+        }
+      },
+      {
+        "at": "$.checks[32].message",
+        "names": {
+          "codex": 2
+        }
+      }
+    ]
+  },
+  "note": "Written by test/kit/real-kit.test.ts: files a fresh `init --agent generic` writes that name another agent product or its maker, per adoption mode, and hits in the kit JSON (status, resume and check reach the pane and must have none; doctor never runs in Cortex and is recorded only)."
+}

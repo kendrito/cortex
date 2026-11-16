@@ -1,0 +1,23 @@
+# expect: cycle detected
+# `a` waits on `b`'s artifact and `b` waits on `a`'s. Nothing is ever ready.
+schema_version: 1
+id: "deadlock"
+version: "1.0.0"
+summary: "Two nodes each waiting on the other."
+nodes:
+  - id: "a"
+    capability: "python"
+    inputs:
+      - "from-b"
+    write_scope:
+      - "src/a/**"
+    outputs:
+      - "from-a"
+  - id: "b"
+    capability: "python"
+    inputs:
+      - "from-a"
+    write_scope:
+      - "src/b/**"
+    outputs:
+      - "from-b"

@@ -46,20 +46,26 @@ export function zoneOffsetMinutes(timeZone: string, instant: string): number {
  * zone the runner's own zone merely shares a name-independent offset with would
  * render the same wall clock and make a "task zone versus browser zone" case pass
  * without distinguishing anything.
+ *
+ * A spec that pins the resolved zone with a `resolvedOptions` spy still formats
+ * an unzoned `Intl.DateTimeFormat` in the runner's real zone, so such a spec
+ * passes both zones: the chosen zone must differ from each of them.
  * @param instant - ISO instant the fixture formats.
- * @param deviceZone - zone to differ from; defaults to the runner's own zone.
- * @returns a candidate zone whose offset differs at that instant.
+ * @param deviceZone - zone, or zones, to differ from; defaults to the runner's
+ * own zone as `resolvedOptions` reports it.
+ * @returns a candidate zone whose offset differs from every given zone at that instant.
  * @throws Error when no candidate zone differs at that instant, so the fixture
  * fails with its reason instead of comparing a wall clock with itself.
  */
 export function zoneDifferingFrom(
   instant: string,
-  deviceZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  deviceZone: string | readonly string[] = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): string {
-  const deviceOffset = zoneOffsetMinutes(deviceZone, instant)
-  const chosen = CANDIDATE_ZONES.find(zone => zoneOffsetMinutes(zone, instant) !== deviceOffset)
+  const avoided = typeof deviceZone === 'string' ? [deviceZone] : deviceZone
+  const avoidedOffsets = new Set(avoided.map(zone => zoneOffsetMinutes(zone, instant)))
+  const chosen = CANDIDATE_ZONES.find(zone => !avoidedOffsets.has(zoneOffsetMinutes(zone, instant)))
   if (chosen === undefined) {
-    throw new Error(`No fixture zone differs from ${deviceZone} at ${instant}; add one to CANDIDATE_ZONES.`)
+    throw new Error(`No fixture zone differs from ${avoided.join(', ')} at ${instant}; add one to CANDIDATE_ZONES.`)
   }
   return chosen
 }

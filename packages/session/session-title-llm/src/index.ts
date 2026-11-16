@@ -4,6 +4,12 @@
  * @module @cortex/session-title-llm
  */
 
+declare module '@cortex/llm/types' {
+  interface LlmRequestPurposeMap {
+    'session-title': true
+  }
+}
+
 import type { Context } from '@cortex/cordis'
 import z from '@cortex/schemastery'
 import { createUserMessage, BlockAssembler } from '@cortex/llm'

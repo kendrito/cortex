@@ -4,32 +4,44 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Run chosen Cortex sessions under the AIDLC lifecycle: a composer toggle, lifecycle guidance, status tools, prompt logging and the kit's approval guards.",
+  "description": "Run Cortex sessions under the AIDLC lifecycle: plans, task gates and an agent team shown live in the AIDLC pane, with the kit's checks and approval guards.",
   "engines": { "node": "^22.19.0 || >=24.0.0" },
   "main": "lib/host.js",
   "exports": { ".": "./lib/host.js", "./client": "./lib/client.js", "./package.json": "./package.json" },
-  "files": ["lib", "cordis.patch.yml", "README.md", "LICENSE"],
+  "files": ["lib", "kit", "vendor", "cordis.patch.yml", "README.md", "LICENSE"],
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node scripts/build-test.mjs --run && node test/client/run.mjs",
+    "build:test": "node scripts/build-test.mjs",
+    "test:suites": "node scripts/build-test.mjs --run",
+    "test:client": "node test/client/run.mjs"
   },
   "peerDependencies": {
     "@cortex/client-ui-slots": "*",
     "@cortex/schemastery": "*",
     "@cortex/tools": "*",
     "@cortex/llm": "*",
+    "@cortex/session-projection": "*",
     "react": "^18.3.1"
   },
   "peerDependenciesMeta": {
-    "@cortex/client-ui-slots": { "optional": true }
+    "@cortex/client-ui-slots": { "optional": true },
+    "@cortex/session-projection": { "optional": true }
   },
   "devDependencies": { "esbuild": "0.25.0", "typescript": "5.9.3", "@types/node": "22.20.4", "@types/react": "18.3.31" },
   "cortex": {
     "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
       "platform": "web",
-      "inject": ["@cortex/client-ui-slots"]
+      "inject": [
+        "@cortex/client-ui-slots",
+        "@cortex/client-ui-sidebar-right",
+        "@cortex/client-ui-session",
+        "@cortex/client-ui-conversation",
+        "@cortex/api-session-controller",
+        "@cortex/client-ui-workspace"
+      ]
     }
   }
 }

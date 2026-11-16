@@ -1,0 +1,13 @@
+schema_version: 1
+id: "database/review-checklist"
+version: "1.0.0"
+summary: "What to check when reviewing schema and query changes."
+applies_to:
+  - "database"
+  - "sql"
+  - "review"
+requires_tools:
+  - "read"
+requires_packs:
+  - "database/idioms"
+budget_hint_bytes: 1500

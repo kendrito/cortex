@@ -77,6 +77,7 @@
     "@cortex/api-workspace-files": "workspace:*",
     "@cortex/fs": "workspace:*",
     "@cortex/fs-local": "workspace:*",
+    "@cortex/fs-patch": "workspace:*",
     "@cortex/agent": "workspace:*",
     "@cortex/sandbox-policy": "workspace:*",
     "@cortex/client-ui-settings": "workspace:*"

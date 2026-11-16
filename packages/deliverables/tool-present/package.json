@@ -40,7 +40,6 @@
     "@cortex/fs": "workspace:*",
     "@cortex/llm": "workspace:*",
     "@cortex/session": "workspace:*",
-    "@cortex/session-projection": "workspace:*",
     "@cortex/tools": "workspace:*",
     "@cortex/working-directory": "workspace:*"
   },

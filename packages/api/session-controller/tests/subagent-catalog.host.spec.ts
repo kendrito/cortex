@@ -1,5 +1,6 @@
 import { Context } from '@cortex/cordis'
 import AgentRegistry from '@cortex/agent'
+import SessionProjectionRegistry from '@cortex/session-projection'
 import type { Agent } from '@cortex/agent'
 import SessionStore, { SESSION_FORMAT_VERSION, SessionLogOffset, SessionSeq, SessionId } from '@cortex/session'
 import type { SessionEvent, SessionHeader } from '@cortex/session'
@@ -44,6 +45,7 @@ const events: SessionEvent[] = [{
 async function bench() {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   ctx.provide('sessionPersistence', testSessionPersistence(ctx, {
     list: () => Promise.resolve([header]),
@@ -54,7 +56,7 @@ async function bench() {
   installSessionReadTestServices(ctx)
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(SubagentRuntime)
-  const controller = createSessionTestController(ctx, defaults)
+  const controller = await createSessionTestController(ctx, defaults)
   return { ctx, controller }
 }
 
@@ -70,12 +72,15 @@ describe('SessionController subagent catalog', () => {
         version: 0, childId: CHILD, childCreatedAt: 8, mode: 'continuable', label: 'worker',
       })
       let frame = await stream.next()
-      while (!frame.done && !(frame.value.type === 'projection' && frame.value.key === 'subagentCatalog'
-        && Array.isArray(frame.value.value) && frame.value.value.length === 1)) {
+      let catalog = frame.done || frame.value.type !== 'projection'
+        ? undefined : frame.value.changes.find(change => change.key === 'subagentCatalog')?.val
+      while (!frame.done && !(Array.isArray(catalog) && catalog.length === 1)) {
         frame = await stream.next()
+        catalog = frame.done || frame.value.type !== 'projection'
+          ? undefined : frame.value.changes.find(change => change.key === 'subagentCatalog')?.val
       }
-      expect(frame.value).toMatchObject({ type: 'projection', sessionId: PARENT, key: 'subagentCatalog',
-        value: [{ id: CHILD, createdAt: 8, mode: 'continuable', label: 'worker' }] })
+      expect(frame.value).toMatchObject({ type: 'projection', sessionId: PARENT })
+      expect(catalog).toMatchObject([{ id: CHILD, createdAt: 8, mode: 'continuable', label: 'worker' }])
     } finally {
       signal.abort()
       await stream.return?.()
@@ -159,9 +164,10 @@ describe('SessionController subagent catalog', () => {
   it('reads registered projections without a subagent provider or catalog key', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     installSessionReadTestServices(ctx)
-    const controller = createSessionTestController(ctx, defaults)
+    const controller = await createSessionTestController(ctx, defaults)
     const session = ctx.sessions.create(PARENT, { meta: { cwd: '/workspace' } })
     const expected = ctx.sessionProjections.snapshot(session)
     expect(expected.values.subagentCatalog).toBeUndefined()

@@ -20,6 +20,8 @@ export const zh = {
   'tokens.million': '{value}M',
   'tokens.total': '{value} tok',
   'loading.label': '正在加载子智能体…',
+  // Added by the backport with the English text; Cortex adds no new non-English copy.
+  'load.idle': 'Subagents not loaded',
   'load.error': '无法加载子智能体',
   'retry': '重试',
   'mode.oneShot': '一次性',
@@ -64,6 +66,7 @@ export const en: Record<SubagentKey, string> = {
   'tokens.million': '{value}M',
   'tokens.total': '{value} tok',
   'loading.label': 'Loading subagents…',
+  'load.idle': 'Subagents not loaded',
   'load.error': 'Unable to load subagents',
   'retry': 'Retry',
   'mode.oneShot': 'one-shot',

@@ -32,8 +32,9 @@ export async function prepareInstalledUpdateRuntime(manifest: string, sourceRoot
     const sourceHash = createHash('sha256').update(await readFile(join(sourceRoot, 'desktop-runtime.json'))).digest('hex')
     await writeFile(join(receipt, 'source.json'), `${JSON.stringify({ sourceHash, version: run.source.version })}\n`,
       { flag: 'wx', mode: 0o600, flush: true })
+    // The vendored Cordis package shares the scope but is versioned on its own, so it is never retagged.
     const releaseNames = new Set(source.sharedPackages.filter(entry => entry.version === run.source.version
-      && (entry.name === '@cortex/cortex' || entry.name.startsWith('@cortex/'))).map(entry => entry.name))
+      && entry.name.startsWith('@cortex/') && entry.name !== '@cortex/cordis').map(entry => entry.name))
     for (const version of run.versions) {
       const directory = join(run.root, version)
       await mkdir(directory)

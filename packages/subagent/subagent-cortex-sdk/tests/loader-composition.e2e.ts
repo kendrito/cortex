@@ -10,7 +10,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { type SessionEvent } from '@cortex/session'
@@ -31,6 +31,51 @@ async function jsonlFiles(dir: string): Promise<string[]> {
     return entry.isFile() && entry.name.endsWith('.jsonl') ? [path] : []
   }))
   return paths.flat()
+}
+
+/** What a smoke left behind when its parent persisted no Session, filled by {@link parentLogs}. */
+interface SmokeWorld {
+  missing?: string
+}
+
+/** Upper bound on the files {@link parentLogs} lists, so a large world cannot flood the error. */
+const WORLD_LISTING_LIMIT = 200
+
+async function allFiles(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true })
+  const paths = await Promise.all(entries.map(async (entry) => {
+    const path = join(dir, entry.name)
+    return entry.isDirectory() ? allFiles(path) : [path]
+  }))
+  return paths.flat()
+}
+
+/**
+ * Read the parent's Session logs, or record the smoke's world when `.sessions` is absent.
+ * A smoke can exit 0 without persisting a parent Session; its streams are then the only
+ * diagnostic, and {@link assertParentPersisted} reports them once the smoke returns.
+ * @param cwd - the smoke's isolated process cwd.
+ * @param world - receives every file under the cwd (relative, capped), whatever its extension.
+ * @returns the parent logs, or `undefined` when the parent persisted nothing.
+ */
+async function parentLogs(cwd: string, world: SmokeWorld): Promise<string[] | undefined> {
+  const root = join(cwd, '.sessions')
+  if (existsSync(root)) return jsonlFiles(root)
+  const files = (await allFiles(cwd)).map(path => relative(cwd, path)).sort()
+  const shown = files.slice(0, WORLD_LISTING_LIMIT)
+  const more = files.length > shown.length ? ` (+${files.length - shown.length} more)` : ''
+  world.missing = `files under cwd: ${shown.join(', ') || '(none)'}${more}`
+  return undefined
+}
+
+/**
+ * Fail with the smoke's streams when {@link parentLogs} found no parent Session.
+ * @param world - the record {@link parentLogs} filled during inspection.
+ * @param result - the smoke's captured streams.
+ */
+function assertParentPersisted(world: SmokeWorld, result: { stdout: string; stderr: string }): void {
+  if (world.missing === undefined) return
+  throw new Error(`the smoke exited 0 but the parent persisted no Session under .sessions (${world.missing}).\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`)
 }
 
 async function sessionEvents(log: string): Promise<SessionEvent[]> {
@@ -77,8 +122,9 @@ describe('SDK subagent routing and diagnostics through the production profile', 
     let childEvents: SessionEvent[] = []
     let parentResolvedRoutes: string[] = []
     let workspace = ''
+    const world: SmokeWorld = {}
     try {
-      const { stderr } = await runLoaderSmoke({
+      const smoke = await runLoaderSmoke({
         label: 'cortex-sdk-subagent cwd composition smoke',
         tempDirPrefix: 'cortex-sdk-subagent-cwd-e2e-',
         binScript: driver,
@@ -91,15 +137,15 @@ describe('SDK subagent routing and diagnostics through the production profile', 
         processTimeoutMs: 120_000,
         env: {
           ...child.env,
-          CORTEX_TEST_CHILD_DEFAULT_ROUTE: '1',
           CORTEX_TEST_PARENT_MODEL_RECORD: '.parent-model-routes',
         },
         inspect: async (cwd) => {
           // The child reports realpaths; canonicalize the temp workspace to match.
           workspace = realpathSync(cwd)
-          const parentLogs = await jsonlFiles(join(cwd, '.sessions'))
-          expect(parentLogs).toHaveLength(1)
-          events = await sessionEvents(parentLogs[0] as string)
+          const logs = await parentLogs(cwd, world)
+          if (logs === undefined) return
+          expect(logs).toHaveLength(1)
+          events = await sessionEvents(logs[0] as string)
           // The child runtime persists under its explicit isolated home.
           const childSessions = join(child.childHome, 'sessions')
           if (!existsSync(childSessions)) {
@@ -112,7 +158,8 @@ describe('SDK subagent routing and diagnostics through the production profile', 
           parentResolvedRoutes = (await readFile(join(cwd, '.parent-model-routes'), 'utf8')).trim().split('\n')
         },
       })
-      expect(stderr).not.toContain('UNHANDLED')
+      assertParentPersisted(world, smoke)
+      expect(smoke.stderr).not.toContain('UNHANDLED')
 
       expect(settlementText(events)).toEqual(['Its closing message:', `child route: mock/mock-routed/max/777; cwd: ${workspace}`])
       expect(parentResolvedRoutes).toContain('mock/mock-routed')
@@ -137,11 +184,47 @@ describe('SDK subagent routing and diagnostics through the production profile', 
     // LOADER_SMOKE_TEST_TIMEOUT_MS's margin over the default window.
   }, 135_000)
 
+  it('rejects effort-only delegation before launching an SDK child', async () => {
+    const child = await childLaunch()
+    const world: SmokeWorld = {}
+    try {
+      const smoke = await runLoaderSmoke({
+        label: 'cortex-sdk-subagent effort-only rejection',
+        tempDirPrefix: 'cortex-sdk-subagent-effort-only-',
+        binScript: driver,
+        libBinScript: driver,
+        configPath,
+        tsconfigPath: repoTsconfig,
+        processTimeoutMs: 120_000,
+        env: { ...child.env, CORTEX_TEST_CHILD_EFFORT_ONLY: '1' },
+        inspect: async (cwd) => {
+          const logs = await parentLogs(cwd, world)
+          if (logs === undefined) return
+          expect(logs).toHaveLength(1)
+          const events = await sessionEvents(logs[0]!)
+          const results = events.filter(event => event.type === 'tool/result')
+          expect(results).toHaveLength(1)
+          expect(results[0]!.data.message.isError).toBe(true)
+          expect(results[0]!.data.message.content).toEqual([{
+            type: 'text',
+            text: 'Error: child LLM `reasoning_effort` requires both `provider` and `model`; supply both or omit all three fields',
+          }])
+          expect(events.some(event => event.type === 'subagent/catalog')).toBe(false)
+          expect(existsSync(join(child.childHome, 'sessions'))).toBe(false)
+        },
+      })
+      assertParentPersisted(world, smoke)
+    } finally {
+      await rm(child.childHome, { recursive: true, force: true })
+    }
+  }, 135_000)
+
   it('presents the child error diagnostic separately from partial output', async () => {
     const child = await childLaunch(true)
     let events: SessionEvent[] = []
+    const world: SmokeWorld = {}
     try {
-      const { stderr } = await runLoaderSmoke({
+      const smoke = await runLoaderSmoke({
         label: 'cortex-sdk-subagent diagnostic composition smoke',
         tempDirPrefix: 'cortex-sdk-subagent-diagnostic-e2e-',
         binScript: driver,
@@ -151,12 +234,14 @@ describe('SDK subagent routing and diagnostics through the production profile', 
         processTimeoutMs: 120_000,
         env: child.env,
         inspect: async (cwd) => {
-          const parentLogs = await jsonlFiles(join(cwd, '.sessions'))
-          expect(parentLogs).toHaveLength(1)
-          events = await sessionEvents(parentLogs[0] as string)
+          const logs = await parentLogs(cwd, world)
+          if (logs === undefined) return
+          expect(logs).toHaveLength(1)
+          events = await sessionEvents(logs[0] as string)
         },
       })
-      expect(stderr).not.toContain('UNHANDLED')
+      assertParentPersisted(world, smoke)
+      expect(smoke.stderr).not.toContain('UNHANDLED')
       expect(settlementText(events)).toEqual([
         'Its closing message:',
         'partial child loader answer',

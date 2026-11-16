@@ -37,7 +37,6 @@
     "@cortex/subagent": "workspace:*",
     "@cortex/tools": "workspace:*",
     "@cortex/cordis": "workspace:~",
-    "@cortex/session-projection": "workspace:*",
     "@cortex/working-directory": "workspace:*"
   },
   "devDependencies": {

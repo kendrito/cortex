@@ -4,6 +4,7 @@ import type { Context } from '@cortex/cordis'
 import { parseInspectorClientBootstrap } from '../shared/bridge/control-codec.ts'
 import { createInspectorService, type InspectorService as SharedInspectorService } from '../shared/service.ts'
 import { publishCordisTree } from './inspection/cordis.ts'
+import { maxStatePayloadBytes } from '../shared/bridge/buffer.ts'
 import { startInspectorClient } from './bridge/controller.ts'
 
 export type { CordisRuntimeTreeReader } from '../shared/cordis/reader.ts'
@@ -54,7 +55,7 @@ export async function apply(ctx: Context): Promise<void> {
     try {
       disposers.push(publishCordisTree(ctx, source, {
         maxNodes: bootstrap.maxCordisNodes,
-        maxBytes: bootstrap.maxFrameBytes - 4_096,
+        maxBytes: maxStatePayloadBytes(bootstrap.maxFrameBytes),
       }))
       disposers.push(ctx.provide('inspector', createInspectorService(source)))
     } catch (error) {

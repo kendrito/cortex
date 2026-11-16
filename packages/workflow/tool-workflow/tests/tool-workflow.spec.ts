@@ -5,7 +5,7 @@ import SystemPrompt from '@cortex/system-prompt'
 import ToolRuntime, { TOOL_ABORTED_BEFORE_DISPATCH } from '@cortex/tools'
 import type { ToolExecutionResult, ToolExecutionToken } from '@cortex/tools'
 import type { Agent } from '@cortex/agent'
-import { unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { createInboxStub, provideWorkingDirectoryFixture, unsupportedModel } from '@cortex/agent-loop-testkit'
 import { WorkflowRunId, WorkflowEngine } from '@cortex/workflow'
 import type {
   WorkflowAgentEndInfo, WorkflowAgentInfo, WorkflowResult, WorkflowRun,
@@ -477,6 +477,7 @@ describe('cortex-tool-workflow', () => {
       onTestFinished(async () => { await ctx.fiber.dispose() })
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(ToolRuntime)
+      await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(AgentRegistry)
       await ctx.plugin(LocalJobRegistry)
       await ctx.plugin(ToolTasks)
@@ -485,7 +486,7 @@ describe('cortex-tool-workflow', () => {
       const engine = ctx.workflowEngine as StubEngine
       const session = Session.create(SessionId('caller'))
       const parent: Agent = {
-        id: session.id, options: {}, session, inbox: unsupportedInbox(), status: 'idle', ctx,
+        id: session.id, options: {}, session, model: unsupportedModel(), inbox: createInboxStub(), status: 'idle', ctx,
         send: () => {}, followup: () => {}, steer: () => {}, inject: () => {}, cancel: () => {},
         runMaintenance: task => task(new AbortController().signal), whenIdle: () => Promise.resolve(),
       }
@@ -538,9 +539,16 @@ describe('cortex-tool-workflow', () => {
       const settled = jobs.get(job.id, parent.id)
       expect(settled.detail).toBe('4 agents')
       expect(settled.progress).toBeUndefined()
-      const read = jobs.read(job.id, parent.id)
-      expect(read.result).toContain('workflow "audit" completed (4 agents)')
-      expect(read.result).toContain('"findings": 2')
+      const read = await ctx.tools.execute({
+        signal: testToolSignal,
+        callId: ToolCallId('call-settled-read'),
+        name: 'job_output',
+        arguments: { job_id: 'workflow-1' },
+        agent: parent,
+      })
+      const readText = (read.content[0] as { text: string }).text
+      expect(readText).toContain('workflow "audit" completed (4 agents)')
+      expect(readText).toContain('"findings": 2')
       expect(engine.disposed).toBe(1)
       // The durable session record still brackets the background run.
       expect(session.snapshotEvents().map(event => event.type)).toEqual([
@@ -648,7 +656,11 @@ describe('cortex-tool-workflow', () => {
       onTestFinished(async () => { await ctx.fiber.dispose() })
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(ToolRuntime)
+      // SubagentRuntime injects workingDirectory and sessionProjections and registers its units in
+      // Service.init; the registry precedes AgentRegistry, which also injects it.
+      provideWorkingDirectoryFixture(ctx)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(AgentRegistry)
       await ctx.plugin(SubagentRuntime)
       ctx.subagents.registerProvider({
         name: 'spawn',
@@ -680,10 +692,11 @@ describe('cortex-tool-workflow', () => {
       onTestFinished(async () => { await ctx.fiber.dispose() })
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(ToolRuntime)
+      provideWorkingDirectoryFixture(ctx)
+      await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(AgentRegistry)
       await ctx.plugin(LocalJobRegistry)
       await ctx.plugin(ToolTasks)
-      await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(SubagentRuntime)
       ctx.subagents.registerProvider({
         name: 'spawn',
@@ -696,7 +709,7 @@ describe('cortex-tool-workflow', () => {
       await ctx.plugin(toolWorkflow, {})
       const session = Session.create(SessionId('caller'))
       const parent: Agent = {
-        id: session.id, options: {}, session, inbox: unsupportedInbox(), status: 'idle', ctx,
+        id: session.id, options: {}, session, model: unsupportedModel(), inbox: createInboxStub(), status: 'idle', ctx,
         send: () => {}, followup: () => {}, steer: () => {}, inject: () => {}, cancel: () => {},
         runMaintenance: task => task(new AbortController().signal), whenIdle: () => Promise.resolve(),
       }
@@ -716,7 +729,14 @@ describe('cortex-tool-workflow', () => {
       expect(jobs.get(jobId, parent.id).detail).toBe('0 agents')
       const ring = jobs.readAt(jobId, 0, parent.id).chunks.map(chunk => chunk.text).join('')
       expect(ring).toContain('halfway')
-      expect(jobs.read(jobId, parent.id).result).toContain('"ok": true')
+      const read = await ctx.tools.execute({
+        signal: testToolSignal,
+        callId: ToolCallId('call-ptc-settled-read'),
+        name: 'job_output',
+        arguments: { job_id: jobId },
+        agent: parent,
+      })
+      expect((read.content[0] as { text: string }).text).toContain('"ok": true')
     }, 15_000)
   })
 })

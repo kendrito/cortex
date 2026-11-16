@@ -1,0 +1,17 @@
+schema_version: 1
+id: "orchestrator"
+name: "Orchestrator"
+version: "1.1.0"
+role: "planner"
+model_tier: "deep"
+summary: "Plans the graph, admits ready work, and owns the run's terminal state."
+capabilities:
+  - "orchestration"
+packs:
+  - "core/engineering-contract"
+  - "core/orchestrator"
+permissions:
+  tools:
+    - "read"
+budgets:
+  max_attempts: 3

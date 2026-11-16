@@ -48,12 +48,13 @@ const AUTO_PARENT_ADJUST = 'AUTO_PARENT_ADJUST'
 /** Identify the one-shot Auto Review request and check its request-only outer input. */
 function isAutoReviewRequest(options: GenerateOptions): boolean {
   if (options.system?.startsWith('REVIEW_POLICY\n') !== true) return false
-  expect(options.messages).toHaveLength(1)
-  const message = options.messages[0]
-  expect(message).toMatchObject({ role: 'user', content: [{ type: 'text' }] })
-  expect(message?.content).toHaveLength(1)
-  expect(message).not.toHaveProperty('id')
-  expect(message).not.toHaveProperty('source')
+  expect(options.messages.length).toBeGreaterThanOrEqual(2)
+  for (const message of options.messages) {
+    expect(message).toMatchObject({ role: 'user', content: [{ type: 'text' }] })
+    expect(message.content).toHaveLength(1)
+    expect(message).not.toHaveProperty('id')
+    expect(message).not.toHaveProperty('source')
+  }
   return true
 }
 
@@ -151,21 +152,19 @@ interface ChildScriptState {
   phase: number
 }
 
-/** Parse the fixed review request sections emitted by the production plugin. */
+/** Parse the history items and pending action emitted by the production plugin. */
 function childReviewSections(options: GenerateOptions): Record<string, unknown> {
-  const block = options.messages[0]?.content[0]
-  if (block?.type !== 'text') throw new Error('shipped child review request has no text body')
-  const labels = ['ENVIRONMENT', 'PROJECT_INSTRUCTIONS', 'FILTERED_HISTORY', 'PENDING_ACTION'] as const
-  const sections: Record<string, unknown> = {}
-  for (const [index, label] of labels.entries()) {
-    const prefix = `${label}\n`
-    const start = block.text.indexOf(prefix)
-    if (start < 0) throw new Error(`shipped child review request is missing ${label}`)
-    const next = labels[index + 1]
-    const end = next === undefined ? block.text.length : block.text.indexOf(`\n\n${next}\n`, start)
-    sections[label] = JSON.parse(block.text.slice(start + prefix.length, end)) as unknown
+  const items = options.messages.slice(1).map((message) => {
+    const block = message.content[0]
+    if (block?.type !== 'text') throw new Error('shipped child review message has no text body')
+    return JSON.parse(block.text) as Record<string, unknown>
+  })
+  const call = items.at(-1)
+  if (call?.kind !== 'tool-call') throw new Error('shipped child review request does not end with its pending call')
+  return {
+    FILTERED_HISTORY: items.slice(0, -1).filter(item => item.kind !== 'tool-schema'),
+    PENDING_ACTION: { name: call.name, arguments: JSON.parse(call.arguments as string) as Record<string, unknown> },
   }
-  return sections
 }
 
 /** One native tool-call completion in the provider-neutral stream vocabulary. */
@@ -486,6 +485,7 @@ const EXPECTED_TOOLS = [
   'job_list',
   'job_output',
   'list_agents',
+  'list_subagent_models',
   'present',
   'read',
   'read_image',
@@ -732,7 +732,8 @@ it('routes one browser-authored Auto request through the same model and asks the
     .filter(block => block.type === 'text')
     .map(block => block.text)
     .join('') ?? ''
-  expect(reviewInput).toContain('PENDING_ACTION')
+  expect(reviewInput).toContain('ENVIRONMENT')
+  expect(reviewInput).toContain('"kind": "tool-schema"')
   expect(reviewInput).toContain(requestId)
   expect(reviewInput).toContain(targetPath)
   expect(approvalReasons).toEqual([`Auto review denied tool "bash": ${AUTO_RAW_REASON}`])
@@ -753,7 +754,7 @@ it('routes one browser-authored Auto request through the same model and asks the
     event.type === 'tool/result'
       && event.data.message.toolCallId === AUTO_CALL_ID
   ))
-  expect(result?.data.error).toBeUndefined()
+  expect(result?.data.error).toEqual({ name: 'ApprovalError', code: 'APPROVAL_REJECTED' })
   const durableModelResult = JSON.stringify(result?.data.message)
   expect(durableModelResult).toContain('the user rejected tool \\"bash\\"')
   expect(durableModelResult).not.toContain('direct user authorized inspection only')
@@ -930,11 +931,11 @@ it('reviews one-shot, continuable, and cold-resumed in-process child calls indep
       return found
     }
     expect(historyRole(review('subagent_one_shot', AUTO_PARENT_ONE_SHOT), AUTO_PARENT_ONE_SHOT))
-      .toBe('human-instruction')
+      .toBe('user-instruction')
     expect(historyRole(review('subagent', AUTO_PARENT_CONTINUABLE), AUTO_PARENT_CONTINUABLE))
-      .toBe('human-instruction')
+      .toBe('user-instruction')
     expect(historyRole(review('send_message', AUTO_PARENT_ADJUST), AUTO_PARENT_ADJUST))
-      .toBe('human-instruction')
+      .toBe('user-instruction')
     expect(historyRole(review('bash', AUTO_CHILD_ONE_SHOT), AUTO_CHILD_ONE_SHOT))
       .toBe('direct-parent-instruction')
     expect(historyRole(review('bash', AUTO_CHILD_CONTINUABLE), AUTO_CHILD_CONTINUABLE))

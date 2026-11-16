@@ -762,6 +762,43 @@ describe('LocalTerminalHandle on Windows', () => {
     expect(inspector.groups).toEqual([])
   })
 
+  it('ends the node-pty conout reader once after a natural exit, and never on other platforms', async () => {
+    const withReader = (dispose: () => void): FakePty => Object.assign(new FakePty(), { _agent: { _conoutSocketWorker: { dispose } } })
+    const dispose = vi.fn()
+    const pty = withReader(dispose)
+    const handle = new LocalTerminalHandle(pty.asPty(), new FakeInspector(), 10, win32)
+    expect(dispose).not.toHaveBeenCalled()
+    pty.emitExit(0)
+    await expect(handle.done).resolves.toEqual({ exitCode: 0, signal: null })
+    await handle.terminate()
+    expect(dispose).toHaveBeenCalledTimes(1)
+
+    const posixDispose = vi.fn()
+    const posix = withReader(posixDispose)
+    const posixHandle = new LocalTerminalHandle(posix.asPty(), new FakeInspector(), 10, 'linux')
+    posix.emitExit(0)
+    await posixHandle.done
+    expect(posixDispose).not.toHaveBeenCalled()
+  })
+
+  it('keeps the exit outcome when the conout reader is missing, malformed, or throws', async () => {
+    const shapes: unknown[] = [
+      undefined,
+      null,
+      {},
+      { _conoutSocketWorker: null },
+      { _conoutSocketWorker: {} },
+      { _conoutSocketWorker: { dispose: 'no' } },
+      { _conoutSocketWorker: { dispose: () => { throw new Error('reader already ended') } } },
+    ]
+    for (const agent of shapes) {
+      const pty = agent === undefined ? new FakePty() : Object.assign(new FakePty(), { _agent: agent })
+      const handle = new LocalTerminalHandle(pty.asPty(), new FakeInspector(), 10, win32)
+      pty.emitExit(3)
+      await expect(handle.done).resolves.toEqual({ exitCode: 3, signal: null })
+    }
+  })
+
   it('rejects SIGTSTP and SIGHUP as unavailable on Windows', async () => {
     const handle = new LocalTerminalHandle(new FakePty().asPty(), new FakeInspector(), 10, win32)
     await expect(handle.signalForeground('SIGTSTP')).rejects.toThrow('unsupported on Windows')

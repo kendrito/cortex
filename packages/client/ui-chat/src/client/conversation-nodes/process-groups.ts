@@ -10,7 +10,7 @@ import { hasAssistantReplyContent } from '../contract/assistant-content.ts'
 import { isVisibleChatNode } from '../contract/chat-visibility.ts'
 import { processActivity } from './process-activity.ts'
 
-const INDEPENDENT = new Set(['user', 'steering', 'turn-trigger', 'model-retry', 'turn-error', 'turn-max-tokens', 'turn-tail'])
+const INDEPENDENT = new Set(['user', 'steering', 'turn-trigger', 'model-retry', 'turn-error', 'turn-max-tokens', 'turn-tail', 'question-reply'])
 type ProcessInput = ConversationGroupInput<ChatConversationViewNode>
 
 function turnOf(node: ChatNode): number | undefined {
@@ -166,7 +166,7 @@ class TurnGroups {
         flush(true)
         emit(key, { kind: 'node', key })
       } else if (node.kind === 'turn-process') {
-        // A coalesced opening reply can sort before the control that folds its group.
+        // Members that sort before the control keep it at the head of their group.
         emit(pending[0]?.key ?? key, { kind: 'node', key })
       } else if (node.kind === 'assistant-step') {
         if (reasoning(node)) pending.push({ kind: 'node', key, groupPart: 'reasoning' })

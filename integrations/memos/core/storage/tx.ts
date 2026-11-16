@@ -8,16 +8,15 @@
  *   - `chunkIn` for IN (?, ?, ?) queries where the argument list is dynamic.
  */
 
-import type BetterSqlite3 from "better-sqlite3";
-
 import { rootLogger } from "../logger/index.js";
+import type { SqliteError } from "./sqlite.js";
 import type { StorageDb } from "./types.js";
 
 const log = rootLogger.child({ channel: "storage" });
 
 /**
  * Retry a function a few times if SQLite reports SQLITE_BUSY. This should be
- * rare (better-sqlite3 is synchronous inside a process) but it can happen if
+ * rare (SQLite access is synchronous inside a process) but it can happen if
  * another process (e.g. the viewer reading a WAL snapshot) temporarily holds
  * a lock longer than `busy_timeout`.
  */
@@ -49,7 +48,7 @@ export function withRetry<T>(
 }
 
 function spinFor(ms: number): void {
-  // Intentionally synchronous: the surrounding better-sqlite3 API is too.
+  // Intentionally synchronous: the surrounding SQLite API is too.
   const end = Date.now() + ms;
   while (Date.now() < end) {
     /* busy-wait; fine for < 50ms */
@@ -141,6 +140,9 @@ function sanitizeName(s: string): string {
 
 // ─── Type guards ──────────────────────────────────────────────────────────────
 
-export function isBetterSqliteError(err: unknown): err is BetterSqlite3.SqliteError {
-  return err instanceof Error && typeof (err as { code?: string }).code === "string";
+/** An engine error, its `code` a SQLite result-code name (`SQLITE_BUSY`, ...). */
+export function isSqliteError(err: unknown): err is SqliteError {
+  if (!(err instanceof Error)) return false;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === "string" && code.startsWith("SQLITE_");
 }

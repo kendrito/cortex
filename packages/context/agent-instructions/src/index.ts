@@ -12,10 +12,10 @@
 import type {} from '@cortex/working-directory'
 import type { Context } from '@cortex/cordis'
 import { isDeepStrictEqual } from 'node:util'
+import { parsePatch, PatchParseError } from '@cortex/fs-patch'
 import type { Agent, PreStepDecision } from '@cortex/agent'
 import { createUserMessage } from '@cortex/llm'
 import type { Session, UserMessage } from '@cortex/session'
-import type {} from '@cortex/session-projection'
 import type { ToolExecution, ToolExecutionResult, ToolExecutionToken } from '@cortex/tools'
 import { Config, resolveConfig, workspaceBaselineIdentity, type ResolvedConfig } from './config.ts'
 import { findProjectRoot, loadBaselineInstructionSet } from './files.ts'
@@ -32,7 +32,7 @@ import type { AgentInstructionChange } from './render.ts'
 
 export { Config, name }
 /** Services required by workspace instruction projection. */
-export const inject = ['sessionProjections', 'workingDirectory']
+export const inject = ['agents', 'workingDirectory']
 export {
   discoverBaselineInstructionFiles,
   loadBaselineInstructions,
@@ -74,12 +74,40 @@ function sameContextPayload(left: UserMessage, right: UserMessage): boolean {
 
 const FILE_TOUCH_TOOL_NAMES = new Set(['read', 'write', 'edit'])
 
-function filePathFromExecution(exec: ToolExecution): string | undefined {
-  if (!FILE_TOUCH_TOOL_NAMES.has(exec.name)) return undefined
-  if (typeof exec.arguments !== 'object' || exec.arguments === null) return undefined
-  if (!('file_path' in exec.arguments) || typeof exec.arguments.file_path !== 'string') return undefined
+/** Tool whose `input` patch names the files it touches. */
+const PATCH_TOOL_NAME = 'apply_patch'
+
+/**
+ * Files an `apply_patch` call leaves in place: added and updated files and
+ * move destinations, read with the tool's own parser. Deleted files and move
+ * sources no longer exist; a patch the parser rejects touched nothing.
+ */
+function patchFilePaths(input: unknown): string[] {
+  if (typeof input !== 'string') return []
+  let operations
+  try {
+    operations = parsePatch(input)
+  } catch (error: unknown) {
+    if (error instanceof PatchParseError) return []
+    /* v8 ignore next -- parsePatch throws only PatchParseError for any string input. */
+    throw error
+  }
+  const paths: string[] = []
+  for (const operation of operations) {
+    if (operation.kind === 'delete') continue
+    const path = (operation.kind === 'update' ? operation.moveTo ?? operation.path : operation.path).trim()
+    if (path.length > 0 && !paths.includes(path)) paths.push(path)
+  }
+  return paths
+}
+
+function filePathsFromExecution(exec: ToolExecution): string[] {
+  if (typeof exec.arguments !== 'object' || exec.arguments === null) return []
+  if (exec.name === PATCH_TOOL_NAME) return 'input' in exec.arguments ? patchFilePaths(exec.arguments.input) : []
+  if (!FILE_TOUCH_TOOL_NAMES.has(exec.name)) return []
+  if (!('file_path' in exec.arguments) || typeof exec.arguments.file_path !== 'string') return []
   const filePath = exec.arguments.file_path.trim()
-  return filePath.length > 0 ? filePath : undefined
+  return filePath.length > 0 ? [filePath] : []
 }
 
 export function apply(ctx: Context, config: Config): void {
@@ -286,10 +314,7 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   const stepIsOpen = (session: Session): boolean => {
-    const boundary = ctx.sessionProjections.stateOf(session, 'turnBoundary')
-    if (boundary === undefined) {
-      throw new Error('agent-instructions requires the turnBoundary session projection')
-    }
+    const boundary = ctx.agents.turnBoundaryOf(session)
     return boundary.openTurnStartSeq !== null
       && boundary.lastStepBoundary?.kind === 'start'
       && boundary.lastStepBoundary.seq > boundary.openTurnStartSeq
@@ -346,8 +371,7 @@ export function apply(ctx: Context, config: Config): void {
     const touches = executionTouches.get(exec.token) ?? []
     executionTouches.delete(exec.token)
     if (!result.isError && exec.agent !== undefined && !exec.signal.aborted) {
-      const ownPath = filePathFromExecution(exec)
-      if (ownPath !== undefined) touches.push({ agent: exec.agent, path: ownPath })
+      for (const ownPath of filePathsFromExecution(exec)) touches.push({ agent: exec.agent, path: ownPath })
     }
     if (exec.parent !== undefined) {
       if (touches.length > 0) {

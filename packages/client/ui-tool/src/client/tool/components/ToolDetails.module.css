@@ -26,6 +26,16 @@
   border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
 
+/* Tight rows for recorded entity lists (data-compact). Kept above the
+   inspect rules so the inspect button's reserved end padding still wins. */
+.root[data-compact] > .list > .item {
+  padding: 6px 10px;
+}
+
+.root[data-compact] .caption {
+  padding: 6px 10px 4px;
+}
+
 .root[data-inspect]:not([data-caption]) > .list > .item,
 .root[data-inspect]:not([data-caption]) .empty,
 .root[data-inspect] .caption {

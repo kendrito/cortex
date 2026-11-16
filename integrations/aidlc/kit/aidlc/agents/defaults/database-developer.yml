@@ -1,0 +1,30 @@
+schema_version: 1
+id: "database-developer"
+name: "Database developer"
+version: "1.1.0"
+role: "implementer"
+model_tier: "balanced"
+summary: "Implements schema and migration changes inside its declared scope."
+capabilities:
+  - "database"
+  - "sql"
+packs:
+  - "core/engineering-contract"
+  - "core/developer"
+  - "database/idioms"
+permissions:
+  tools:
+    - "read"
+    - "write"
+    - "run-tests"
+    - "search"
+  write_scope:
+    - "db/**"
+    - "migrations/**"
+  shares_scope_with:
+    - "integrator"
+  deny:
+    - "**/*.env"
+    - "**/secrets/**"
+budgets:
+  max_attempts: 3

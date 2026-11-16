@@ -1,6 +1,6 @@
 {
   "name": "@cortex/session-log-export",
-  "description": "Web Session-log export command and shared download dialog",
+  "description": "Web Session-log ZIP export and Session Markdown copy",
   "version": "0.2.0-rc.2.cortex.3",
   "publishConfig": {
     "access": "public"
@@ -56,6 +56,7 @@
     "@cortex/client-store": "workspace:*",
     "@cortex/client-ui-commands": "workspace:*",
     "@cortex/client-ui-conversation": "workspace:*",
+    "@cortex/client-ui-layout": "workspace:*",
     "@cortex/client-ui-message-feedback": "workspace:*",
     "@cortex/client-ui-primitives": "workspace:*",
     "@cortex/client-ui-renderer": "workspace:*",
@@ -74,6 +75,7 @@
         "@cortex/client-locale",
         "@cortex/client-ui-commands",
         "@cortex/client-ui-conversation",
+        "@cortex/client-ui-layout",
         "@cortex/client-ui-renderer",
         "@cortex/client-ui-session"
       ],

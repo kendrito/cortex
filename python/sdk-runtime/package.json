@@ -43,6 +43,7 @@
     "@cortex/cordis-host-runner": "workspace:*",
     "@cortex/credentials": "workspace:*",
     "@cortex/deepseek-account": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/fs": "workspace:*",
     "@cortex/fs-local": "workspace:*",
     "@cortex/fs-observation-policy": "workspace:*",
@@ -74,6 +75,15 @@
     "@cortex/sandbox": "workspace:*",
     "@cortex/sandbox-local": "workspace:*",
     "@cortex/sandbox-policy": "workspace:*",
+    "@cortex/schedule": "workspace:*",
+    "@cortex/util-workspace-path": "workspace:*",
+    "@cortex/native-command": "workspace:*",
+    "@cortex/file-reference": "workspace:*",
+    "@cortex/client-file-upload": "workspace:*",
+    "@cortex/api-gateway": "workspace:*",
+    "@cortex/agent-default-model": "workspace:*",
+    "@cortex/api-session-controller": "workspace:*",
+    "@cortex/workspace": "workspace:*",
     "@cortex/scope": "workspace:*",
     "@cortex/sdk-jsonrpc-server": "workspace:*",
     "@cortex/sdk-protocol": "workspace:*",
@@ -137,6 +147,7 @@
     "@cortex/util-values": "workspace:*",
     "@cortex/workflow": "workspace:*",
     "@cortex/workflow-ptc": "workspace:*",
+    "@cortex/working-directory": "workspace:*",
     "@cortex/schemastery": "workspace:~"
   }
 }

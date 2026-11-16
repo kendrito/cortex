@@ -83,7 +83,8 @@ describe('operator-driven packaging entry', () => {
       CORTEX_DESKTOP_WINDOWS_TOKEN_PIN: 'pin', CORTEX_DESKTOP_WINDOWS_KEY_CONTAINER: 'container',
       DEEPSEEK_API_KEY: 'llm', DOWNLOAD_TEST_COS_SECRET_KEY: 'cos', NODE_OPTIONS: 'preload', NODE_PATH: 'injected' }))
       .toEqual({ CORTEX_DESKTOP_TARGET_PLATFORM: 'win32', PATH: 'tool-path', CORTEX_DESKTOP_WINDOWS_TOKEN_PIN: 'pin',
-        CORTEX_DESKTOP_WINDOWS_KEY_CONTAINER: 'container', CORTEX_DESKTOP_UNSIGNED: '0', ELECTRON_BUILDER_7Z_FILTER: 'BCJ' })
+        CORTEX_DESKTOP_WINDOWS_KEY_CONTAINER: 'container', CORTEX_DESKTOP_UNSIGNED: '0', CORTEX_DESKTOP_DIRECTORY: '0',
+        ELECTRON_BUILDER_7Z_FILTER: 'BCJ' })
   })
 
   it('checks without confirmation or allocating a packaging directory', async () => {

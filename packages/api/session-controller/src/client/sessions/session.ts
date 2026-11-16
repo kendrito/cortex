@@ -3,7 +3,7 @@
 import type { Context } from '@cortex/cordis'
 import type { InboxState, InboxTarget } from '@cortex/agent/types'
 import { randomUUID } from '@cortex/util-crypto'
-import type { AttachmentIdType, FileAttachmentRef, ImageAttachmentRef } from '@cortex/attachment'
+import type { FileAttachmentRef, ImageAttachmentRef } from '@cortex/attachment'
 import type { SubagentAddress } from '@cortex/subagent/client'
 import type { MessageId } from '@cortex/llm/brand'
 import type { UserMessage } from '@cortex/llm/types'
@@ -316,15 +316,15 @@ export class Session implements SessionFace {
 
   /**
    * Resolve one image referenced by this session into browser-consumable bytes.
-   * @param attachmentId - opaque id found in the folded session log.
-   * @returns the authenticated reference and decoded bytes.
+   * @param attachment - complete image reference from the folded session log.
+   * @returns the supplied reference after storage verification, and decoded bytes.
    */
   async readAttachment(
-    attachmentId: AttachmentIdType,
+    attachment: ImageAttachmentRef,
   ): Promise<RemoteResult<{ attachment: ImageAttachmentRef; data: Uint8Array }>> {
     const result = await this.remote.session.attachment({
       sessionId: this.sessionId,
-      attachmentId,
+      attachment,
     })
     if (!result.ok) return result
     const binary = atob(result.value.data)

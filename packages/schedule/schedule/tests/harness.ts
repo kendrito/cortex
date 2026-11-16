@@ -1,7 +1,8 @@
 /** Host Schedule tests use real domain storage and an explicit Session resolver. */
+import SessionProjectionRegistry from '@cortex/session-projection'
 import { Context, Service } from '@cortex/cordis'
 import AgentRegistry, { type Agent } from '@cortex/agent'
-import { unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, unsupportedInbox } from '@cortex/agent-loop-testkit'
 import type { UserMessage } from '@cortex/llm'
 import SessionStore, { SessionId } from '@cortex/session'
 import Storage, { type KvUnit, type KvUnitDescriptor, type StorageBackend } from '@cortex/storage'
@@ -27,6 +28,7 @@ export function gatedScheduleBackend(
   traps: {
     putRecord?: (table: string, key: string) => Promise<void> | undefined
     deleteRecord?: (table: string, key: string) => Promise<void> | undefined
+    deleteRecords?: (table: string, keys: readonly string[]) => Promise<void> | undefined
   } = {},
 ): StorageBackend {
   const memory = new MemoryStorageBackend(pool)
@@ -47,6 +49,10 @@ export function gatedScheduleBackend(
             await traps.deleteRecord?.(table, key)
             await unit.deleteRecord(table, key)
           },
+          deleteRecords: async (table, keys) => {
+            await traps.deleteRecords?.(table, keys)
+            await unit.deleteRecords(table, keys)
+          },
           setGlobal: value => unit.setGlobal(value),
           close: () => unit.close(),
           ...(backup === undefined ? {} : { backupRecord: backup }),
@@ -66,11 +72,13 @@ export async function harness(options: {
   pool?: MemoryMediaPool
   backend?: StorageBackend
   direct?: true
+  sessionController?: false
   config?: Config
 } = {}) {
   const ctx = new Context()
   options.onContext?.(ctx)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
@@ -86,7 +94,7 @@ export async function harness(options: {
     return async () => { await facility.closeAll(); unmount() }
   })
   const resolve = vi.fn<Context['sessionController']['resolveAgent']>(async () => { throw new Error('missing Session') })
-  ctx.provide('sessionController', { resolveAgent: resolve } as never)
+  if (options.sessionController !== false) ctx.provide('sessionController', { resolveAgent: resolve } as never)
   const flush = vi.fn(async () => {})
   ctx.on('session/flush', flush)
   // This fixture supplies flush behavior above; Schedule does not invoke persistence methods directly.
@@ -100,7 +108,14 @@ export async function harness(options: {
   } else {
     fiber = await ctx.plugin(ScheduleService, options.config)
   }
-  return { ctx, service: ctx.schedule, pool, resolve, flush, fiber }
+  const resolveAgent = async (sessionId: SessionId): Promise<Agent> => {
+    const controller = ctx.get('sessionController')
+    if (controller === undefined) throw new Error('schedule: no Session activation provider')
+    const result = await controller.resolveAgent(sessionId)
+    if ('error' in result) throw result.error
+    return result.agent
+  }
+  return { ctx, service: ctx.schedule, pool, resolve, resolveAgent, flush, fiber }
 }
 
 /**
@@ -123,7 +138,8 @@ export interface HarnessAgent extends Agent {
 export function agentFor(ctx: Context, id = 'original'): HarnessAgent {
   const session = ctx.sessions.create(SessionId(id))
   return {
-    id: session.id, session, ctx: ctx.extend(), options: {}, status: 'idle', inbox: unsupportedInbox(),
+    id: session.id, session, ctx: ctx.extend(), options: {}, status: 'idle', model: unsupportedModel(),
+    inbox: unsupportedInbox(),
     send() {}, followup: vi.fn<(message: UserMessage) => void>(), steer() {}, inject() {}, cancel() {},
     whenIdle: async () => {}, runMaintenance: operation => operation(new AbortController().signal),
   }

@@ -11,7 +11,7 @@
 
 import type { Agent, AgentOptions } from '@cortex/agent'
 import type { Branded } from '@cortex/brand'
-import type { ContentBlock, MessageId } from '@cortex/llm'
+import type { ContentBlock, MessageId, ReasoningEffortId } from '@cortex/llm'
 import type { SessionEvent, SessionId } from '@cortex/session'
 import type { ObjectJsonSchema, ToolRestriction } from '@cortex/tools'
 
@@ -129,6 +129,17 @@ export interface SubagentCapabilities {
 }
 
 /**
+ * Child Agent overrides as a delegation caller states them. Unlike
+ * {@link AgentOptions}, `reasoningEffort` may be present and `undefined`: an
+ * explicit route that names no effort clears the parent's or configured effort
+ * so the selected model resolves its own default. The manager strips the
+ * undefined key before any option reaches Agent creation or a backend.
+ */
+export type ChildAgentOptions = Omit<AgentOptions, 'reasoningEffort'> & {
+  reasoningEffort?: ReasoningEffortId | undefined
+}
+
+/**
  * Task and optional capabilities supplied to a backend. startActivation carries
  * these fields in request while owning its label, cancellation, and delivery
  * policy separately.
@@ -158,9 +169,10 @@ export interface SubagentStartRequest {
    * overrides. Requires {@link SubagentCapabilities.agentOptions}; in-process
    * providers merge them over the parent Agent's options when they create the
    * child, while the CORTEX SDK provider merges them over its instance defaults
-   * before initializing the separate child runtime.
+   * before initializing the separate child runtime. An explicit undefined
+   * `reasoningEffort` clears the inherited effort (see {@link ChildAgentOptions}).
    */
-  readonly agentOptions?: AgentOptions
+  readonly agentOptions?: ChildAgentOptions
   /**
    * Object-rooted JSON Schema within `assertObjectJsonSchema`'s enforced subset. Start rejects
    * unsupported schemas or providers without the capability. Data must be plain host-realm JSON;
@@ -193,9 +205,11 @@ export interface SubagentStartRequest {
 }
 
 /** Provider-facing request with an absolute directory selected before startup. */
-export interface ResolvedSubagentStartRequest extends SubagentStartRequest {
+export interface ResolvedSubagentStartRequest extends Omit<SubagentStartRequest, 'agentOptions'> {
   /** Absolute child directory captured from the parent or explicit request. */
   readonly cwd: string
+  /** Child Agent overrides with any undefined `reasoningEffort` key removed. */
+  readonly agentOptions?: AgentOptions
 }
 
 /**

@@ -9,7 +9,7 @@ import type { GoalRef } from '@cortex/goal'
 import SessionStore, { Session, SessionId, type SessionEvent } from '@cortex/session'
 import SessionProjectionRegistry from '@cortex/session-projection'
 import * as commandGoal from '@cortex/command-goal'
-import { createInboxStub } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, createInboxStub } from '@cortex/agent-loop-testkit'
 
 interface Harness {
   readonly ctx: Context
@@ -28,6 +28,7 @@ function stubAgent(ctx: Context, id: string): { agent: Agent; session: Session }
     id: session.id,
     options: {},
     session,
+    model: unsupportedModel(),
     inbox,
     ctx: new Context(),
     get status() { return status },

@@ -29,10 +29,13 @@
   "dependencies": {
     "diff": "^9.0.0",
     "@cortex/schemastery": "workspace:~",
-    "@cortex/util-code-language": "workspace:*"
+    "@cortex/util-code-language": "workspace:*",
+    "@cortex/fs-patch": "workspace:*",
+    "@cortex/util-values": "workspace:*"
   },
   "peerDependencies": {
     "@cortex/attachment": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/fs": "workspace:*",
     "@cortex/llm": "workspace:*",
     "@cortex/sandbox": "workspace:*",
@@ -49,6 +52,7 @@
     "@cortex/agent-loop": "workspace:*",
     "@cortex/agent-loop-testkit": "workspace:*",
     "@cortex/attachment": "workspace:*",
+    "@cortex/error": "workspace:*",
     "@cortex/fs": "workspace:*",
     "@cortex/fs-local": "workspace:*",
     "@cortex/fs-observation-policy": "workspace:*",
@@ -63,6 +67,7 @@
     "@cortex/session-projection": "workspace:*",
     "@cortex/scope": "workspace:*",
     "@cortex/ptc-runtime": "workspace:*",
+    "@cortex/fs-sandbox": "workspace:*",
     "@cortex/working-directory": "workspace:*"
   }
 }

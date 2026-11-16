@@ -20,6 +20,18 @@ const t = makeTranslate(zh, commonZh)
 const renderMessageImages: AssistantMarkdownProps['renderMessageImages'] = () => null
 
 describe('ReasoningRow', () => {
+  it('hides a leading signature block and renders no row for a signature alone', () => {
+    const view = render(<ReasoningRow useDisclosure={useDisclosure}
+      text={'<signature>opaque</signature>\nVisible thought'} running={false} usePresentation={useDetailedPresentation} t={t} />)
+    expect(view.container.textContent).not.toContain('opaque')
+    fireEvent.click(view.getAllByRole('button')[0]!)
+    expect(view.container.textContent).toContain('Visible thought')
+    expect(view.container.textContent).not.toContain('signature')
+    view.rerender(<ReasoningRow useDisclosure={useDisclosure}
+      text={'<signature>opaque</signature>'} running={false} usePresentation={useDetailedPresentation} t={t} />)
+    expect(view.container.querySelector('[data-variant="think"]')).toBeNull()
+  })
+
   it.each([
     ['', ''],
     ['An unfinished line', ''],

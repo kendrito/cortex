@@ -33,6 +33,7 @@
   ],
   "dependencies": {
     "@cortex/schemastery": "workspace:~",
+    "@cortex/fs-patch": "workspace:*",
     "diff": "^9.0.0"
   },
   "peerDependencies": {

@@ -13,7 +13,7 @@ import {
   ModelsSection, needsSetup, providerCopy, providerTargetLabel, removeProviderProfile,
 } from '../src/client/ModelsSection.tsx'
 import type { ModelsSectionInjected, ModelsSectionProps } from '../src/client/ModelsSection.tsx'
-import { ProviderEditor, pathOps } from '../src/client/ProviderEditor.tsx'
+import { ProviderEditor, pathOps, SAVED_KEY_MASK } from '../src/client/ProviderEditor.tsx'
 import {
   DeepSeekModelsEditor, formatCapacity, modelDrafts, parseCapacity, validateDeepSeekModels,
 } from '../src/client/DeepSeekModelsEditor.tsx'
@@ -565,6 +565,10 @@ describe('ModelsSection', () => {
       .toEqual([{ op: 'set', path: ['b'], value: 2 }, { op: 'set', path: ['d'], value: 3 }])
     expect(pathOps([], undefined, {})).toEqual([])
     expect(pathOps([], { a: 1 }, { a: 1 })).toEqual([])
+    expect(pathOps([], { p: { m: 'x', n: 1 } }, { p: { m: 'y' } }))
+      .toEqual([{ op: 'set', path: ['p', 'm'], value: 'y' }, { op: 'unset', path: ['p', 'n'] }])
+    expect(pathOps([], {}, { p: { m: 'x' } })).toEqual([{ op: 'set', path: ['p', 'm'], value: 'x' }])
+    expect(pathOps([], { p: 'x' }, { p: { m: 'x' } })).toEqual([{ op: 'set', path: ['p'], value: { m: 'x' } }])
   })
 
   it('stores a typed key write-only from the setup card without touching settings', async () => {
@@ -1165,9 +1169,9 @@ describe('ModelsSection', () => {
   it('edits a pi-ai profile with the curated fields only', async () => {
     const { mutate } = await mountSection()
     fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
-    // The configured credential shows as the stored placeholder.
+    // The saved credential shows as the constant mask, never as its value.
     const editorKey = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
-    await waitFor(() => { expect(editorKey.placeholder).toBe(en.keyStored) })
+    await waitFor(() => { expect(editorKey.placeholder).toBe(SAVED_KEY_MASK) })
     // pi-ai carries Base URL too: the stored override shows as the value and
     // the effective profile endpoint as its placeholder source.
     fireEvent.click(screen.getByText(en.customized))
@@ -1183,6 +1187,123 @@ describe('ModelsSection', () => {
       [{ op: 'set', path: ['providers', 'openai', 'baseURL'], value: 'https://proxy/v2' }],
       0,
     ])
+  })
+
+  it('shows a saved key as a constant mask that cannot be copied or cut', async () => {
+    await mountSection()
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
+    const editorKey = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
+    await waitFor(() => { expect(editorKey.placeholder).toBe(SAVED_KEY_MASK) })
+    // The mask is a constant: it carries neither characters nor the key length.
+    expect(SAVED_KEY_MASK).toBe('\u2022'.repeat(16))
+    expect(editorKey.value).toBe('')
+    expect(editorKey.type).toBe('password')
+    expect(screen.getByText(en.keySaved)).toBeTruthy()
+    expect(editorKey.getAttribute('aria-describedby')).toBe('openai-credential-hint')
+    expect(fireEvent.copy(editorKey)).toBe(false)
+    expect(fireEvent.cut(editorKey)).toBe(false)
+  })
+
+  it('stages removal of a saved key with Backspace and clears it on Apply', async () => {
+    const { mutate, unset } = await mountSection()
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
+    const editorKey = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
+    await waitFor(() => { expect(editorKey.placeholder).toBe(SAVED_KEY_MASK) })
+    expect(fireEvent.keyDown(editorKey, { key: 'Backspace' })).toBe(false)
+    expect(screen.getByText(en.keyRemovePending)).toBeTruthy()
+    expect(editorKey.placeholder).not.toBe(SAVED_KEY_MASK)
+    // Discovery waits until the removal is saved.
+    fireEvent.click(screen.getByText(en.customized))
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: en.fetchModels }).disabled).toBe(true)
+    expect(unset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText(en.apply))
+    await waitFor(() => { expect(unset).toHaveBeenCalledExactlyOnceWith('OPENAI_API_KEY') })
+    expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it('keeps the saved key when a staged removal is cancelled', async () => {
+    const { unset } = await mountSection()
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
+    const editorKey = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
+    await waitFor(() => { expect(editorKey.placeholder).toBe(SAVED_KEY_MASK) })
+    fireEvent.keyDown(editorKey, { key: 'Delete' })
+    expect(screen.getByText(en.keyRemovePending)).toBeTruthy()
+    fireEvent.click(screen.getByText(en.cancel))
+    await waitFor(() => { expect(screen.queryByText(en.keyRemovePending)).toBeNull() })
+    expect(unset).not.toHaveBeenCalled()
+  })
+
+  it('says a .env key is configured without masking it or staging its removal', async () => {
+    const { face, unset } = await mountSection()
+    face.credentials.describe.mockImplementation((refs: string[]) => Promise.resolve(remoteOk(
+      Object.fromEntries(refs.map(ref => [ref, ref === 'OPENAI_API_KEY'
+        ? { configured: true, source: 'dotenv', writable: true }
+        : { configured: false, writable: true }])),
+    )))
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
+    const editorKey = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
+    await waitFor(() => { expect(editorKey.placeholder).toBe(en.keyStored) })
+    expect(editorKey.placeholder).not.toBe(SAVED_KEY_MASK)
+    expect(editorKey.disabled).toBe(false)
+    expect(screen.queryByText(en.keySaved)).toBeNull()
+    // Backspace on the empty field is an ordinary key press, not a removal.
+    expect(fireEvent.keyDown(editorKey, { key: 'Backspace' })).toBe(true)
+    expect(screen.queryByText(en.keyRemovePending)).toBeNull()
+    expect(editorKey.placeholder).toBe(en.keyStored)
+    fireEvent.click(screen.getByText(en.apply))
+    await waitFor(() => { expect(screen.queryByLabelText(en.keyInput)).toBeNull() })
+    expect(unset).not.toHaveBeenCalled()
+  })
+
+  it('replaces a saved key with typed input and stages removal when the input is emptied', async () => {
+    const { set, unset } = await mountSection()
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
+    const editorKey = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
+    await waitFor(() => { expect(editorKey.placeholder).toBe(SAVED_KEY_MASK) })
+    fireEvent.change(editorKey, { target: { value: 'replacement-key' } })
+    expect(screen.getByText(en.keyReplacePending)).toBeTruthy()
+    fireEvent.change(editorKey, { target: { value: '' } })
+    expect(screen.getByText(en.keyRemovePending)).toBeTruthy()
+    fireEvent.change(editorKey, { target: { value: 'replacement-key' } })
+    fireEvent.click(screen.getByText(en.apply))
+    await waitFor(() => { expect(set).toHaveBeenCalledOnce() })
+    expect(unset).not.toHaveBeenCalled()
+  })
+
+  it('reports a refused removal without writing settings', async () => {
+    const unset = vi.fn(() => Promise.resolve(remoteFail('store is read-only')))
+    const { mutate } = await mountSection({ unset })
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
+    const editorKey = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
+    await waitFor(() => { expect(editorKey.placeholder).toBe(SAVED_KEY_MASK) })
+    fireEvent.keyDown(editorKey, { key: 'Backspace' })
+    fireEvent.click(screen.getByText(en.customized))
+    fireEvent.change(screen.getByLabelText(en.baseUrl), { target: { value: 'https://proxy/v2' } })
+    fireEvent.click(screen.getByText(en.apply))
+    await screen.findByText('store is read-only')
+    expect(mutate).not.toHaveBeenCalled()
+    expect(screen.getByText(en.keyRemovePending)).toBeTruthy()
+  })
+
+  it('reports a completed removal when the settings write then fails', async () => {
+    const mutate = vi.fn(() => Promise.resolve(remoteFail('disk full', 'settings/rejected')))
+    const { unset } = await mountSection({ mutate })
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.editProvider) }))
+    const editorKey = await screen.findByLabelText<HTMLInputElement>(en.keyInput)
+    await waitFor(() => { expect(editorKey.placeholder).toBe(SAVED_KEY_MASK) })
+    fireEvent.keyDown(editorKey, { key: 'Backspace' })
+    fireEvent.click(screen.getByText(en.customized))
+    fireEvent.change(screen.getByLabelText(en.baseUrl), { target: { value: 'https://proxy/v2' } })
+    fireEvent.click(screen.getByText(en.apply))
+    await screen.findByText('disk full')
+    expect(unset).toHaveBeenCalledOnce()
+    expect(screen.getByText(en.keyRemoveApplied)).toBeTruthy()
+    expect(editorKey.disabled).toBe(true)
+    expect(screen.getByText(en.close)).toBeTruthy()
+    // Retrying finishes settings without deleting twice.
+    fireEvent.click(screen.getByText(en.apply))
+    await waitFor(() => { expect(mutate).toHaveBeenCalledTimes(2) })
+    expect(unset).toHaveBeenCalledOnce()
   })
 
   it('adds a dormant provider with a derived reference and stores its key', async () => {

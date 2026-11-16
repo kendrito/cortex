@@ -8,16 +8,35 @@ import type { MessageId } from '@cortex/llm/brand'
 import { Context } from '@cortex/cordis'
 import { describe, expect, it, vi } from 'vitest'
 import { makeTranslate, RemoteError, SlotTestRuntime } from '@cortex/client-test-runtime'
+import { createSnapshotStore, type ObservableSnapshot } from '@cortex/client-store'
 import type {
   BeginSubmissionInput, PendingSubmissionRetirement,
 } from '@cortex/api-session-controller/client'
 import type { SessionId } from '@cortex/session/types'
+import type { BusyEnterBehavior } from '../src/client/contract/composer-submission.ts'
 import { ComposerBlockRegistry } from '../src/client/input/blocks.ts'
 import { InputHub } from '../src/client/input/hub.ts'
 import { ConversationController } from '../src/client/service.ts'
 import { zh } from '../src/client/locales.ts'
 
-async function bench(maxConcurrentFileUploads = 2) {
+const IMAGE_REF = {
+  attachmentId: 'image-stored-1' as never,
+  mediaType: 'image/png' as const,
+  bytes: 1,
+  width: 1,
+  height: 1,
+}
+
+/** `createDrafts` mode of an ordinary Session draft, which uploads its images when added. */
+const UPLOAD_IMAGES = true
+/** `createDrafts` mode of a draft whose images travel inline, as a subagent continuation's do. */
+const INLINE_IMAGES = false
+
+/**
+ * @param maxConcurrentFileUploads - conversation service upload concurrency.
+ * @param busyEnter - optional live busy-Enter preference handed to the InputHub (as apply.ts does).
+ */
+async function bench(maxConcurrentFileUploads = 2, busyEnter?: ObservableSnapshot<BusyEnterBehavior>) {
   const runtime = await SlotTestRuntime.create()
   runtime.fileUpload.upload = (sessionId: SessionId, ...args: unknown[]) => {
     const session = runtime.sessions.behavior(sessionId) as {
@@ -25,6 +44,13 @@ async function bench(maxConcurrentFileUploads = 2) {
     }
     if (session.uploadFile === undefined) throw new Error('test file upload has no Session override')
     return session.uploadFile(...args)
+  }
+  runtime.fileUpload.uploadImage = (sessionId: SessionId, ...args: unknown[]) => {
+    const session = runtime.sessions.behavior(sessionId) as {
+      uploadImage?: (...input: unknown[]) => Promise<unknown>
+    }
+    if (session.uploadImage === undefined) throw new Error('test image upload has no Session override')
+    return session.uploadImage(...args)
   }
   const prompt = vi.fn((
     _content?: unknown, _mode?: unknown, _signal?: AbortSignal, _rpcId?: string,
@@ -40,7 +66,7 @@ async function bench(maxConcurrentFileUploads = 2) {
   await reference.ready
   // config.input is required (the apply shares its hub with the inject
   // factories); the bench passes its own instance explicitly.
-  const hub = new InputHub(runtime.ctx, makeTranslate(zh, {}))
+  const hub = new InputHub(runtime.ctx, makeTranslate(zh, {}), busyEnter)
   const fiber = runtime.ctx.plugin(ConversationController, {
     input: hub,
     blocks: new ComposerBlockRegistry(),
@@ -124,7 +150,7 @@ describe('ConversationController', () => {
     try {
       const [attachment] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
         new File([new Uint8Array(4)], 'a.png', { type: 'image/png' }),
-      ])
+      ], INLINE_IMAGES)
       if (attachment === undefined) throw new Error('draft attachment missing')
       b.root.input.for(b.runtime.sessions.scope('s1')!).addAttachments([attachment.id])
       b.reference.release()
@@ -145,7 +171,7 @@ describe('ConversationController', () => {
     try {
       const [attachment] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
         new File([Uint8Array.of(1)], 'detached.png', { type: 'image/png' }),
-      ])
+      ], INLINE_IMAGES)
       if (attachment === undefined) throw new Error('draft attachment missing')
       b.shell.addAttachments([attachment.id])
       b.shell.submit()
@@ -160,7 +186,7 @@ describe('ConversationController', () => {
     await b.runtime.dispose()
   })
 
-  it('classifies image MIME drafts as images and every other file as an uploading file draft', async () => {
+  it('classifies image MIME drafts as images and other files as file drafts, uploading images only where accepted', async () => {
     const b = await bench()
     const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')
     const session = b.runtime.sessions.binding('s1')!.session
@@ -171,21 +197,92 @@ describe('ConversationController', () => {
         file: { attachmentId: 'sha256:1' as never, name: 'notes.pdf', bytes: 2 },
       },
     }))
-    ;(session as { uploadFile?: unknown }).uploadFile = uploadFile
+    const uploadImage = vi.fn((_data: Blob, _mediaType: string, _name?: string) => Promise.resolve({
+      ok: true as const,
+      value: { receiptId: 'image-receipt-1' as never, image: IMAGE_REF },
+    }))
+    Object.assign(session, { uploadFile, uploadImage })
     const drafts = b.root.createDrafts(session.sessionId, [
       new File([Uint8Array.of(1)], 'valid.png', { type: 'image/png' }),
       new File([Uint8Array.of(2)], 'notes.pdf', { type: 'application/pdf' }),
-    ])
+    ], UPLOAD_IMAGES)
     expect(drafts.map(draft => draft.kind)).toEqual(['image', 'file'])
     expect(created).toHaveBeenCalledTimes(1)
-    const fileDraft = drafts[1]!
+    const [imageDraft, fileDraft] = [drafts[0]!, drafts[1]!]
     expect(b.root.fileUploads.getSnapshot()[fileDraft.id]?.status).toBe('uploading')
+    expect(b.root.fileUploads.getSnapshot()[imageDraft.id]?.status).toBe('uploading')
     await vi.waitFor(() => {
       expect(b.root.fileUploads.getSnapshot()[fileDraft.id]?.status).toBe('ready')
+      expect(b.root.fileUploads.getSnapshot()[imageDraft.id])
+        .toEqual({ status: 'ready', receiptId: 'image-receipt-1' })
     })
     expect(uploadFile).toHaveBeenCalledOnce()
-    expect(uploadFile.mock.calls[0]?.[0]).toBe((fileDraft as { file: File }).file)
+    expect(uploadFile.mock.calls[0]?.[0]).toBe(fileDraft.file)
+    expect(uploadImage.mock.calls[0]?.slice(0, 3)).toEqual([imageDraft.file, 'image/png', 'valid.png'])
+    const [inline] = b.root.createDrafts(session.sessionId, [
+      new File([Uint8Array.of(3)], 'child.png', { type: 'image/png' }),
+    ], INLINE_IMAGES)
+    expect(b.root.fileUploads.getSnapshot()[inline!.id]).toBeUndefined()
+    expect(uploadImage).toHaveBeenCalledOnce()
     created.mockRestore()
+    await b.runtime.dispose()
+  })
+
+  it('retries a failed image upload and aborts it with its draft', async () => {
+    const b = await bench()
+    const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:retry')
+    const revoked = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
+    try {
+      const session = b.runtime.sessions.binding('s1')!.session
+      const signals: AbortSignal[] = []
+      const uploadImage = vi.fn((_data: Blob, _mediaType: string, _name: string | undefined, signal: AbortSignal) => {
+        signals.push(signal)
+        return signals.length === 1
+          ? Promise.resolve({ ok: false, error: new RemoteError('session/attachment-invalid', 'too big', { reason: 'IMAGE_TOO_LARGE' }) })
+          : new Promise<never>((_resolve, reject) => {
+            signal.addEventListener('abort', () => { reject(new Error('aborted')) }, { once: true })
+          })
+      })
+      ;(session as { uploadImage?: unknown }).uploadImage = uploadImage
+      const [draft] = b.root.createDrafts(session.sessionId, [
+        new File([Uint8Array.of(1)], 'big.png', { type: 'image/png' }),
+      ], UPLOAD_IMAGES)
+      // A Host refusal keeps its reason; retrying stays available to the service.
+      await vi.waitFor(() => {
+        expect(b.root.fileUploads.getSnapshot()[draft!.id])
+          .toEqual({ status: 'error', message: 'too big', reason: 'IMAGE_TOO_LARGE' })
+      })
+      b.root.retryFileUpload(session.sessionId, draft!.id)
+      await vi.waitFor(() => { expect(uploadImage).toHaveBeenCalledTimes(2) })
+      expect(b.root.fileUploads.getSnapshot()[draft!.id]?.status).toBe('uploading')
+      b.root.releaseDraftAttachment(draft!.id)
+      expect(signals[1]?.aborted).toBe(true)
+      expect(b.root.fileUploads.getSnapshot()[draft!.id]).toBeUndefined()
+      expect(revoked).toHaveBeenCalledWith('blob:retry')
+    } finally {
+      created.mockRestore()
+      revoked.mockRestore()
+    }
+    await b.runtime.dispose()
+  })
+
+  it('keeps no refusal reason when an image upload fails in transport', async () => {
+    const b = await bench()
+    const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:flaky')
+    try {
+      const session = b.runtime.sessions.binding('s1')!.session
+      ;(session as { uploadImage?: unknown }).uploadImage = vi.fn(() => Promise.resolve({
+        ok: false, error: new RemoteError('gateway/internal', 'connection reset', {}),
+      }))
+      const [draft] = b.root.createDrafts(session.sessionId, [
+        new File([Uint8Array.of(1)], 'flaky.png', { type: 'image/png' }),
+      ], UPLOAD_IMAGES)
+      await vi.waitFor(() => {
+        expect(b.root.fileUploads.getSnapshot()[draft!.id]).toEqual({ status: 'error', message: 'connection reset' })
+      })
+    } finally {
+      created.mockRestore()
+    }
     await b.runtime.dispose()
   })
 
@@ -203,7 +300,7 @@ describe('ConversationController', () => {
     const drafts = b.root.createDrafts(session.sessionId, [
       new File([Uint8Array.of(1)], 'one.txt', { type: 'text/plain' }),
       new File([Uint8Array.of(2)], 'two.txt', { type: 'text/plain' }),
-    ])
+    ], UPLOAD_IMAGES)
     await vi.waitFor(() => {
       expect(drafts.every(draft => b.root.fileUploads.getSnapshot()[draft.id]?.status === 'ready')).toBe(true)
     })
@@ -244,7 +341,7 @@ describe('ConversationController', () => {
     })
     ;(session as { uploadFile?: unknown }).uploadFile = uploadFile
     const drafts = b.root.createDrafts(session.sessionId, ['one', 'two', 'three', 'four', 'removed'].map(name =>
-      new File([Uint8Array.of(1)], `${name}.txt`, { type: 'text/plain' })))
+      new File([Uint8Array.of(1)], `${name}.txt`, { type: 'text/plain' })), UPLOAD_IMAGES)
 
     await vi.waitFor(() => { expect(uploadFile.mock.calls.map(call => call[1])).toEqual(['one.txt', 'two.txt']) })
     await expect(b.root.serializeDraftAttachments([drafts[2]!.id]))
@@ -294,7 +391,7 @@ describe('ConversationController', () => {
     ;(session as { uploadFile?: unknown }).uploadFile = uploadFile
     const [attachment] = b.root.createDrafts(session.sessionId, [
       new File([new Uint8Array(8)], 'background.bin', { type: 'application/octet-stream' }),
-    ])
+    ], UPLOAD_IMAGES)
     if (attachment === undefined) throw new Error('file draft missing')
     b.shell.addAttachments([attachment.id])
     await vi.waitFor(() => { expect(uploadFile).toHaveBeenCalledOnce() })
@@ -327,6 +424,38 @@ describe('ConversationController', () => {
     await b.runtime.dispose()
   })
 
+  it('drops a carried image upload when the target Session sends images inline', async () => {
+    const b = await bench()
+    const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:carry')
+    try {
+      const source = b.runtime.sessions.binding('s1')!.session
+      let sourceSignal: AbortSignal | undefined
+      ;(source as { uploadImage?: unknown }).uploadImage = vi.fn(
+        (_data: Blob, _mediaType: string, _name: string | undefined, signal: AbortSignal) => {
+          sourceSignal = signal
+          return new Promise<never>((_resolve, reject) => {
+            signal.addEventListener('abort', () => { reject(new Error('aborted')) }, { once: true })
+          })
+        },
+      )
+      const [image] = b.root.createDrafts(source.sessionId, [
+        new File([Uint8Array.of(5)], 'carry.png', { type: 'image/png' }),
+      ], UPLOAD_IMAGES)
+      await vi.waitFor(() => { expect(sourceSignal).toBeDefined() })
+      const targetUpload = vi.fn()
+      await b.runtime.sessions.add({ id: 's2', session: { uploadImage: targetUpload } })
+      using _target = b.runtime.sessions.retain('s2' as SessionId)
+      await _target.ready
+      b.root.rebindDraftFiles(b.runtime.sessions.binding('s2')!.session.sessionId, [image!.id], INLINE_IMAGES)
+      expect(sourceSignal?.aborted).toBe(true)
+      expect(b.root.fileUploads.getSnapshot()[image!.id]).toBeUndefined()
+      expect(targetUpload).not.toHaveBeenCalled()
+    } finally {
+      created.mockRestore()
+    }
+    await b.runtime.dispose()
+  })
+
   it('cancels a superseded upload and stages the carried draft on the target Session', async () => {
     const b = await bench()
     const source = b.runtime.sessions.binding('s1')!.session
@@ -342,7 +471,7 @@ describe('ConversationController', () => {
     ;(source as { uploadFile?: unknown }).uploadFile = sourceUpload
     const [attachment] = b.root.createDrafts(source.sessionId, [
       new File([Uint8Array.of(4)], 'carry.pdf', { type: 'application/pdf' }),
-    ])
+    ], UPLOAD_IMAGES)
     if (attachment === undefined) throw new Error('file draft missing')
     await vi.waitFor(() => { expect(sourceUpload).toHaveBeenCalledOnce() })
 
@@ -358,7 +487,7 @@ describe('ConversationController', () => {
     await b.runtime.sessions.add({ id: 's2', session: target })
     using _target = b.runtime.sessions.retain('s2' as SessionId)
     await _target.ready
-    b.root.rebindDraftFiles(b.runtime.sessions.binding('s2')!.session.sessionId, [attachment.id])
+    b.root.rebindDraftFiles(b.runtime.sessions.binding('s2')!.session.sessionId, [attachment.id], UPLOAD_IMAGES)
 
     expect(sourceSignal?.aborted).toBe(true)
     await vi.waitFor(() => {
@@ -385,7 +514,7 @@ describe('ConversationController', () => {
     ;(session as { uploadFile?: unknown }).uploadFile = uploadFile
     const [attachment] = b.root.createDrafts(session.sessionId, [
       new File([Uint8Array.of(5)], 'removed.pdf', { type: 'application/pdf' }),
-    ])
+    ], UPLOAD_IMAGES)
     if (attachment === undefined) throw new Error('file draft missing')
     await vi.waitFor(() => { expect(uploadFile).toHaveBeenCalledOnce() })
 
@@ -414,7 +543,7 @@ describe('ConversationController', () => {
     }))
     const [attachment] = b.root.createDrafts(session.sessionId, [
       new File([Uint8Array.of(6)], 'sent.pdf', { type: 'application/pdf' }),
-    ])
+    ], UPLOAD_IMAGES)
     if (attachment === undefined) throw new Error('file draft missing')
     await vi.waitFor(() => {
       expect(b.root.fileUploads.getSnapshot()[attachment.id]?.status).toBe('ready')
@@ -453,7 +582,7 @@ describe('ConversationController', () => {
     )
     b.root.createDrafts(session.sessionId, [
       new File([Uint8Array.of(7)], 'dispose.pdf', { type: 'application/pdf' }),
-    ])
+    ], UPLOAD_IMAGES)
     await vi.waitFor(() => { expect(uploadSignal).toBeDefined() })
 
     let disposed = false
@@ -515,7 +644,7 @@ describe('sendSession submission echo', () => {
     try {
       const [attachment] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
         new File([Uint8Array.of(1, 2, 3)], 'a.png', { type: 'image/png' }),
-      ])
+      ], INLINE_IMAGES)
       const session = b.runtime.sessions.binding('s1')!.session
       const sending = b.root.sendSession(session, '带图', [attachment!.id], 'queue')
       const echo = await b.begun
@@ -562,7 +691,7 @@ describe('sendSession submission echo', () => {
         new File([Uint8Array.of(1)], 'first.png', { type: 'image/png' }),
         new File([Uint8Array.of(2)], 'notes.txt', { type: 'text/plain' }),
         new File([Uint8Array.of(3)], 'last.png', { type: 'image/png' }),
-      ])
+      ], INLINE_IMAGES)
       await vi.waitFor(() => {
         expect(b.root.fileUploads.getSnapshot()[drafts[1]!.id]?.status).toBe('ready')
       })
@@ -611,6 +740,40 @@ describe('sendSession submission echo', () => {
     await b.runtime.dispose()
   })
 
+  it('sends an uploaded image draft by its receipt and holds a send while it uploads', async () => {
+    const b = await echoBench()
+    const readAsDataURL = vi.spyOn(FileReader.prototype, 'readAsDataURL')
+    try {
+      const session = b.runtime.sessions.binding('s1')!.session
+      const uploaded = Promise.withResolvers<unknown>()
+      ;(session as { uploadImage?: unknown }).uploadImage = vi.fn(() => uploaded.promise)
+      const [draft] = b.root.createDrafts(session.sessionId, [
+        new File([Uint8Array.of(1)], 'shot.png', { type: 'image/png' }),
+      ], UPLOAD_IMAGES)
+      await expect(b.root.sendSession(session, 'look', [draft!.id], 'queue'))
+        .rejects.toThrow('one or more files have not finished uploading')
+      expect(b.beginSubmission).not.toHaveBeenCalled()
+      uploaded.resolve({ ok: true, value: { receiptId: 'image-receipt-1', image: IMAGE_REF } })
+      await vi.waitFor(() => { expect(b.root.fileUploads.getSnapshot()[draft!.id]?.status).toBe('ready') })
+      const sending = b.root.sendSession(session, 'look', [draft!.id], 'queue')
+      const echo = await b.begun
+      expect(echo.attachments[0]).toMatchObject({ type: 'image', value: { previewUrl: 'blob:echo-1', name: 'shot.png' } })
+      await vi.waitFor(() => { expect(b.prompt).toHaveBeenCalledOnce() })
+      expect(b.prompt.mock.calls[0]?.[0]).toEqual([
+        { type: 'file', receiptId: 'image-receipt-1' },
+        { type: 'text', text: 'look' },
+      ])
+      expect(readAsDataURL).not.toHaveBeenCalled()
+      b.retire.onRetire?.({ reason: 'observed', attachments: [IMAGE_REF] })
+      await expect(sending).resolves.toEqual({ kind: 'success' })
+      expect(b.root.fileUploads.getSnapshot()[draft!.id]).toBeUndefined()
+    } finally {
+      readAsDataURL.mockRestore()
+      b.restore()
+    }
+    await b.runtime.dispose()
+  })
+
   it('passes each delivery mode before image serialization', async () => {
     const b = await echoBench()
     try {
@@ -642,7 +805,7 @@ describe('sendSession submission echo', () => {
       b.runtime.ctx.set('uiConversation', { seedImageUrl })
       const [attachment] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
         new File([Uint8Array.of(9)], 'seeded.png', { type: 'image/png' }),
-      ])
+      ], INLINE_IMAGES)
       const session = b.runtime.sessions.binding('s1')!.session
       const sending = b.root.sendSession(session, '', [attachment!.id], 'queue')
       await vi.waitFor(() => { expect(b.prompt).toHaveBeenCalledOnce() })
@@ -683,7 +846,7 @@ describe('sendSession submission echo', () => {
       const attachments = b.root.createDrafts(session.sessionId, [
         new File([Uint8Array.of(7)], 'kept.png', { type: 'image/png' }),
         new File([Uint8Array.of(8)], 'kept.txt', { type: 'text/plain' }),
-      ])
+      ], INLINE_IMAGES)
       await vi.waitFor(() => {
         expect(b.root.fileUploads.getSnapshot()[attachments[1]!.id]?.status).toBe('ready')
       })
@@ -712,7 +875,7 @@ describe('sendSession submission echo', () => {
     try {
       const [attachment] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
         new File([Uint8Array.of(1)], 'broken.png', { type: 'image/png' }),
-      ])
+      ], INLINE_IMAGES)
       const session = b.runtime.sessions.binding('s1')!.session
       await expect(b.root.sendSession(session, 'x', [attachment!.id], 'queue'))
         .rejects.toThrow('read failed')
@@ -792,12 +955,12 @@ describe('draft image dimension probe', () => {
     try {
       const [probed] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
         new File([Uint8Array.of(1)], 'probed.png', { type: 'image/png' }),
-      ])
+      ], INLINE_IMAGES)
       expect(probed).toMatchObject({ width: 640, height: 480 })
       vi.stubGlobal('Image', undefined)
       const [unprobed] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
         new File([Uint8Array.of(2)], 'unprobed.png', { type: 'image/png' }),
-      ])
+      ], INLINE_IMAGES)
       expect(unprobed?.kind).toBe('image')
       if (unprobed?.kind !== 'image') throw new Error('image draft missing')
       expect(unprobed.width).toBeUndefined()
@@ -874,6 +1037,105 @@ describe('InputHub queue steering (empty-draft accelerated Enter)', () => {
     b.shell.steerQueue()
     expect(b.updateQueue).not.toHaveBeenCalled()
     await b.runtime.dispose()
+  })
+})
+
+
+describe('InputHub submitEnter (composer Enter semantics for other surfaces)', () => {
+  /** Session snapshot whose subagent address carries `mode`. */
+  function subagentSnapshot(b: Awaited<ReturnType<typeof bench>>, mode: 'continuable' | 'one-shot' | 'unknown') {
+    const session = b.runtime.sessions.binding('s1')!.session
+    const snapshot = session.getSnapshot()
+    vi.spyOn(session, 'getSnapshot').mockReturnValue({
+      ...snapshot,
+      subagent: {
+        address: { parentSessionId: 'parent', childSessionId: 'child', mode } as never,
+      },
+    })
+    // A subagent send prompts without a submission echo (sendSession subagent path).
+    return vi.spyOn(session, 'prompt').mockResolvedValue({ ok: true, value: { accepted: true } })
+  }
+
+  it.each([
+    { name: 'an idle Session with preference steer', running: false, preferred: 'steer', expected: 'queue' },
+    { name: 'a running Session with preference steer', running: true, preferred: 'steer', expected: 'steer' },
+    { name: 'a running Session with preference queue', running: true, preferred: 'queue', expected: 'queue' },
+  ] as const)('delivers $expected for $name', async ({ running, preferred, expected }) => {
+    const busyEnter = createSnapshotStore<BusyEnterBehavior>(preferred)
+    const b = await bench(2, busyEnter)
+    try {
+      await b.runtime.sessions.updateSessionSnapshot('s1', (state) => { state.running = running; state.blank = false })
+      expect(b.shell.actions.submitEnter).toBeTypeOf('function')
+      b.shell.setDraft('enter semantics')
+      b.shell.actions.submitEnter?.()
+      await vi.waitFor(() => { expect(b.prompt).toHaveBeenCalledOnce() })
+      expect(b.prompt.mock.calls[0]?.[0]).toEqual([{ type: 'text', text: 'enter semantics' }])
+      expect(b.prompt.mock.calls[0]?.[1]).toBe(expected)
+    } finally { await b.runtime.dispose() }
+  })
+
+  it('queues for a running subagent that cannot be steered, and steers a continuable one', async () => {
+    const busyEnter = createSnapshotStore<BusyEnterBehavior>('steer')
+    const oneShot = await bench(2, busyEnter)
+    try {
+      await oneShot.runtime.sessions.updateSessionSnapshot('s1', (state) => { state.running = true; state.blank = false })
+      const prompt = subagentSnapshot(oneShot, 'one-shot')
+      oneShot.shell.setDraft('child note')
+      oneShot.shell.actions.submitEnter?.()
+      await vi.waitFor(() => { expect(prompt).toHaveBeenCalledOnce() })
+      expect(prompt.mock.calls[0]?.[0]).toEqual([{ type: 'text', text: 'child note' }])
+      expect(prompt.mock.calls[0]?.[1]).toBe('queue')
+    } finally { await oneShot.runtime.dispose() }
+    // Control: the same running snapshot with a continuable address steers, so the case above
+    // is decided by the address mode alone.
+    const continuable = await bench(2, busyEnter)
+    try {
+      await continuable.runtime.sessions.updateSessionSnapshot('s1', (state) => { state.running = true; state.blank = false })
+      const prompt = subagentSnapshot(continuable, 'continuable')
+      continuable.shell.setDraft('child note')
+      continuable.shell.actions.submitEnter?.()
+      await vi.waitFor(() => { expect(prompt).toHaveBeenCalledOnce() })
+      expect(prompt.mock.calls[0]?.[0]).toEqual([{ type: 'text', text: 'child note' }])
+      expect(prompt.mock.calls[0]?.[1]).toBe('steer')
+    } finally { await continuable.runtime.dispose() }
+  })
+
+  it('reads the preference and the running flag live at each submit', async () => {
+    const busyEnter = createSnapshotStore<BusyEnterBehavior>('queue')
+    const b = await bench(2, busyEnter)
+    try {
+      await b.runtime.sessions.updateSessionSnapshot('s1', (state) => { state.running = true; state.blank = false })
+      b.shell.setDraft('first')
+      b.shell.actions.submitEnter?.()
+      await vi.waitFor(() => { expect(b.prompt).toHaveBeenCalledTimes(1) })
+      expect(b.prompt.mock.calls[0]?.[1]).toBe('queue')
+
+      // The setting changes after the hub and the shell exist.
+      busyEnter.set('steer')
+      b.shell.setDraft('second')
+      b.shell.actions.submitEnter?.()
+      await vi.waitFor(() => { expect(b.prompt).toHaveBeenCalledTimes(2) })
+      expect(b.prompt.mock.calls[1]?.[0]).toEqual([{ type: 'text', text: 'second' }])
+      expect(b.prompt.mock.calls[1]?.[1]).toBe('steer')
+
+      // The turn ends: the same preference now queues.
+      await b.runtime.sessions.updateSessionSnapshot('s1', (state) => { state.running = false })
+      b.shell.setDraft('third')
+      b.shell.actions.submitEnter?.()
+      await vi.waitFor(() => { expect(b.prompt).toHaveBeenCalledTimes(3) })
+      expect(b.prompt.mock.calls[2]?.[1]).toBe('queue')
+    } finally { await b.runtime.dispose() }
+  })
+
+  it('keeps the default preference (queue) when the hub has no preference store', async () => {
+    const b = await bench()
+    try {
+      await b.runtime.sessions.updateSessionSnapshot('s1', (state) => { state.running = true; state.blank = false })
+      b.shell.setDraft('no store')
+      b.shell.actions.submitEnter?.()
+      await vi.waitFor(() => { expect(b.prompt).toHaveBeenCalledOnce() })
+      expect(b.prompt.mock.calls[0]?.[1]).toBe('queue')
+    } finally { await b.runtime.dispose() }
   })
 })
 

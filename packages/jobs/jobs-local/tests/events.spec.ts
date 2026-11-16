@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@cortex/cordis'
 import { Session, SessionId } from '@cortex/session'
-import { unsupportedInbox } from '@cortex/agent-loop-testkit'
+import { unsupportedModel, unsupportedInbox } from '@cortex/agent-loop-testkit'
 import type { Agent } from '@cortex/agent'
 import { ScopedLayers, bindScopeParent, createScope, scopeOf } from '@cortex/scope'
 import type { ScopeKey } from '@cortex/scope'
@@ -22,6 +22,7 @@ function agentIn(ctx: Context, rawId: string, presetScope?: ScopeKey): Agent {
     id,
     options: {},
     session,
+    model: unsupportedModel(),
     inbox: unsupportedInbox(),
     status: 'idle',
     ctx: agentCtx,

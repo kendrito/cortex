@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aidlc.dev/schemas/policy.schema.json",
+  "title": "AIDLC project policy",
+  "description": "Project-level command, host, and extra-deny rules the Claude Code hook enforces (Harness LLD §2.5, Task 75). Loaded from aidlc/policy.yaml, falling back to aidlc/templates/policies/local-safe.yaml. Closed: unknown keys are errors, so a misspelt rule cannot be silently dropped. The loader in aidlc/cli/orchestration/policy.py (validate_policy_data) enforces this schema without a JSON Schema dependency; tests/test_claude_hooks.py keeps the two in step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "version"],
+  "properties": {
+    "schema_version": {
+      "description": "Compatibility axis; this kit implements 1.",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string"
+    },
+    "commands": {
+      "description": "Literal argv prefixes an agent holding run-tests / run-build may run through Bash. Matched token by token. A command containing a shell metacharacter is refused before matching.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "test": {"$ref": "#/$defs/commandList"},
+        "build": {"$ref": "#/$defs/commandList"}
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hosts": {
+          "description": "Hosts WebFetch may reach (https, default port, no userinfo). Exact lowercase names or *.domain wildcards for subdomains.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(\\*\\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
+          }
+        }
+      }
+    },
+    "deny": {
+      "description": "Repo-relative globs denied to every read and write, in addition to the built-in list. Matched case-insensitively.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "not": {"pattern": "^(/|~|[A-Za-z]:)|(^|/)\\.\\.(/|$)"}
+      }
+    }
+  },
+  "$defs": {
+    "commandList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "not": {"pattern": "[;&|<>`$(){}\\\\\\n\\r\\t!*?\\[\\]~#]"}
+      }
+    }
+  }
+}

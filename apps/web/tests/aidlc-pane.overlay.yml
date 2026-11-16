@@ -1,0 +1,12 @@
+# Keyless AIDLC pane e2e (aidlc-pane.e2e.ts). The pane's scripted source (MASTER-PLAN C.4) sits behind the hidden
+# devScenarios setting; this overlay turns it on so the scenario can play every whole-pane state without a model.
+# Pages without ?aidlcScenario= still use the real source, which the scenario's real-source cases exercise.
+# The e2e makes no model call anywhere: autoStart off (AIDLC starts only by /aidlc on, never by detecting a request)
+# and autoResume off (no run is re-armed on a restart). autoResume never governs activation: /aidlc on starts a goal
+# round whenever the plan has an open task (MASTER-PLAN A.3 step 1), so the e2e's seeded workspace copy has its one
+# task closed and AIDLC turns on "Waiting for a request".
+- id: aidlc
+  config:
+    devScenarios: true
+    autoStart: 'off'
+    autoResume: false

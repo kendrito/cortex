@@ -4,8 +4,14 @@ export const NS = 'session-log-download'
 /** Simplified-Chinese Session export strings. */
 export const zh = {
   'header.more': '更多操作',
+  // Added after the Simplified-Chinese table was written: these rows carry the
+  // English text until they are translated, so both dictionaries keep one key set.
+  'menu.copyMarkdown': 'Copy Session as Markdown',
   'menu.download': '下载 Session 日志',
   'menu.feedback': '反馈',
+  'toast.copied': 'Session copied as Markdown.',
+  'toast.preparationFailed': 'Could not read the Session for copying. Try again.',
+  'toast.clipboardFailed': 'Could not write to the clipboard. Check clipboard permission and try again.',
   'dialog.preparingTitle': '正在导出 Session',
   'dialog.preparingDescription': '正在准备包含当前 Session、子 Session 和附件的 ZIP 文件。',
   'dialog.successTitle': 'Session 导出已开始下载',
@@ -18,8 +24,12 @@ export const zh = {
 /** English Session export strings. */
 export const en: Record<keyof typeof zh, string> = {
   'header.more': 'More actions',
+  'menu.copyMarkdown': 'Copy Session as Markdown',
   'menu.download': 'Download session log',
   'menu.feedback': 'Feedback',
+  'toast.copied': 'Session copied as Markdown.',
+  'toast.preparationFailed': 'Could not read the Session for copying. Try again.',
+  'toast.clipboardFailed': 'Could not write to the clipboard. Check clipboard permission and try again.',
   'dialog.preparingTitle': 'Exporting Session',
   'dialog.preparingDescription': 'Preparing a ZIP containing this Session, its sub-Sessions, and attachments.',
   'dialog.successTitle': 'Session download started',

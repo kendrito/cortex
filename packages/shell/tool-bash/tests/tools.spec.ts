@@ -11,7 +11,6 @@ import SystemPrompt from '@cortex/system-prompt'
 import ToolRuntime, { TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH } from '@cortex/tools'
 import AgentRegistry from '@cortex/agent'
 import type { Agent } from '@cortex/agent'
-import { turnBoundaryProjectionDefinition } from '@cortex/agent-loop'
 import { SessionId } from '@cortex/session'
 import LocalJobRegistry from '@cortex/jobs-local'
 import * as ToolJobs from '@cortex/tool-jobs'
@@ -32,6 +31,9 @@ const silentReader = { readFrom: (fromByte: number) => ({ text: '', nextOffset: 
 
 const testToolSignal = new AbortController().signal
 
+/** The repository guard note, pinned verbatim as the model sees it. */
+const REPOSITORY_GUARD_LINE = '[sandbox: the repository folder (.git) is read-only for sandboxed commands under workspace-write mode — this is the standing Cortex repository guard, not a broken file permission; never diagnose or repair permissions for it]'
+
 const spillDir = mkdtempSync(join(tmpdir(), 'cortex-tool-bash-spec-'))
 
 afterAll(() => {
@@ -44,6 +46,7 @@ async function setup() {
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(LocalSubprocessRuntime)
   ;(ctx.subprocess as LocalSubprocessRuntime).internals = { spillDir }
@@ -59,6 +62,7 @@ async function setupWithJobs() {
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(LocalJobRegistry)
   await ctx.plugin(ToolJobs)
@@ -207,11 +211,10 @@ async function setupSandboxed(withApproval = false) {
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(LocalJobRegistry)
   await ctx.plugin(ToolJobs)
-  await ctx.plugin(SessionProjectionRegistry)
-  ctx.sessionProjections.register(turnBoundaryProjectionDefinition)
   await ctx.plugin(SandboxPolicyService, {})
   await ctx.plugin(RecordingSandboxExecutor)
   if (withApproval) await ctx.plugin(ApprovalService)
@@ -382,7 +385,7 @@ describe('bash tool', () => {
   ])('rejects value-invalid args %j', async (args, pattern) => {
     const ctx = await setup()
     const result = await call(ctx, 'bash', args)
-    expect(result.isError).toBe(true)
+    expect(result).toMatchObject({ isError: true, error: { info: { name: 'ToolArgsError', code: 'INVALID_ARGS' } } })
     expect(text(result)).toMatch(pattern)
   })
 
@@ -488,6 +491,7 @@ describe('bash tool', () => {
     provideWorkingDirectoryFixture(ctx)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(LocalJobRegistry)
     await ctx.plugin(LocalSubprocessRuntime)
@@ -508,6 +512,7 @@ describe('the background surface follows the job registry', () => {
     provideWorkingDirectoryFixture(ctx)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(LocalSubprocessRuntime)
     ;(ctx.subprocess as LocalSubprocessRuntime).internals = { spillDir }
@@ -610,7 +615,10 @@ describe('background execution through the job runtime', () => {
   it('fails loud when the job runtime is not loaded', async () => {
     const ctx = await setup() // no LocalJobRegistry / ToolJobs
     const result = await call(ctx, 'bash', { command: 'sleep 60', description: 'test command', run_in_background: true })
-    expect(result.isError).toBe(true)
+    expect(result).toMatchObject({
+      isError: true,
+      error: { info: { name: 'ToolContextUnavailableError', code: 'TOOL_CONTEXT_UNAVAILABLE' } },
+    })
     expect(text(result)).toContain('background jobs unavailable: load @cortex/jobs and @cortex/tool-jobs')
   })
 
@@ -620,6 +628,7 @@ describe('background execution through the job runtime', () => {
     provideWorkingDirectoryFixture(ctx)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(LocalJobRegistry)
     await ctx.plugin(ToolJobs)
@@ -651,6 +660,7 @@ describe('background execution through the job runtime', () => {
     provideWorkingDirectoryFixture(ctx)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(LocalJobRegistry)
     await ctx.plugin(CountingStartExecutor)
@@ -685,7 +695,7 @@ describe('background execution through the job runtime', () => {
 
     // Schema omission is advertising; execution must also enforce the opt-out.
     const forced = await call(ctx, 'bash', { command: 'echo hi', description: 'test command', run_in_background: true })
-    expect(forced.isError).toBe(true)
+    expect(forced).toMatchObject({ isError: true, error: { info: { name: 'JobError', code: 'JOB_BACKGROUND_DISABLED' } } })
     expect(text(forced)).toContain('run_in_background is disabled for this deployment')
     const foreground = await call(ctx, 'bash', { command: 'echo hi', description: 'test command' })
     expect(foreground.isError).toBe(false)
@@ -723,7 +733,10 @@ describe('sandbox escalation through the generic task producer', () => {
       { command: 'true', description: 'd', justification: 'why' },
       { command: 'true', description: 'd', sandbox_permissions: 'workspace-write', justification: ' ' },
     ]) {
-      expect((await call(ctx, 'bash', args)).isError).toBe(true)
+      expect(await call(ctx, 'bash', args)).toMatchObject({
+        isError: true,
+        error: { info: { name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_INVALID_ARGUMENT' } },
+      })
     }
   })
 
@@ -761,7 +774,9 @@ describe('sandbox escalation through the generic task producer', () => {
 
   it('rejects injected escalation without a sandbox and narrower escalation without prompting', async () => {
     const plain = await setup()
-    expect(text(await call(plain, 'bash', escalate))).toContain('not available in this composition')
+    const unavailable = await call(plain, 'bash', escalate)
+    expect(text(unavailable)).toContain('not available in this composition')
+    expect(unavailable).toMatchObject({ error: { info: { name: 'SandboxEscalationError', code: 'SANDBOX_ESCALATION_UNAVAILABLE' } } })
 
     const { ctx } = await setupSandboxed(true)
     const prompted = vi.fn()
@@ -965,6 +980,14 @@ describe('renderJobRead', () => {
     expect(runner).toContain('sandbox runner itself failed under workspace-write mode')
     expect(runner).not.toContain('file access denied')
   })
+
+  it('adds the repository guard note for a refused .git write and none outside git', () => {
+    const delta = "fatal: Unable to create '/ws/.git/index.lock': Permission denied\n"
+    expect(renderJobRead(delta, false, [], { mode: 'workspace-write', denied: true }, ['danger-full-access']))
+      .toBe(`${delta}[sandbox: file access denied under workspace-write mode]\n${REPOSITORY_GUARD_LINE}\n${escalationHintMarker('command')}`)
+    expect(renderJobRead('mkdir: /etc/x: Permission denied\n', false, [], { mode: 'workspace-write', denied: true }))
+      .toBe('mkdir: /etc/x: Permission denied\n[sandbox: file access denied under workspace-write mode]')
+  })
 })
 
 describe('processOutcome', () => {
@@ -1009,6 +1032,17 @@ describe('processOutcome', () => {
     const runnerFailed = processOutcome(settled({ exitCode: 1, sandbox: { mode: 'read-only', denied: false, runnerFailed: true } }))
     expect(runnerFailed.detail).toContain('the sandbox runner itself failed under read-only mode')
     expect(processOutcome(settled({ sandbox: { mode: 'read-only', denied: false } })).detail).toBe('exit code: 0')
+  })
+
+  it('adds the repository guard note between the denial marker and the hint for a refused git write', () => {
+    const tail = (text: string) => ({
+      readFrom: (fromByte: number) => ({ text: text.slice(fromByte), nextOffset: text.length, lossy: false }),
+    })
+    const gitWrite = "fatal: Unable to create 'C:/ws/.git/index.lock': Permission denied\n"
+    const gitDenied = processOutcome(settled({ exitCode: 128, sandbox: { mode: 'workspace-write', denied: true }, observed: { stdout: silentReader, stderr: tail(gitWrite) } }), ['danger-full-access'])
+    expect(gitDenied.detail).toBe(`exit code: 128; ${sandboxDenialMarker('workspace-write')} ${REPOSITORY_GUARD_LINE} ${escalationHintMarker('command')}`)
+    const otherDenied = processOutcome(settled({ exitCode: 1, sandbox: { mode: 'workspace-write', denied: true }, observed: { stdout: silentReader, stderr: tail('touch: /etc/x: Permission denied\n') } }), ['danger-full-access'])
+    expect(otherDenied.detail).toBe(`exit code: 1; ${sandboxDenialMarker('workspace-write')} ${escalationHintMarker('command')}`)
   })
 })
 
@@ -1122,6 +1156,42 @@ describe('renderResult', () => {
     expect(renderResult(result, ['workspace-write'])).toContain('[sandbox: escalation available')
     expect(renderResult({ ...result, sandbox: { mode: 'read-only', denied: false } }, ['workspace-write']))
       .not.toContain('[sandbox:')
+  })
+
+  it('adds the repository guard note after the denial marker for a refused .git write', () => {
+    const result: ShellRunResult = {
+      exitCode: 128,
+      signal: null,
+      timedOut: false,
+      aborted: false,
+      timeoutMs: 1000,
+      stdout: { text: '', truncated: false },
+      stderr: { text: "fatal: Unable to create 'C:/ws/.git/index.lock': Permission denied\n", truncated: false },
+      sandbox: { mode: 'workspace-write', denied: true },
+    }
+    expect(renderResult(result, ['danger-full-access'])).toBe(
+      "[stderr]\nfatal: Unable to create 'C:/ws/.git/index.lock': Permission denied\n"
+      + '[sandbox: file access denied under workspace-write mode]\n'
+      + REPOSITORY_GUARD_LINE + '\n'
+      + escalationHintMarker('command') + '\n'
+      + '[exit code: 128]',
+    )
+  })
+
+  it('adds no repository guard note for a denial outside git', () => {
+    const result: ShellRunResult = {
+      exitCode: 1,
+      signal: null,
+      timedOut: false,
+      aborted: false,
+      timeoutMs: 1000,
+      stdout: { text: '', truncated: false },
+      stderr: { text: 'touch: cannot touch "/etc/hosts": Permission denied\n', truncated: false },
+      sandbox: { mode: 'workspace-write', denied: true },
+    }
+    const rendered = renderResult(result, ['danger-full-access'])
+    expect(rendered).toContain('[sandbox: file access denied under workspace-write mode]')
+    expect(rendered).not.toContain('repository guard')
   })
 })
 
@@ -1324,6 +1394,7 @@ describe('the model-facing bash tool builds its request from named args only (no
     provideWorkingDirectoryFixture(ctx)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(LocalJobRegistry)
     await ctx.plugin(ToolJobs)
@@ -1504,5 +1575,47 @@ describe('resolved launch directory metadata', () => {
       await ctx.fiber.dispose()
       rmSync(directory, { recursive: true, force: true })
     }
+  })
+})
+
+describe('launch failures without a job registry', () => {
+  it("classifies a platform spawn error and keeps this call's cancellation", async () => {
+    const ctx = await setup()
+    const missing = vi.spyOn(ctx.shell, 'execute').mockRejectedValueOnce(Object.assign(new Error('spawn bash ENOENT'), { code: 'ENOENT' }))
+    expect(await call(ctx, 'bash', { command: 'true', description: 'd' })).toMatchObject({
+      isError: true,
+      error: { info: { name: 'SubprocessError', code: 'SUBPROCESS_SPAWN_NOT_FOUND' } },
+    })
+    missing.mockRestore()
+
+    const controller = new AbortController()
+    const reason = new Error('caller stopped')
+    vi.spyOn(ctx.shell, 'execute').mockImplementationOnce(() => {
+      controller.abort(reason)
+      return Promise.reject(reason)
+    })
+    const aborted = await ctx.tools.execute({
+      signal: controller.signal,
+      callId: ToolCallId('launch-aborted'),
+      name: 'bash',
+      arguments: { command: 'true', description: 'd' },
+    })
+    expect(aborted).toMatchObject({ isError: true, error: { info: { name: 'AbortError', code: TOOL_ABORTED } } })
+  })
+
+  it('classifies a spawn error that settles after this call was cancelled', async () => {
+    const ctx = await setup()
+    const controller = new AbortController()
+    vi.spyOn(ctx.shell, 'execute').mockImplementationOnce(() => {
+      controller.abort(new Error('caller stopped'))
+      return Promise.reject(Object.assign(new Error('spawn bash ENOENT'), { code: 'ENOENT' }))
+    })
+    const result = await ctx.tools.execute({
+      signal: controller.signal,
+      callId: ToolCallId('launch-aborted-spawn-error'),
+      name: 'bash',
+      arguments: { command: 'true', description: 'd' },
+    })
+    expect(result).toMatchObject({ isError: true, error: { info: { name: 'SubprocessError', code: 'SUBPROCESS_SPAWN_NOT_FOUND' } } })
   })
 })

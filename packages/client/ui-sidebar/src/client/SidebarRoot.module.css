@@ -1,5 +1,5 @@
 /* Sidebar column (figma 133:7629): vertical stack, padding 12/6, sidebar
-   fill + 1px right border painted by the layout column. Collapse is a
+   fill and desktop divider painted by the layout column. Collapse is a
    slide + crossfade, not a morph: the content holds its frozen expanded
    layout (inline width set by the component) and fades in place (.fading)
    while the sliding column (AppFrame grid tracks) clips it; the rail layout
@@ -20,6 +20,10 @@
      scrollbar uses the l2 pair. .quietBars hides it without changing layout. */
   --cortex-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --cortex-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+:global([data-animating]:not([data-dragging])) .root {
+  transition: width var(--ds-transition-duration-slow) var(--ds-ease-in-out);
 }
 
 /* macOS desktop: the AppFrame column owns the translucent sidebar tint; an
@@ -213,7 +217,8 @@
    single darwin rule carries the drag over its own box — below the top strip
    (40–100px: the strip's 52px foot with the row's -12px tuck). The brand rides
    that box (SidebarRoot renders the wordmark as a plain span there, so the
-   global interactive no-drag rule never subtracts it); the dedicated New
+   global interactive no-drag rule never subtracts it; only the local-build
+   fallbacks opt out through .copyVersion); the dedicated New
    Session button below keeps the pointer and keyboard paths. Safe as a drag
    source: it precedes the sidebar's overlay slots in document order, so their
    no-drag still wins. */
@@ -307,6 +312,14 @@
   gap: 1px;
   height: 24px;
   white-space: nowrap;
+}
+
+/* Local-build fallbacks copy the version, also on macOS, where the
+   surrounding brand is a window-drag surface. */
+.copyVersion {
+  display: inline-flex;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
 }
 
 .localBuildTitle {
@@ -424,19 +437,19 @@
 /* macOS: the themed elevated fill reads as a foreign slab on the vibrancy
    sidebar; a white wash sits in the glass like native macOS sidebar
    controls. Dark keeps the same white ink at lower alpha. */
-:global([data-platform='darwin']) .newSession {
+:global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession {
   background: rgb(255 255 255 / 0.55);
 }
 
-:global([data-platform='darwin']) .newSession:hover {
+:global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession:hover {
   background: rgb(255 255 255 / 0.3);
 }
 
-:global([data-platform='darwin']) :global([data-ds-dark-theme]) .newSession {
+:global([data-platform='darwin']) :global([data-ds-dark-theme]) :where(.root:not([role='dialog'])) .newSession {
   background: rgb(255 255 255 / 0.15);
 }
 
-:global([data-platform='darwin']) :global([data-ds-dark-theme]) .newSession:hover {
+:global([data-platform='darwin']) :global([data-ds-dark-theme]) :where(.root:not([role='dialog'])) .newSession:hover {
   background: rgb(255 255 255 / 0.2);
 }
 
@@ -601,6 +614,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :global([data-animating]:not([data-dragging])) .root,
   .wide,
   .fading > *,
   .railIn .iconButton,

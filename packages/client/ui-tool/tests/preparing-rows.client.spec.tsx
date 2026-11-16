@@ -35,7 +35,7 @@ function preparation(name: string): Props {
 
 describe('argument-free tool preparation', () => {
   it.each([
-    ['read', ReadRow], ['read_image', ReadImageRow], ['write', FileMutationRow], ['edit', FileMutationRow],
+    ['read', ReadRow], ['read_image', ReadImageRow], ['write', FileMutationRow], ['edit', FileMutationRow], ['apply_patch', FileMutationRow],
     ['grep', SearchRow], ['glob', SearchRow], ['web_search', WebRow], ['web_fetch', WebRow],
     ['todo_write', TodoRow], ['ask_user_question', AskQuestionRow], ['subagent', DetailsRow],
     ['run_code', GenericToolCard], ['custom_tool', GenericToolCard],
