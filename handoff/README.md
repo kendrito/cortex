@@ -22,6 +22,7 @@ happens with the receiving team.
   - the final build-check report, the owner's decisions and the toolchain notes.
 
   The parity screenshots are not included. `parity/shots.cjs` makes them again.
+- **How the demo video was made** in [demo-video/HOW-THIS-VIDEO-WAS-MADE.md](demo-video/HOW-THIS-VIDEO-WAS-MADE.md): the tools, method and settings behind the Cortex + AIDLC demo video, and a checklist to make another one.
 
 ## Path note
 The documents were written on the development machine, where `cortex`, `aidlc-rig` and `cortex-next`
