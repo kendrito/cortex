@@ -23,6 +23,7 @@ happens with the receiving team.
 
   The parity screenshots are not included. `parity/shots.cjs` makes them again.
 - **How the demo video was made** in [demo-video/HOW-THIS-VIDEO-WAS-MADE.md](demo-video/HOW-THIS-VIDEO-WAS-MADE.md): the tools, method and settings behind the Cortex + AIDLC demo video, and a checklist to make another one.
+  The video itself, full quality (1080p, 1:53, 52 MB), is [demo-video/cortex-aidlc-demo.mp4](demo-video/cortex-aidlc-demo.mp4).
 
 ## Path note
 The documents were written on the development machine, where `cortex`, `aidlc-rig` and `cortex-next`
