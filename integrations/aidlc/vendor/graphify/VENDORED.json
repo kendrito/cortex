@@ -1,0 +1,1295 @@
+{
+  "description": "Graphify and what it needs, for `aidlc graphify`. Nothing is fetched at run time. See scripts/vendor-graphify.py.",
+  "packages": [
+    {
+      "name": "d3",
+      "version": "7.9.0",
+      "license": "ISC",
+      "licenseFile": "licenses/d3.txt",
+      "sources": [
+        {
+          "file": "d3.min.js",
+          "sha256": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539"
+        }
+      ]
+    },
+    {
+      "name": "graphifyy",
+      "version": "0.8.13",
+      "license": "MIT",
+      "licenseFile": "licenses/graphifyy.txt",
+      "sources": [
+        {
+          "file": "graphifyy-0.8.13-py3-none-any.whl",
+          "sha256": "5178cc28e7d9007e245f472ab89b2efe93b4df8970440ba54ac53da83335e1bb"
+        }
+      ]
+    },
+    {
+      "name": "mermaid",
+      "version": "11.16.0",
+      "license": "MIT",
+      "licenseFile": "licenses/mermaid.txt",
+      "sources": [
+        {
+          "file": "mermaid.min.js",
+          "sha256": "74d7c46dabca328c2294733910a8aa1ed0c37451776e8d5295da38a2b758fb9b"
+        }
+      ]
+    },
+    {
+      "name": "networkx",
+      "version": "3.7",
+      "license": "BSD-3-Clause",
+      "licenseFile": "licenses/networkx.txt",
+      "sources": [
+        {
+          "file": "networkx-3.7-py3-none-any.whl",
+          "sha256": "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter",
+      "version": "0.27.0",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter.txt",
+      "sources": [
+        {
+          "file": "tree_sitter-0.27.0-cp311-cp311-macosx_11_0_arm64.whl",
+          "sha256": "ace1eb2d1235827d4478faefac81ad42f9802ae7182921d45d6c04e4ea4f604d"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "5fd60905d44b4aeb4c8e60ebdc60afba0eb5023cfc826b8c0a60ddc40e75225f"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp311-cp311-win_amd64.whl",
+          "sha256": "577e875955eb2561c43c17f9bf22387e152493d3481adb75d7e23887151ee768"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp312-cp312-macosx_11_0_arm64.whl",
+          "sha256": "c55ffe41a33e4dfa1995f66489aab2e21112e16db3ebc2140f1efbbb26193c26"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "646e716cc256497e76a86b7651e2aa32c01c15b8e2ff703fa19d2fb952f0a368"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp312-cp312-win_amd64.whl",
+          "sha256": "b595666aae161f21307b5c6475aff305f073fee7413cb51bf2e0a06b2e686d71"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp313-cp313-macosx_11_0_arm64.whl",
+          "sha256": "c0c37c91339c61f5fc19443f879e4ac7b627a4f1160f2bb0df5a2e068c8fe296"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "94403572638a71500da80b3d001b17f36c503c158ead38f118bbc7994cd3baa9"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp313-cp313-win_amd64.whl",
+          "sha256": "0f0f07dadd989cfc18f58443385f34f14cf71e68921aece953d6c359ddad028e"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp314-cp314-macosx_11_0_arm64.whl",
+          "sha256": "c1a2113437feee15352bfc5cbb0758fa0aeaae20c75e4f281655a885d0a061f1"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "691f917b6e8d4273cfb7756bdf96ced872bca99cfd0b93563c13177effe1ddc6"
+        },
+        {
+          "file": "tree_sitter-0.27.0-cp314-cp314-win_amd64.whl",
+          "sha256": "9fd5b516aa6a499cc7bb43eb6e69694b41b8a09636c9bf201f9227391a013559"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-bash",
+      "version": "0.25.1",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-bash.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_bash-0.25.1-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "f4a34a6504c7c5b2a9b8c5c4065531dea19ca2c35026e706cf2eeeebe2c92512"
+        },
+        {
+          "file": "tree_sitter_bash-0.25.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "3f484c4bb8796cde7a87ca351e6116f09653edac0eb3c6d238566359dd28b117"
+        },
+        {
+          "file": "tree_sitter_bash-0.25.1-cp310-abi3-win_amd64.whl",
+          "sha256": "52a6802d9218f86278aa3e8b459c3abdad67eed0fde1f9f13aca5b6c634217a6"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-c",
+      "version": "0.24.2",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-c.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_c-0.24.2-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "97bc80a224d48215d4e6e6376bf30d114f4c317b8145ff1b02afe785d4ba7bdd"
+        },
+        {
+          "file": "tree_sitter_c-0.24.2-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "5041ef67eb68ce6bc8bb0b1f8ef3a5585ce523dae0c7eec109ab0627dd75aede"
+        },
+        {
+          "file": "tree_sitter_c-0.24.2-cp310-abi3-win_amd64.whl",
+          "sha256": "abb549225091f7b25df2dd3a0143ece6e208f7055d8bcb4700b41ee79b9ef1e1"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-c-sharp",
+      "version": "0.24.0",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-c-sharp.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_c_sharp-0.24.0-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "a3acd20d848f7fb2f142b0bfd594746105b273644faf294d10c9b77febdc5812"
+        },
+        {
+          "file": "tree_sitter_c_sharp-0.24.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "5444b514a8f5fd13b3a9c475212609f426d07366acffa701c975a81600d4d945"
+        },
+        {
+          "file": "tree_sitter_c_sharp-0.24.0-cp310-abi3-win_amd64.whl",
+          "sha256": "f23bfec0bb3dd7b5bc1387255a0d4c955878fb24df78135597d89e63d8295ffa"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-cpp",
+      "version": "0.23.4",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-cpp.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_cpp-0.23.4-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "bc3c404d9f0cbd87951213a85440afbf4c31e718f8d907fa9ee12bea4b8d276f"
+        },
+        {
+          "file": "tree_sitter_cpp-0.23.4-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "773d2cafc08bbc0f998687fa33f42f378c1a371cdb582870c4d13abb06092706"
+        },
+        {
+          "file": "tree_sitter_cpp-0.23.4-cp39-abi3-win_amd64.whl",
+          "sha256": "68606a45bea92669d155399e1239f771a7767d8683cd8f8e30e7d813107030ca"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-elixir",
+      "version": "0.3.5",
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tree-sitter-elixir.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_elixir-0.3.5-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "015f537731af690cfa238b0fb76a8af4f0d1a2c54a38563f159926d2967ce650"
+        },
+        {
+          "file": "tree_sitter_elixir-0.3.5-cp39-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "ebfe3491a3d00ac50b12a3bfcabb1c564f3809ed8a095099fe87f49d6b3987e6"
+        },
+        {
+          "file": "tree_sitter_elixir-0.3.5-cp39-abi3-win_amd64.whl",
+          "sha256": "c0b5df229405d42ba5c94254d92e414b1f200be8422561d243ae5b3558e84f76"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-fortran",
+      "version": "0.6.0",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-fortran.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_fortran-0.6.0-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "a0fe5929fd91d245aba5a3b414399a296fb9924942a549190cee226e5b1ec96c"
+        },
+        {
+          "file": "tree_sitter_fortran-0.6.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "ac4800b4abc1b25e6e7ab4a3f2eae274c5b19107beb18d3a473c0f67509c7486"
+        },
+        {
+          "file": "tree_sitter_fortran-0.6.0-cp39-abi3-win_amd64.whl",
+          "sha256": "cccd5bce1cdebcf34d3a130ecf4944bc409ddc93096317e3249838ffdaf927eb"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-go",
+      "version": "0.25.0",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-go.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_go-0.25.0-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "503b81a2b4c31e302869a1de3a352ad0912ccab3df9ac9950197b0a9ceeabd8f"
+        },
+        {
+          "file": "tree_sitter_go-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "04b3b3cb4aff18e74e28d49b716c6f24cb71ddfdd66768987e26e4d0fa812f74"
+        },
+        {
+          "file": "tree_sitter_go-0.25.0-cp310-abi3-win_amd64.whl",
+          "sha256": "30d4ada57a223dfc2c32d942f44d284d40f3d1215ddcf108f96807fd36d53022"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-groovy",
+      "version": "0.1.2",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-groovy.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_groovy-0.1.2-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "db35a5bdceb826382c7f52d33db0b2075217473f698daf77eb8d4e557a161d51"
+        },
+        {
+          "file": "tree_sitter_groovy-0.1.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "9e938e9c2cd5fdb08fd1b28d7d621d15ea959a17a4bc0b77833e07a94fe7d263"
+        },
+        {
+          "file": "tree_sitter_groovy-0.1.2-cp39-abi3-win_amd64.whl",
+          "sha256": "bb8b20e2c92a18509ad3b830aeba9f5754778903e7dfd6999c3efb3c79c43d76"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-java",
+      "version": "0.23.5",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-java.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_java-0.23.5-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "24acd59c4720dedad80d548fe4237e43ef2b7a4e94c8549b0ca6e4c4d7bf6e69"
+        },
+        {
+          "file": "tree_sitter_java-0.23.5-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "370b204b9500b847f6d0c5ad584045831cee69e9a3e4d878535d39e4a7e4c4f1"
+        },
+        {
+          "file": "tree_sitter_java-0.23.5-cp39-abi3-win_amd64.whl",
+          "sha256": "1ee45e790f8d31d416bc84a09dac2e2c6bc343e89b8a2e1d550513498eedfde7"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-javascript",
+      "version": "0.25.0",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-javascript.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_javascript-0.25.0-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "8264a996b8845cfce06965152a013b5d9cbb7d199bc3503e12b5682e62bb1de1"
+        },
+        {
+          "file": "tree_sitter_javascript-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "9dc04ba91fc8583344e57c1f1ed5b2c97ecaaf47480011b92fbeab8dda96db75"
+        },
+        {
+          "file": "tree_sitter_javascript-0.25.0-cp310-abi3-win_amd64.whl",
+          "sha256": "e5ed840f5bd4a3f0272e441d19429b26eedc257abe5574c8546da6b556865e3c"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-json",
+      "version": "0.24.8",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-json.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_json-0.24.8-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "62b4c45b561db31436a81a3f037f71ec29049f4fc9bf5269b6ec3ebaaa35a1cd"
+        },
+        {
+          "file": "tree_sitter_json-0.24.8-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "85cca779872f7278f3a74eb38533d34b9c4de4fd548615e3361fa64fe350ad0a"
+        },
+        {
+          "file": "tree_sitter_json-0.24.8-cp39-abi3-win_amd64.whl",
+          "sha256": "e4849a03cd7197267b2688a4506a90a13568a8e0e8588080bd0212fcb38974e3"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-julia",
+      "version": "0.23.1",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-julia.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_julia-0.23.1-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "8197c8d9b0cb51421aa2832f3fb539504d7b514cbb1fc79130bb1445c0b4a457"
+        },
+        {
+          "file": "tree_sitter_julia-0.23.1-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "7d4f6ae938198fc0be9b6ea76313ade24fcdb89be01a791e0cc90c88fae5743d"
+        },
+        {
+          "file": "tree_sitter_julia-0.23.1-cp39-abi3-win_amd64.whl",
+          "sha256": "13031aa4c9ac7d0665aa3ecd9fbc6f9c6afd601c68f6ae67a8eeaca01465aeed"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-kotlin",
+      "version": "1.1.0",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-kotlin.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_kotlin-1.1.0-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "910b41a580dae00d319e555075f3886a41386d1067931b14c7de504eeae3ae2a"
+        },
+        {
+          "file": "tree_sitter_kotlin-1.1.0-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "9a92afe24b634cf914c5812af0f5c53184b1c18bdf6ee5505c83afac81f6bf6c"
+        },
+        {
+          "file": "tree_sitter_kotlin-1.1.0-cp39-abi3-win_amd64.whl",
+          "sha256": "d4d3f330f515ba8b91da04a5335eb9ff3ce071c7b7855958912f2560f6e14976"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-lua",
+      "version": "0.5.0",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-lua.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_lua-0.5.0-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "c14714ad395c4166566f3e4dd0cc0979411684cbcd23702e3c631c3e6eae84fd"
+        },
+        {
+          "file": "tree_sitter_lua-0.5.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "5ec448c854fea32414a0449147d648bc5baddf7a0357008c4abe3269db35370a"
+        },
+        {
+          "file": "tree_sitter_lua-0.5.0-cp310-abi3-win_amd64.whl",
+          "sha256": "ace3dd61218124ee08410a55601cb5fbbb00be3ee004b30e705cef9ef25165a9"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-objc",
+      "version": "3.0.2",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-objc.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_objc-3.0.2-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "9fa8b1221d2651a51cf42e1551c0804e9f48707da70f41f3195910c599b5522b"
+        },
+        {
+          "file": "tree_sitter_objc-3.0.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "e71282ac9c096a966bf2fa6a4ecdbea4bd037d3e01ea4aa9bbc64d9a4c0022f6"
+        },
+        {
+          "file": "tree_sitter_objc-3.0.2-cp39-abi3-win_amd64.whl",
+          "sha256": "f3c93e991a86e96b8996cc735a4b31b38c65820913bf5a96904d07a51a8d9423"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-php",
+      "version": "0.25.2",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-php.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_php-0.25.2-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "7286d54a54a955feb24cc24ba5c0cd64c3ddd6a64ec97ffcfcb8675520cc23c1"
+        },
+        {
+          "file": "tree_sitter_php-0.25.2-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "4ecc2f39988615922856de4313adc3eef6f9072c82f4f9098b90e645680c4128"
+        },
+        {
+          "file": "tree_sitter_php-0.25.2-cp310-abi3-win_amd64.whl",
+          "sha256": "f08f52fcc0660cdc417f5361fb74134f45eea3cdd7b1377f02aa2615329a5c06"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-powershell",
+      "version": "0.26.4",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-powershell.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_powershell-0.26.4-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "b5dde429c9de55b75906e240d6db1cf85417e2fc0a56d7b321810c2cd4cf3f98"
+        },
+        {
+          "file": "tree_sitter_powershell-0.26.4-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "56508e4ac7aad1e3b26f2ef96b8d2b60b149c4efa0c23742e91e809a11db73ee"
+        },
+        {
+          "file": "tree_sitter_powershell-0.26.4-cp310-abi3-win_amd64.whl",
+          "sha256": "702eadf70ec8b1fd0bbf9b4169ed58f0ee0bcab333e5103e97c0f562be299088"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-python",
+      "version": "0.25.0",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-python.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_python-0.25.0-cp310-abi3-macosx_11_0_arm64.whl",
+          "sha256": "480c21dbd995b7fe44813e741d71fed10ba695e7caab627fb034e3828469d762"
+        },
+        {
+          "file": "tree_sitter_python-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "86f118e5eecad616ecdb81d171a36dde9bef5a0b21ed71ea9c3e390813c3baf5"
+        },
+        {
+          "file": "tree_sitter_python-0.25.0-cp310-abi3-win_amd64.whl",
+          "sha256": "9bcde33f18792de54ee579b00e1b4fe186b7926825444766f849bf7181793a76"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-ruby",
+      "version": "0.23.1",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-ruby.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_ruby-0.23.1-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "aa4ee7433bd42fac22e2dad4a3c0f332292ecf482e610316828c711a0bb7f794"
+        },
+        {
+          "file": "tree_sitter_ruby-0.23.1-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "f7bcd93972b4ca2803856d4fe0fbd04123ff29c4592bbb9f12a27528bd252341"
+        },
+        {
+          "file": "tree_sitter_ruby-0.23.1-cp39-abi3-win_amd64.whl",
+          "sha256": "02e2c19ebefe29226c14aa63e11e291d990f5b5c20a99940ab6e7eda44e744e5"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-rust",
+      "version": "0.24.2",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-rust.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_rust-0.24.2-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "01a46622735498493f29f3e628a90de95c96a07bfbeb88996243eb986b1cee36"
+        },
+        {
+          "file": "tree_sitter_rust-0.24.2-cp39-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "e033c5a93b57c88e0a835880de39fc802909ff69f57aaff6000211c196ea5190"
+        },
+        {
+          "file": "tree_sitter_rust-0.24.2-cp39-abi3-win_amd64.whl",
+          "sha256": "4529c125d928882ddfb879fdc6bc0704913261ecc078b6fa7902559e0daf200d"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-scala",
+      "version": "0.26.14",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-scala.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_scala-0.26.14-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "820b26dff692b3b2d8444add0c7fe224cbcc3453df91281955383b01237d6067"
+        },
+        {
+          "file": "tree_sitter_scala-0.26.14-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+          "sha256": "16004d303b90454e8e9c3efdad766f033cdc0a3f6a62ee180994063f92d39b37"
+        },
+        {
+          "file": "tree_sitter_scala-0.26.14-cp39-abi3-win_amd64.whl",
+          "sha256": "177b9a97b40c2eda34d027d378607bad141cc4507d5277fd732dd721d47dc2de"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-swift",
+      "version": "0.7.4",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-swift.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_swift-0.7.4-cp38-abi3-macosx_11_0_arm64.whl",
+          "sha256": "62ce592607fa532687a2d4656a90db2f04cbc197e34077038bca2e47073b6db7"
+        },
+        {
+          "file": "tree_sitter_swift-0.7.4-cp38-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+          "sha256": "d11d15a479d7d3b14c7fc526b4daab107995feca5752936fec5c60cc7fa6fe4d"
+        },
+        {
+          "file": "tree_sitter_swift-0.7.4-cp38-abi3-win_amd64.whl",
+          "sha256": "6edfdeff86d842e7ee54f2a5d77dad9b6d9cc8b9f1ae0342e1c4349c44348803"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-typescript",
+      "version": "0.23.2",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-typescript.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_typescript-0.23.2-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "c7cc1b0ff5d91bac863b0e38b1578d5505e718156c9db577c8baea2557f66de8"
+        },
+        {
+          "file": "tree_sitter_typescript-0.23.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "e96d36b85bcacdeb8ff5c2618d75593ef12ebaf1b4eace3477e2bdb2abb1752c"
+        },
+        {
+          "file": "tree_sitter_typescript-0.23.2-cp39-abi3-win_amd64.whl",
+          "sha256": "3f730b66396bc3e11811e4465c41ee45d9e9edd6de355a58bbbc49fa770da8f9"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-verilog",
+      "version": "1.0.3",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-verilog.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_verilog-1.0.3-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "5b9d70d86cf6913abc08766b6180e285d72848c7491a3f3f8e7bb8d8c440049d"
+        },
+        {
+          "file": "tree_sitter_verilog-1.0.3-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "747dd7d4bc95fb389bc37225f82d16f0c40549856e9a244be3ff9d7bfe62b730"
+        },
+        {
+          "file": "tree_sitter_verilog-1.0.3-cp39-abi3-win_amd64.whl",
+          "sha256": "da82da153a8d515941da26d84d51b6b79d0fe42d0a0de19845562c3b1dd091c1"
+        }
+      ]
+    },
+    {
+      "name": "tree-sitter-zig",
+      "version": "1.1.2",
+      "license": "MIT",
+      "licenseFile": "licenses/tree-sitter-zig.txt",
+      "sources": [
+        {
+          "file": "tree_sitter_zig-1.1.2-cp39-abi3-macosx_11_0_arm64.whl",
+          "sha256": "daa2cdd7c1a2d278f2a917c85993adb6e84d37778bfc350ee9e342872e7f8be2"
+        },
+        {
+          "file": "tree_sitter_zig-1.1.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+          "sha256": "e924509dcac5a6054da357e3d6bcf37ea82984ee1d2a376569753d32f61ea8bb"
+        },
+        {
+          "file": "tree_sitter_zig-1.1.2-cp39-abi3-win_amd64.whl",
+          "sha256": "7b94f00a0e69231ac4ebf0aa763734b9b5637e0ff13634ebfe6d13fadece71e9"
+        }
+      ]
+    },
+    {
+      "name": "vis-network",
+      "version": "10.1.5",
+      "license": "MIT",
+      "licenseFile": "licenses/vis-network.txt",
+      "sources": [
+        {
+          "file": "vis-network.min.js",
+          "sha256": "b427322ad953d70ab75d1b798ebb8349863502f244e02de3e12a4ab7dfeddf2c"
+        }
+      ]
+    }
+  ],
+  "wheels": [
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp311-cp311-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "cp311",
+      "sha256": "ace1eb2d1235827d4478faefac81ad42f9802ae7182921d45d6c04e4ea4f604d"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "cp311",
+      "sha256": "5fd60905d44b4aeb4c8e60ebdc60afba0eb5023cfc826b8c0a60ddc40e75225f"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp311-cp311-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "cp311",
+      "sha256": "577e875955eb2561c43c17f9bf22387e152493d3481adb75d7e23887151ee768"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp312-cp312-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "cp312",
+      "sha256": "c55ffe41a33e4dfa1995f66489aab2e21112e16db3ebc2140f1efbbb26193c26"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "cp312",
+      "sha256": "646e716cc256497e76a86b7651e2aa32c01c15b8e2ff703fa19d2fb952f0a368"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp312-cp312-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "cp312",
+      "sha256": "b595666aae161f21307b5c6475aff305f073fee7413cb51bf2e0a06b2e686d71"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp313-cp313-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "cp313",
+      "sha256": "c0c37c91339c61f5fc19443f879e4ac7b627a4f1160f2bb0df5a2e068c8fe296"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "cp313",
+      "sha256": "94403572638a71500da80b3d001b17f36c503c158ead38f118bbc7994cd3baa9"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp313-cp313-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "cp313",
+      "sha256": "0f0f07dadd989cfc18f58443385f34f14cf71e68921aece953d6c359ddad028e"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp314-cp314-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "cp314",
+      "sha256": "c1a2113437feee15352bfc5cbb0758fa0aeaae20c75e4f281655a885d0a061f1"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "cp314",
+      "sha256": "691f917b6e8d4273cfb7756bdf96ced872bca99cfd0b93563c13177effe1ddc6"
+    },
+    {
+      "path": "wheels/tree_sitter-0.27.0-cp314-cp314-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "cp314",
+      "sha256": "9fd5b516aa6a499cc7bb43eb6e69694b41b8a09636c9bf201f9227391a013559"
+    },
+    {
+      "path": "wheels/tree_sitter_bash-0.25.1-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "f4a34a6504c7c5b2a9b8c5c4065531dea19ca2c35026e706cf2eeeebe2c92512"
+    },
+    {
+      "path": "wheels/tree_sitter_bash-0.25.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "3f484c4bb8796cde7a87ca351e6116f09653edac0eb3c6d238566359dd28b117"
+    },
+    {
+      "path": "wheels/tree_sitter_bash-0.25.1-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "52a6802d9218f86278aa3e8b459c3abdad67eed0fde1f9f13aca5b6c634217a6"
+    },
+    {
+      "path": "wheels/tree_sitter_c-0.24.2-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "97bc80a224d48215d4e6e6376bf30d114f4c317b8145ff1b02afe785d4ba7bdd"
+    },
+    {
+      "path": "wheels/tree_sitter_c-0.24.2-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "5041ef67eb68ce6bc8bb0b1f8ef3a5585ce523dae0c7eec109ab0627dd75aede"
+    },
+    {
+      "path": "wheels/tree_sitter_c-0.24.2-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "abb549225091f7b25df2dd3a0143ece6e208f7055d8bcb4700b41ee79b9ef1e1"
+    },
+    {
+      "path": "wheels/tree_sitter_c_sharp-0.24.0-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "a3acd20d848f7fb2f142b0bfd594746105b273644faf294d10c9b77febdc5812"
+    },
+    {
+      "path": "wheels/tree_sitter_c_sharp-0.24.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "5444b514a8f5fd13b3a9c475212609f426d07366acffa701c975a81600d4d945"
+    },
+    {
+      "path": "wheels/tree_sitter_c_sharp-0.24.0-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "f23bfec0bb3dd7b5bc1387255a0d4c955878fb24df78135597d89e63d8295ffa"
+    },
+    {
+      "path": "wheels/tree_sitter_cpp-0.23.4-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "bc3c404d9f0cbd87951213a85440afbf4c31e718f8d907fa9ee12bea4b8d276f"
+    },
+    {
+      "path": "wheels/tree_sitter_cpp-0.23.4-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "773d2cafc08bbc0f998687fa33f42f378c1a371cdb582870c4d13abb06092706"
+    },
+    {
+      "path": "wheels/tree_sitter_cpp-0.23.4-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "68606a45bea92669d155399e1239f771a7767d8683cd8f8e30e7d813107030ca"
+    },
+    {
+      "path": "wheels/tree_sitter_elixir-0.3.5-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "015f537731af690cfa238b0fb76a8af4f0d1a2c54a38563f159926d2967ce650"
+    },
+    {
+      "path": "wheels/tree_sitter_elixir-0.3.5-cp39-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "ebfe3491a3d00ac50b12a3bfcabb1c564f3809ed8a095099fe87f49d6b3987e6"
+    },
+    {
+      "path": "wheels/tree_sitter_elixir-0.3.5-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "c0b5df229405d42ba5c94254d92e414b1f200be8422561d243ae5b3558e84f76"
+    },
+    {
+      "path": "wheels/tree_sitter_fortran-0.6.0-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "a0fe5929fd91d245aba5a3b414399a296fb9924942a549190cee226e5b1ec96c"
+    },
+    {
+      "path": "wheels/tree_sitter_fortran-0.6.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "ac4800b4abc1b25e6e7ab4a3f2eae274c5b19107beb18d3a473c0f67509c7486"
+    },
+    {
+      "path": "wheels/tree_sitter_fortran-0.6.0-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "cccd5bce1cdebcf34d3a130ecf4944bc409ddc93096317e3249838ffdaf927eb"
+    },
+    {
+      "path": "wheels/tree_sitter_go-0.25.0-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "503b81a2b4c31e302869a1de3a352ad0912ccab3df9ac9950197b0a9ceeabd8f"
+    },
+    {
+      "path": "wheels/tree_sitter_go-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "04b3b3cb4aff18e74e28d49b716c6f24cb71ddfdd66768987e26e4d0fa812f74"
+    },
+    {
+      "path": "wheels/tree_sitter_go-0.25.0-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "30d4ada57a223dfc2c32d942f44d284d40f3d1215ddcf108f96807fd36d53022"
+    },
+    {
+      "path": "wheels/tree_sitter_groovy-0.1.2-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "db35a5bdceb826382c7f52d33db0b2075217473f698daf77eb8d4e557a161d51"
+    },
+    {
+      "path": "wheels/tree_sitter_groovy-0.1.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "9e938e9c2cd5fdb08fd1b28d7d621d15ea959a17a4bc0b77833e07a94fe7d263"
+    },
+    {
+      "path": "wheels/tree_sitter_groovy-0.1.2-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "bb8b20e2c92a18509ad3b830aeba9f5754778903e7dfd6999c3efb3c79c43d76"
+    },
+    {
+      "path": "wheels/tree_sitter_java-0.23.5-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "24acd59c4720dedad80d548fe4237e43ef2b7a4e94c8549b0ca6e4c4d7bf6e69"
+    },
+    {
+      "path": "wheels/tree_sitter_java-0.23.5-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "370b204b9500b847f6d0c5ad584045831cee69e9a3e4d878535d39e4a7e4c4f1"
+    },
+    {
+      "path": "wheels/tree_sitter_java-0.23.5-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "1ee45e790f8d31d416bc84a09dac2e2c6bc343e89b8a2e1d550513498eedfde7"
+    },
+    {
+      "path": "wheels/tree_sitter_javascript-0.25.0-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "8264a996b8845cfce06965152a013b5d9cbb7d199bc3503e12b5682e62bb1de1"
+    },
+    {
+      "path": "wheels/tree_sitter_javascript-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "9dc04ba91fc8583344e57c1f1ed5b2c97ecaaf47480011b92fbeab8dda96db75"
+    },
+    {
+      "path": "wheels/tree_sitter_javascript-0.25.0-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "e5ed840f5bd4a3f0272e441d19429b26eedc257abe5574c8546da6b556865e3c"
+    },
+    {
+      "path": "wheels/tree_sitter_json-0.24.8-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "62b4c45b561db31436a81a3f037f71ec29049f4fc9bf5269b6ec3ebaaa35a1cd"
+    },
+    {
+      "path": "wheels/tree_sitter_json-0.24.8-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "85cca779872f7278f3a74eb38533d34b9c4de4fd548615e3361fa64fe350ad0a"
+    },
+    {
+      "path": "wheels/tree_sitter_json-0.24.8-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "e4849a03cd7197267b2688a4506a90a13568a8e0e8588080bd0212fcb38974e3"
+    },
+    {
+      "path": "wheels/tree_sitter_julia-0.23.1-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "8197c8d9b0cb51421aa2832f3fb539504d7b514cbb1fc79130bb1445c0b4a457"
+    },
+    {
+      "path": "wheels/tree_sitter_julia-0.23.1-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "7d4f6ae938198fc0be9b6ea76313ade24fcdb89be01a791e0cc90c88fae5743d"
+    },
+    {
+      "path": "wheels/tree_sitter_julia-0.23.1-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "13031aa4c9ac7d0665aa3ecd9fbc6f9c6afd601c68f6ae67a8eeaca01465aeed"
+    },
+    {
+      "path": "wheels/tree_sitter_kotlin-1.1.0-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "910b41a580dae00d319e555075f3886a41386d1067931b14c7de504eeae3ae2a"
+    },
+    {
+      "path": "wheels/tree_sitter_kotlin-1.1.0-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "9a92afe24b634cf914c5812af0f5c53184b1c18bdf6ee5505c83afac81f6bf6c"
+    },
+    {
+      "path": "wheels/tree_sitter_kotlin-1.1.0-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "d4d3f330f515ba8b91da04a5335eb9ff3ce071c7b7855958912f2560f6e14976"
+    },
+    {
+      "path": "wheels/tree_sitter_lua-0.5.0-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "c14714ad395c4166566f3e4dd0cc0979411684cbcd23702e3c631c3e6eae84fd"
+    },
+    {
+      "path": "wheels/tree_sitter_lua-0.5.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "5ec448c854fea32414a0449147d648bc5baddf7a0357008c4abe3269db35370a"
+    },
+    {
+      "path": "wheels/tree_sitter_lua-0.5.0-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "ace3dd61218124ee08410a55601cb5fbbb00be3ee004b30e705cef9ef25165a9"
+    },
+    {
+      "path": "wheels/tree_sitter_objc-3.0.2-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "9fa8b1221d2651a51cf42e1551c0804e9f48707da70f41f3195910c599b5522b"
+    },
+    {
+      "path": "wheels/tree_sitter_objc-3.0.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "e71282ac9c096a966bf2fa6a4ecdbea4bd037d3e01ea4aa9bbc64d9a4c0022f6"
+    },
+    {
+      "path": "wheels/tree_sitter_objc-3.0.2-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "f3c93e991a86e96b8996cc735a4b31b38c65820913bf5a96904d07a51a8d9423"
+    },
+    {
+      "path": "wheels/tree_sitter_php-0.25.2-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "7286d54a54a955feb24cc24ba5c0cd64c3ddd6a64ec97ffcfcb8675520cc23c1"
+    },
+    {
+      "path": "wheels/tree_sitter_php-0.25.2-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "4ecc2f39988615922856de4313adc3eef6f9072c82f4f9098b90e645680c4128"
+    },
+    {
+      "path": "wheels/tree_sitter_php-0.25.2-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "f08f52fcc0660cdc417f5361fb74134f45eea3cdd7b1377f02aa2615329a5c06"
+    },
+    {
+      "path": "wheels/tree_sitter_powershell-0.26.4-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "b5dde429c9de55b75906e240d6db1cf85417e2fc0a56d7b321810c2cd4cf3f98"
+    },
+    {
+      "path": "wheels/tree_sitter_powershell-0.26.4-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "56508e4ac7aad1e3b26f2ef96b8d2b60b149c4efa0c23742e91e809a11db73ee"
+    },
+    {
+      "path": "wheels/tree_sitter_powershell-0.26.4-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "702eadf70ec8b1fd0bbf9b4169ed58f0ee0bcab333e5103e97c0f562be299088"
+    },
+    {
+      "path": "wheels/tree_sitter_python-0.25.0-cp310-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "480c21dbd995b7fe44813e741d71fed10ba695e7caab627fb034e3828469d762"
+    },
+    {
+      "path": "wheels/tree_sitter_python-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "86f118e5eecad616ecdb81d171a36dde9bef5a0b21ed71ea9c3e390813c3baf5"
+    },
+    {
+      "path": "wheels/tree_sitter_python-0.25.0-cp310-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "9bcde33f18792de54ee579b00e1b4fe186b7926825444766f849bf7181793a76"
+    },
+    {
+      "path": "wheels/tree_sitter_ruby-0.23.1-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "aa4ee7433bd42fac22e2dad4a3c0f332292ecf482e610316828c711a0bb7f794"
+    },
+    {
+      "path": "wheels/tree_sitter_ruby-0.23.1-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "f7bcd93972b4ca2803856d4fe0fbd04123ff29c4592bbb9f12a27528bd252341"
+    },
+    {
+      "path": "wheels/tree_sitter_ruby-0.23.1-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "02e2c19ebefe29226c14aa63e11e291d990f5b5c20a99940ab6e7eda44e744e5"
+    },
+    {
+      "path": "wheels/tree_sitter_rust-0.24.2-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "01a46622735498493f29f3e628a90de95c96a07bfbeb88996243eb986b1cee36"
+    },
+    {
+      "path": "wheels/tree_sitter_rust-0.24.2-cp39-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "e033c5a93b57c88e0a835880de39fc802909ff69f57aaff6000211c196ea5190"
+    },
+    {
+      "path": "wheels/tree_sitter_rust-0.24.2-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "4529c125d928882ddfb879fdc6bc0704913261ecc078b6fa7902559e0daf200d"
+    },
+    {
+      "path": "wheels/tree_sitter_scala-0.26.14-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "820b26dff692b3b2d8444add0c7fe224cbcc3453df91281955383b01237d6067"
+    },
+    {
+      "path": "wheels/tree_sitter_scala-0.26.14-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "16004d303b90454e8e9c3efdad766f033cdc0a3f6a62ee180994063f92d39b37"
+    },
+    {
+      "path": "wheels/tree_sitter_scala-0.26.14-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "177b9a97b40c2eda34d027d378607bad141cc4507d5277fd732dd721d47dc2de"
+    },
+    {
+      "path": "wheels/tree_sitter_swift-0.7.4-cp38-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "62ce592607fa532687a2d4656a90db2f04cbc197e34077038bca2e47073b6db7"
+    },
+    {
+      "path": "wheels/tree_sitter_swift-0.7.4-cp38-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "d11d15a479d7d3b14c7fc526b4daab107995feca5752936fec5c60cc7fa6fe4d"
+    },
+    {
+      "path": "wheels/tree_sitter_swift-0.7.4-cp38-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "6edfdeff86d842e7ee54f2a5d77dad9b6d9cc8b9f1ae0342e1c4349c44348803"
+    },
+    {
+      "path": "wheels/tree_sitter_typescript-0.23.2-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "c7cc1b0ff5d91bac863b0e38b1578d5505e718156c9db577c8baea2557f66de8"
+    },
+    {
+      "path": "wheels/tree_sitter_typescript-0.23.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "e96d36b85bcacdeb8ff5c2618d75593ef12ebaf1b4eace3477e2bdb2abb1752c"
+    },
+    {
+      "path": "wheels/tree_sitter_typescript-0.23.2-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "3f730b66396bc3e11811e4465c41ee45d9e9edd6de355a58bbbc49fa770da8f9"
+    },
+    {
+      "path": "wheels/tree_sitter_verilog-1.0.3-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "5b9d70d86cf6913abc08766b6180e285d72848c7491a3f3f8e7bb8d8c440049d"
+    },
+    {
+      "path": "wheels/tree_sitter_verilog-1.0.3-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "747dd7d4bc95fb389bc37225f82d16f0c40549856e9a244be3ff9d7bfe62b730"
+    },
+    {
+      "path": "wheels/tree_sitter_verilog-1.0.3-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "da82da153a8d515941da26d84d51b6b79d0fe42d0a0de19845562c3b1dd091c1"
+    },
+    {
+      "path": "wheels/tree_sitter_zig-1.1.2-cp39-abi3-macosx_11_0_arm64.whl",
+      "platform": "mac-arm64",
+      "python": "any",
+      "sha256": "daa2cdd7c1a2d278f2a917c85993adb6e84d37778bfc350ee9e342872e7f8be2"
+    },
+    {
+      "path": "wheels/tree_sitter_zig-1.1.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "platform": "linux-x64",
+      "python": "any",
+      "sha256": "e924509dcac5a6054da357e3d6bcf37ea82984ee1d2a376569753d32f61ea8bb"
+    },
+    {
+      "path": "wheels/tree_sitter_zig-1.1.2-cp39-abi3-win_amd64.whl",
+      "platform": "win-x64",
+      "python": "any",
+      "sha256": "7b94f00a0e69231ac4ebf0aa763734b9b5637e0ff13634ebfe6d13fadece71e9"
+    }
+  ],
+  "files": {
+    "assets/d3.min.js": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539",
+    "assets/mermaid.min.js": "74d7c46dabca328c2294733910a8aa1ed0c37451776e8d5295da38a2b758fb9b",
+    "assets/vis-network.min.js": "b427322ad953d70ab75d1b798ebb8349863502f244e02de3e12a4ab7dfeddf2c",
+    "licenses/d3.txt": "3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4",
+    "licenses/graphifyy.txt": "36ecff6bbb97aca1be64e95f42538cf796adde5864edac583e620643c096931a",
+    "licenses/mermaid.txt": "ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80",
+    "licenses/networkx.txt": "6025f323ea29dc2f0ee0abd9523bf910186f55b0e148e6ebf646c55566278e2e",
+    "licenses/tree-sitter-bash.txt": "49bf33cf78ef5897e4e161ce1517df7de1ae5042a65b6bcfd44401e0fc606559",
+    "licenses/tree-sitter-c-sharp.txt": "778fb7d63b8c1844da315648c02f325c4713a6f4a5d19644fd413421422776d3",
+    "licenses/tree-sitter-c.txt": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1",
+    "licenses/tree-sitter-cpp.txt": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1",
+    "licenses/tree-sitter-elixir.txt": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+    "licenses/tree-sitter-fortran.txt": "c0fc02a86ae2b179c4729694c523bbf42da674e5136ed8e12e3cb2f26556ea9f",
+    "licenses/tree-sitter-go.txt": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1",
+    "licenses/tree-sitter-groovy.txt": "68984eb3bbdc6d3949add6c58a7f9714acf590800d029c88c518eb21b5a633e5",
+    "licenses/tree-sitter-java.txt": "52ed137b039cd9c46409bc22e89938af911c95b157feae2d040b51e6084369a7",
+    "licenses/tree-sitter-javascript.txt": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1",
+    "licenses/tree-sitter-json.txt": "2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1",
+    "licenses/tree-sitter-julia.txt": "74f800107f200f4e28da33e9c3f86230d37d8f4c0a4916f7111e800c395ee3a2",
+    "licenses/tree-sitter-kotlin.txt": "0eea8dc45e89deeb03c7799bbbc7b4688f365fb274562f4540ecfebdea82e727",
+    "licenses/tree-sitter-lua.txt": "9a32b02e4c917b1ce6b5e79d8ea81e25cefd7f27d89c7235f2afb262c06cf32e",
+    "licenses/tree-sitter-objc.txt": "099c44248f8cf353123211318680e93465587c005a4b3730ce8cb5334de043d6",
+    "licenses/tree-sitter-php.txt": "664764fabf40c0b318e06324a5a12379092a2df25b8cbf2415f71bc0bb352346",
+    "licenses/tree-sitter-powershell.txt": "1fca8454c0d77a73f9922a52d39e1f7c339f5da5d03f2766eff66b859fa19477",
+    "licenses/tree-sitter-python.txt": "d724405ce238a22c0d35769c5a36b386ad5958192efe8bbb304fb2896254575f",
+    "licenses/tree-sitter-ruby.txt": "ee006f02a3d856df282e409be2a86e24a65bb573a98b9c28343771141351bb6b",
+    "licenses/tree-sitter-rust.txt": "31d5b6f4243d5c7c6e1c4ebbbb9f6407bd1457a08bcc4f706521710341acba36",
+    "licenses/tree-sitter-scala.txt": "1f95ed26e1f4074074c9c7083e61c0a9e4c3b9f435745044995f3beb4ed28575",
+    "licenses/tree-sitter-swift.txt": "3533cec129bb4bba015c0d61d86dd7c3b7e82110e4d2ff7837a01eff5bad5ccc",
+    "licenses/tree-sitter-typescript.txt": "49bf33cf78ef5897e4e161ce1517df7de1ae5042a65b6bcfd44401e0fc606559",
+    "licenses/tree-sitter-verilog.txt": "8d2ff8d1e308828099436c43dc8bfbb8b6f368ad2a012ab9802a80ca22b03b53",
+    "licenses/tree-sitter-zig.txt": "0eea8dc45e89deeb03c7799bbbc7b4688f365fb274562f4540ecfebdea82e727",
+    "licenses/tree-sitter.txt": "1af0790543fffac99dd3bd290bf83ca963f4f8029065eb6f35638f4df863ae8e",
+    "licenses/vis-network.txt": "1f65085e54c036645082257618db2c7b787e68c3b02485e214ecd09e0834ee8f",
+    "networkx.whl": "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0",
+    "python/graphify/__init__.py": "58606f1cb9efc7e9560bd2903f146421ac5ee8af172fbf0519a49062f1ae2c79",
+    "python/graphify/__main__.py": "a4751d4b23a99a35832da526f2405e2ca64cff00a461f77154a7f27db8b3f945",
+    "python/graphify/_assets.py": "3dcff0f7eb2a3133397d828bd5e30cf2e520d807e8d0b5ec485316a6f1f68474",
+    "python/graphify/_similarity.py": "a255404b1da3a4b39498d6a7a2e28bc597d5896bdc48bf61ee95a6715c9f4ddf",
+    "python/graphify/analyze.py": "2b9c827039ae55e12ff27c1240ea5d294189a00ce5ac6e6c08b1122b83ff7f00",
+    "python/graphify/benchmark.py": "3ebb5892b3e54316e11150e027b6e51bb2f01c98bfe241452105735375b86940",
+    "python/graphify/build.py": "a946fa76b0a11df43e4eab8ace742f23a7c6e7f27938865d3ac2689225106378",
+    "python/graphify/cache.py": "ed06e8c9d9acf2d9cd83510eb101f299ce2cc074bc60527fa91f1b23117a13fb",
+    "python/graphify/callflow_html.py": "cf84b18b569840e84d39a077f16fbeb9c3a292e10a4e2ddeff454d1f38a3e1bc",
+    "python/graphify/cluster.py": "286b16787dd1f7807c45faa3ed3f6132326b63921289936290570a1c70f08863",
+    "python/graphify/dedup.py": "d609766a3caed0f352b3220d3f9db1e553ce7afd7ad8c6abf9c07b357a2dbfb6",
+    "python/graphify/detect.py": "5c83a05a62c116f1f12adc475f03df8a59bea9ef1770bbc5bb53c114f9a05c38",
+    "python/graphify/export.py": "0f4d2b2586d13415d65b7cd4924f14983e2c24baf5ebbe20c93b22b0bc88651a",
+    "python/graphify/extract.py": "b0d7d6b83bd2c700f399938574bbd02dfc098f5d5c6a4108ca11bb0bc73860b0",
+    "python/graphify/global_graph.py": "2e931a410789cb04b2f8ee7346ea591d7d628d58487e125c53a2c17552d78be2",
+    "python/graphify/google_workspace.py": "2ca6935e37b8649f7bb93fee7236b380f3a14cbcde6392efe9ab17ef46f35083",
+    "python/graphify/ingest.py": "9d02b195d6818704758ef486c739a2f0d7598ba0844fd486835f315888bef235",
+    "python/graphify/manifest.py": "c865a2c577d4bf618d19d512d1f687ea0c961b8c09879b40d414536f184f7da2",
+    "python/graphify/report.py": "8e7b94b6b983a47e359f8c1182f5e9900f90768b0a81a6617cdbf54e97b2ee9d",
+    "python/graphify/security.py": "23078c963510293bb5992a77a74606c324839a51115fefdd6d0583ca3f6bc064",
+    "python/graphify/serve.py": "012d33fddda2217b71b41f7c70b7e17c31ae76e10313987e309adbec172fbc28",
+    "python/graphify/tree_html.py": "8d6db01acafd3e19a83e30a34b1b431e1b3054e712a9674e59b2d027734df9d6",
+    "python/graphify/validate.py": "6f8cf00a3d951d47a401b0e24d3e01ab1da0cd59161ef74d0c6c0e51d7983a66",
+    "python/graphify/watch.py": "3aaebca94b40f90e20d61465b6bb8ad4858a0bb39040419328f13528335feda0",
+    "python/graphify/wiki.py": "b2128f8e1ee10b0a136f30ffef6afd8a591f1fa8acefab0badf2a0cbbda74c93",
+    "run.py": "1dfa8931f3d42d634bbae9db2281f979ee7d111bdec720b343e2545a11ed8e2f",
+    "wheels/tree_sitter-0.27.0-cp311-cp311-macosx_11_0_arm64.whl": "ace1eb2d1235827d4478faefac81ad42f9802ae7182921d45d6c04e4ea4f604d",
+    "wheels/tree_sitter-0.27.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "5fd60905d44b4aeb4c8e60ebdc60afba0eb5023cfc826b8c0a60ddc40e75225f",
+    "wheels/tree_sitter-0.27.0-cp311-cp311-win_amd64.whl": "577e875955eb2561c43c17f9bf22387e152493d3481adb75d7e23887151ee768",
+    "wheels/tree_sitter-0.27.0-cp312-cp312-macosx_11_0_arm64.whl": "c55ffe41a33e4dfa1995f66489aab2e21112e16db3ebc2140f1efbbb26193c26",
+    "wheels/tree_sitter-0.27.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "646e716cc256497e76a86b7651e2aa32c01c15b8e2ff703fa19d2fb952f0a368",
+    "wheels/tree_sitter-0.27.0-cp312-cp312-win_amd64.whl": "b595666aae161f21307b5c6475aff305f073fee7413cb51bf2e0a06b2e686d71",
+    "wheels/tree_sitter-0.27.0-cp313-cp313-macosx_11_0_arm64.whl": "c0c37c91339c61f5fc19443f879e4ac7b627a4f1160f2bb0df5a2e068c8fe296",
+    "wheels/tree_sitter-0.27.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "94403572638a71500da80b3d001b17f36c503c158ead38f118bbc7994cd3baa9",
+    "wheels/tree_sitter-0.27.0-cp313-cp313-win_amd64.whl": "0f0f07dadd989cfc18f58443385f34f14cf71e68921aece953d6c359ddad028e",
+    "wheels/tree_sitter-0.27.0-cp314-cp314-macosx_11_0_arm64.whl": "c1a2113437feee15352bfc5cbb0758fa0aeaae20c75e4f281655a885d0a061f1",
+    "wheels/tree_sitter-0.27.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "691f917b6e8d4273cfb7756bdf96ced872bca99cfd0b93563c13177effe1ddc6",
+    "wheels/tree_sitter-0.27.0-cp314-cp314-win_amd64.whl": "9fd5b516aa6a499cc7bb43eb6e69694b41b8a09636c9bf201f9227391a013559",
+    "wheels/tree_sitter_bash-0.25.1-cp310-abi3-macosx_11_0_arm64.whl": "f4a34a6504c7c5b2a9b8c5c4065531dea19ca2c35026e706cf2eeeebe2c92512",
+    "wheels/tree_sitter_bash-0.25.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "3f484c4bb8796cde7a87ca351e6116f09653edac0eb3c6d238566359dd28b117",
+    "wheels/tree_sitter_bash-0.25.1-cp310-abi3-win_amd64.whl": "52a6802d9218f86278aa3e8b459c3abdad67eed0fde1f9f13aca5b6c634217a6",
+    "wheels/tree_sitter_c-0.24.2-cp310-abi3-macosx_11_0_arm64.whl": "97bc80a224d48215d4e6e6376bf30d114f4c317b8145ff1b02afe785d4ba7bdd",
+    "wheels/tree_sitter_c-0.24.2-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "5041ef67eb68ce6bc8bb0b1f8ef3a5585ce523dae0c7eec109ab0627dd75aede",
+    "wheels/tree_sitter_c-0.24.2-cp310-abi3-win_amd64.whl": "abb549225091f7b25df2dd3a0143ece6e208f7055d8bcb4700b41ee79b9ef1e1",
+    "wheels/tree_sitter_c_sharp-0.24.0-cp310-abi3-macosx_11_0_arm64.whl": "a3acd20d848f7fb2f142b0bfd594746105b273644faf294d10c9b77febdc5812",
+    "wheels/tree_sitter_c_sharp-0.24.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "5444b514a8f5fd13b3a9c475212609f426d07366acffa701c975a81600d4d945",
+    "wheels/tree_sitter_c_sharp-0.24.0-cp310-abi3-win_amd64.whl": "f23bfec0bb3dd7b5bc1387255a0d4c955878fb24df78135597d89e63d8295ffa",
+    "wheels/tree_sitter_cpp-0.23.4-cp39-abi3-macosx_11_0_arm64.whl": "bc3c404d9f0cbd87951213a85440afbf4c31e718f8d907fa9ee12bea4b8d276f",
+    "wheels/tree_sitter_cpp-0.23.4-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "773d2cafc08bbc0f998687fa33f42f378c1a371cdb582870c4d13abb06092706",
+    "wheels/tree_sitter_cpp-0.23.4-cp39-abi3-win_amd64.whl": "68606a45bea92669d155399e1239f771a7767d8683cd8f8e30e7d813107030ca",
+    "wheels/tree_sitter_elixir-0.3.5-cp39-abi3-macosx_11_0_arm64.whl": "015f537731af690cfa238b0fb76a8af4f0d1a2c54a38563f159926d2967ce650",
+    "wheels/tree_sitter_elixir-0.3.5-cp39-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "ebfe3491a3d00ac50b12a3bfcabb1c564f3809ed8a095099fe87f49d6b3987e6",
+    "wheels/tree_sitter_elixir-0.3.5-cp39-abi3-win_amd64.whl": "c0b5df229405d42ba5c94254d92e414b1f200be8422561d243ae5b3558e84f76",
+    "wheels/tree_sitter_fortran-0.6.0-cp39-abi3-macosx_11_0_arm64.whl": "a0fe5929fd91d245aba5a3b414399a296fb9924942a549190cee226e5b1ec96c",
+    "wheels/tree_sitter_fortran-0.6.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "ac4800b4abc1b25e6e7ab4a3f2eae274c5b19107beb18d3a473c0f67509c7486",
+    "wheels/tree_sitter_fortran-0.6.0-cp39-abi3-win_amd64.whl": "cccd5bce1cdebcf34d3a130ecf4944bc409ddc93096317e3249838ffdaf927eb",
+    "wheels/tree_sitter_go-0.25.0-cp310-abi3-macosx_11_0_arm64.whl": "503b81a2b4c31e302869a1de3a352ad0912ccab3df9ac9950197b0a9ceeabd8f",
+    "wheels/tree_sitter_go-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "04b3b3cb4aff18e74e28d49b716c6f24cb71ddfdd66768987e26e4d0fa812f74",
+    "wheels/tree_sitter_go-0.25.0-cp310-abi3-win_amd64.whl": "30d4ada57a223dfc2c32d942f44d284d40f3d1215ddcf108f96807fd36d53022",
+    "wheels/tree_sitter_groovy-0.1.2-cp39-abi3-macosx_11_0_arm64.whl": "db35a5bdceb826382c7f52d33db0b2075217473f698daf77eb8d4e557a161d51",
+    "wheels/tree_sitter_groovy-0.1.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "9e938e9c2cd5fdb08fd1b28d7d621d15ea959a17a4bc0b77833e07a94fe7d263",
+    "wheels/tree_sitter_groovy-0.1.2-cp39-abi3-win_amd64.whl": "bb8b20e2c92a18509ad3b830aeba9f5754778903e7dfd6999c3efb3c79c43d76",
+    "wheels/tree_sitter_java-0.23.5-cp39-abi3-macosx_11_0_arm64.whl": "24acd59c4720dedad80d548fe4237e43ef2b7a4e94c8549b0ca6e4c4d7bf6e69",
+    "wheels/tree_sitter_java-0.23.5-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "370b204b9500b847f6d0c5ad584045831cee69e9a3e4d878535d39e4a7e4c4f1",
+    "wheels/tree_sitter_java-0.23.5-cp39-abi3-win_amd64.whl": "1ee45e790f8d31d416bc84a09dac2e2c6bc343e89b8a2e1d550513498eedfde7",
+    "wheels/tree_sitter_javascript-0.25.0-cp310-abi3-macosx_11_0_arm64.whl": "8264a996b8845cfce06965152a013b5d9cbb7d199bc3503e12b5682e62bb1de1",
+    "wheels/tree_sitter_javascript-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "9dc04ba91fc8583344e57c1f1ed5b2c97ecaaf47480011b92fbeab8dda96db75",
+    "wheels/tree_sitter_javascript-0.25.0-cp310-abi3-win_amd64.whl": "e5ed840f5bd4a3f0272e441d19429b26eedc257abe5574c8546da6b556865e3c",
+    "wheels/tree_sitter_json-0.24.8-cp39-abi3-macosx_11_0_arm64.whl": "62b4c45b561db31436a81a3f037f71ec29049f4fc9bf5269b6ec3ebaaa35a1cd",
+    "wheels/tree_sitter_json-0.24.8-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "85cca779872f7278f3a74eb38533d34b9c4de4fd548615e3361fa64fe350ad0a",
+    "wheels/tree_sitter_json-0.24.8-cp39-abi3-win_amd64.whl": "e4849a03cd7197267b2688a4506a90a13568a8e0e8588080bd0212fcb38974e3",
+    "wheels/tree_sitter_julia-0.23.1-cp39-abi3-macosx_11_0_arm64.whl": "8197c8d9b0cb51421aa2832f3fb539504d7b514cbb1fc79130bb1445c0b4a457",
+    "wheels/tree_sitter_julia-0.23.1-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "7d4f6ae938198fc0be9b6ea76313ade24fcdb89be01a791e0cc90c88fae5743d",
+    "wheels/tree_sitter_julia-0.23.1-cp39-abi3-win_amd64.whl": "13031aa4c9ac7d0665aa3ecd9fbc6f9c6afd601c68f6ae67a8eeaca01465aeed",
+    "wheels/tree_sitter_kotlin-1.1.0-cp39-abi3-macosx_11_0_arm64.whl": "910b41a580dae00d319e555075f3886a41386d1067931b14c7de504eeae3ae2a",
+    "wheels/tree_sitter_kotlin-1.1.0-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "9a92afe24b634cf914c5812af0f5c53184b1c18bdf6ee5505c83afac81f6bf6c",
+    "wheels/tree_sitter_kotlin-1.1.0-cp39-abi3-win_amd64.whl": "d4d3f330f515ba8b91da04a5335eb9ff3ce071c7b7855958912f2560f6e14976",
+    "wheels/tree_sitter_lua-0.5.0-cp310-abi3-macosx_11_0_arm64.whl": "c14714ad395c4166566f3e4dd0cc0979411684cbcd23702e3c631c3e6eae84fd",
+    "wheels/tree_sitter_lua-0.5.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "5ec448c854fea32414a0449147d648bc5baddf7a0357008c4abe3269db35370a",
+    "wheels/tree_sitter_lua-0.5.0-cp310-abi3-win_amd64.whl": "ace3dd61218124ee08410a55601cb5fbbb00be3ee004b30e705cef9ef25165a9",
+    "wheels/tree_sitter_objc-3.0.2-cp39-abi3-macosx_11_0_arm64.whl": "9fa8b1221d2651a51cf42e1551c0804e9f48707da70f41f3195910c599b5522b",
+    "wheels/tree_sitter_objc-3.0.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "e71282ac9c096a966bf2fa6a4ecdbea4bd037d3e01ea4aa9bbc64d9a4c0022f6",
+    "wheels/tree_sitter_objc-3.0.2-cp39-abi3-win_amd64.whl": "f3c93e991a86e96b8996cc735a4b31b38c65820913bf5a96904d07a51a8d9423",
+    "wheels/tree_sitter_php-0.25.2-cp310-abi3-macosx_11_0_arm64.whl": "7286d54a54a955feb24cc24ba5c0cd64c3ddd6a64ec97ffcfcb8675520cc23c1",
+    "wheels/tree_sitter_php-0.25.2-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "4ecc2f39988615922856de4313adc3eef6f9072c82f4f9098b90e645680c4128",
+    "wheels/tree_sitter_php-0.25.2-cp310-abi3-win_amd64.whl": "f08f52fcc0660cdc417f5361fb74134f45eea3cdd7b1377f02aa2615329a5c06",
+    "wheels/tree_sitter_powershell-0.26.4-cp310-abi3-macosx_11_0_arm64.whl": "b5dde429c9de55b75906e240d6db1cf85417e2fc0a56d7b321810c2cd4cf3f98",
+    "wheels/tree_sitter_powershell-0.26.4-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "56508e4ac7aad1e3b26f2ef96b8d2b60b149c4efa0c23742e91e809a11db73ee",
+    "wheels/tree_sitter_powershell-0.26.4-cp310-abi3-win_amd64.whl": "702eadf70ec8b1fd0bbf9b4169ed58f0ee0bcab333e5103e97c0f562be299088",
+    "wheels/tree_sitter_python-0.25.0-cp310-abi3-macosx_11_0_arm64.whl": "480c21dbd995b7fe44813e741d71fed10ba695e7caab627fb034e3828469d762",
+    "wheels/tree_sitter_python-0.25.0-cp310-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "86f118e5eecad616ecdb81d171a36dde9bef5a0b21ed71ea9c3e390813c3baf5",
+    "wheels/tree_sitter_python-0.25.0-cp310-abi3-win_amd64.whl": "9bcde33f18792de54ee579b00e1b4fe186b7926825444766f849bf7181793a76",
+    "wheels/tree_sitter_ruby-0.23.1-cp39-abi3-macosx_11_0_arm64.whl": "aa4ee7433bd42fac22e2dad4a3c0f332292ecf482e610316828c711a0bb7f794",
+    "wheels/tree_sitter_ruby-0.23.1-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "f7bcd93972b4ca2803856d4fe0fbd04123ff29c4592bbb9f12a27528bd252341",
+    "wheels/tree_sitter_ruby-0.23.1-cp39-abi3-win_amd64.whl": "02e2c19ebefe29226c14aa63e11e291d990f5b5c20a99940ab6e7eda44e744e5",
+    "wheels/tree_sitter_rust-0.24.2-cp39-abi3-macosx_11_0_arm64.whl": "01a46622735498493f29f3e628a90de95c96a07bfbeb88996243eb986b1cee36",
+    "wheels/tree_sitter_rust-0.24.2-cp39-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "e033c5a93b57c88e0a835880de39fc802909ff69f57aaff6000211c196ea5190",
+    "wheels/tree_sitter_rust-0.24.2-cp39-abi3-win_amd64.whl": "4529c125d928882ddfb879fdc6bc0704913261ecc078b6fa7902559e0daf200d",
+    "wheels/tree_sitter_scala-0.26.14-cp39-abi3-macosx_11_0_arm64.whl": "820b26dff692b3b2d8444add0c7fe224cbcc3453df91281955383b01237d6067",
+    "wheels/tree_sitter_scala-0.26.14-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": "16004d303b90454e8e9c3efdad766f033cdc0a3f6a62ee180994063f92d39b37",
+    "wheels/tree_sitter_scala-0.26.14-cp39-abi3-win_amd64.whl": "177b9a97b40c2eda34d027d378607bad141cc4507d5277fd732dd721d47dc2de",
+    "wheels/tree_sitter_swift-0.7.4-cp38-abi3-macosx_11_0_arm64.whl": "62ce592607fa532687a2d4656a90db2f04cbc197e34077038bca2e47073b6db7",
+    "wheels/tree_sitter_swift-0.7.4-cp38-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": "d11d15a479d7d3b14c7fc526b4daab107995feca5752936fec5c60cc7fa6fe4d",
+    "wheels/tree_sitter_swift-0.7.4-cp38-abi3-win_amd64.whl": "6edfdeff86d842e7ee54f2a5d77dad9b6d9cc8b9f1ae0342e1c4349c44348803",
+    "wheels/tree_sitter_typescript-0.23.2-cp39-abi3-macosx_11_0_arm64.whl": "c7cc1b0ff5d91bac863b0e38b1578d5505e718156c9db577c8baea2557f66de8",
+    "wheels/tree_sitter_typescript-0.23.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "e96d36b85bcacdeb8ff5c2618d75593ef12ebaf1b4eace3477e2bdb2abb1752c",
+    "wheels/tree_sitter_typescript-0.23.2-cp39-abi3-win_amd64.whl": "3f730b66396bc3e11811e4465c41ee45d9e9edd6de355a58bbbc49fa770da8f9",
+    "wheels/tree_sitter_verilog-1.0.3-cp39-abi3-macosx_11_0_arm64.whl": "5b9d70d86cf6913abc08766b6180e285d72848c7491a3f3f8e7bb8d8c440049d",
+    "wheels/tree_sitter_verilog-1.0.3-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "747dd7d4bc95fb389bc37225f82d16f0c40549856e9a244be3ff9d7bfe62b730",
+    "wheels/tree_sitter_verilog-1.0.3-cp39-abi3-win_amd64.whl": "da82da153a8d515941da26d84d51b6b79d0fe42d0a0de19845562c3b1dd091c1",
+    "wheels/tree_sitter_zig-1.1.2-cp39-abi3-macosx_11_0_arm64.whl": "daa2cdd7c1a2d278f2a917c85993adb6e84d37778bfc350ee9e342872e7f8be2",
+    "wheels/tree_sitter_zig-1.1.2-cp39-abi3-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "e924509dcac5a6054da357e3d6bcf37ea82984ee1d2a376569753d32f61ea8bb",
+    "wheels/tree_sitter_zig-1.1.2-cp39-abi3-win_amd64.whl": "7b94f00a0e69231ac4ebf0aa763734b9b5637e0ff13634ebfe6d13fadece71e9"
+  }
+}

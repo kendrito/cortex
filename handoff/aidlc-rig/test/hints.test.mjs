@@ -150,7 +150,7 @@ test('runEndCause: why a scenario did not run to its end', () => {
   assert.equal(runEndCause(ps('Port 3093 is already in use.')), 'env')
   assert.equal(runEndCause(ps('Proxy port 4094 is already in use.')), 'env')
   assert.equal(runEndCause(ps('Lane 4 already running (PID 4242). Run .\\stop.ps1 -Lane 4 first.')), 'env')
-  assert.equal(runEndCause(ps('OPENROUTER_API_KEY is not set in this environment.')), 'env')
+  assert.equal(runEndCause(ps('RIG_MODEL_API_KEY is not set in this environment.')), 'env')
   assert.equal(runEndCause(ps('Cortex exited early (code 1). See lanes/4/logs/cortex.stderr.log and lanes/4/logs/cortex.stdout.log')), 'product')
   assert.equal(runEndCause(ps('Port 3093 not listening after 90 s. See lanes/4/logs/cortex.stderr.log')), 'product')
   assert.equal(runEndCause(undefined), 'script')

@@ -11,10 +11,10 @@
   - paragraph: 填入各提供商的 API 密钥即可使用其模型。
   - list:
     - listitem:
-      - text: openrouter
-      - button "编辑 openrouter": 编辑
-      - button "删除 openrouter": 删除
-      - alert: "llm-pi-ai: provider \"openrouter\" model \"111\" needs an api; the installed catalog does not describe it, so set the route's api to the wire protocol its endpoint speaks"
+      - text: opencode
+      - button "编辑 opencode": 编辑
+      - button "删除 opencode": 删除
+      - alert: "llm-pi-ai: provider \"opencode\" model \"111\" needs an api; the installed catalog does not describe it, so set the route's api to the wire protocol its endpoint speaks"
     - listitem:
       - text: zai
       - button "编辑 zai": 编辑

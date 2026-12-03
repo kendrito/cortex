@@ -182,7 +182,7 @@ function safeRegex(src: string): RegExp | null {
  */
 const SECRET_TEXT_PATTERNS: RegExp[] = [
   BUILTIN_VALUE_PATTERNS[0]!, // Bearer tokens
-  BUILTIN_VALUE_PATTERNS[1]!, // sk-… keys (OpenAI, OpenRouter sk-or-…, Anthropic sk-ant-…)
+  BUILTIN_VALUE_PATTERNS[1]!, // sk-… keys (OpenAI, Anthropic sk-ant-…, and brokers)
   BUILTIN_VALUE_PATTERNS[2]!, // JWTs
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,

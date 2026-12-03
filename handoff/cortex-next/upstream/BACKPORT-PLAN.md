@@ -12,7 +12,7 @@ This file is the work order for the build workflow: Opus workers in ONE shared c
 
 What gets better, in plain words. PR numbers are upstream's.
 
-1. **DeepSeek tool calls stop failing on harmless quirks** (#4719). Empty or irrelevant optional arguments, which Flash 1017 sends often through OpenRouter, are accepted and no longer rejected.
+1. **DeepSeek tool calls stop failing on harmless quirks** (#4719). Empty or irrelevant optional arguments, which Flash 1017 sends often through the test model gateway, are accepted and no longer rejected.
 2. **Cheaper long runs through prompt caching** (#6606, #6986, #6958, #6222). Later reminders, post-compaction steps, tool additions and the Auto reviewer no longer break the cached prompt prefix on every step.
 3. **Retry and "Continue" after a provider failure** (#7358, #7853, #8183, #7010). After a rate limit, timeout or dropped stream you press Continue without retyping; a retried send can no longer create a duplicate message; gateway errors are classified correctly; retry rules are editable in Models settings.
 4. **Long sessions stay fast** (#6816, #6811, #7021, #7587, #6485, #7532). Several places that re-read the whole session on every step, every image or every send are replaced with small stored state; the session list is about two thirds smaller; live updates arrive as one frame per event.
@@ -223,7 +223,7 @@ Format per unit: `PR (hash)` value/size, then the port note. "Hand" = hand port 
   6. #7606 (`f77e9a2757`) 4/S. `maxRequestImages` (default 50, quantum 10) wiring in pi-ai config/context/adapter.
   7. #7583 (`1e0ca162d9`) 2/M. Omit signed Anthropic thinking whose prefix changed (only the `anthropic-messages` wire API).
   8. #8183 (`cc215d9e82`) 4/S. Classify HTTP status only from the leading status in error text. Keep Cortex's `string` return type for now (B17 types it).
-- Verify: typecheck `@cortex/llm`, `@cortex/llm-pi-ai`; their tests incl. `context.spec.ts`, `conversation-updates.spec.ts`; one live request on the rig (OpenRouter `deepseek/deepseek-v4.1-flash-1017`) after the wave.
+- Verify: typecheck `@cortex/llm`, `@cortex/llm-pi-ai`; their tests incl. `context.spec.ts`, `conversation-updates.spec.ts`; one live request on the rig (the test model gateway `deepseek/deepseek-v4.1-flash-1017`) after the wave.
 - Before: B17, B22. Independent of AIDLC.
 
 #### B06 Sandbox, headless Auto review
@@ -471,7 +471,7 @@ Format per unit: `PR (hash)` value/size, then the port note. "Hand" = hand port 
 - Risk: high (`commands.ts` 261 lines from upstream; composer facade 481). Apply: Hand, in order.
 - Units:
   1. #7853 (`f1b3487a51`) 4/S. Incremental per-Session prompt-receipt cache; no duplicate message on a retried send.
-  2. #7358 (`2cee373847`) 4/L. Continue after a failed turn: `conversationContinuation` projection (registered with an awaited handle), `retry` source set in `commands.ts prompt()` when content is empty, retry button, "retry" receipt. Strip `principal`. Live check on the rig that an empty-content user message is accepted by the OpenRouter route.
+  2. #7358 (`2cee373847`) 4/L. Continue after a failed turn: `conversationContinuation` projection (registered with an awaited handle), `retry` source set in `commands.ts prompt()` when content is empty, retry button, "retry" receipt. Strip `principal`. Live check on the rig that an empty-content user message is accepted by the the test model gateway route.
   3. #7021 (`7bc30c4cba`) 3/M. Stored images read by complete reference. Guard ruling 3.3 (membership memo).
   4. #6831 (`8a6f773867`) 2/L. Composer images upload as soon as they are added. Guard ruling 3.3 (limits).
   5. #5610 (`2d130c7e61`) 3/S. Overwritten local Markdown images reload (stat first, 302 to `?v=`, per-mount `load` param). Guard ruling 3.3.
@@ -508,7 +508,7 @@ Format per unit: `PR (hash)` value/size, then the port note. "Hand" = hand port 
 4. Host build, then client build; fix fallout.
 5. Privacy and composition regressions, Models UI restriction tests, native subagent smoke tests, the telemetry-name guard (widened in cortex.3) over the new code.
 6. Grep gates over the diff: no `api.deepseek.com`, no `productAnalytics`/`track(`, no `npmmirror`, no `readStored`, no `masked`, no `DSH_`/`dsh-` leftovers in shipped strings, no new `fetch(` to a non-loopback host outside user-configured routes.
-7. Live smoke on the rig (`aidlc-rig/RIG.md`, port 3090, OpenRouter `deepseek/deepseek-v4.1-flash-1017`): a tool-heavy turn, a steer during `job_output wait`, a forced provider failure then Continue, a model switch with compaction, a subagent run, an AIDLC run on the legacy projection shim.
+7. Live smoke on the rig (`aidlc-rig/RIG.md`, port 3090, the test model gateway `deepseek/deepseek-v4.1-flash-1017`): a tool-heavy turn, a steer during `job_output wait`, a forced provider failure then Continue, a model switch with compaction, a subagent run, an AIDLC run on the legacy projection shim.
 8. Docs (section 8).
 
 ---
@@ -578,7 +578,7 @@ Each is a possible future project; none blocks the owner's goals.
 | **Others** | #6955 SDK slash commands (needs pre-range `session/resume`), #6584 desktop startup diagnostics (needs the boot rework), #6586 `hoc` slot and #7928 keyed fences, #7689 Python executable packaging, #6633 dsh-doc skill and three followers, #7300 / #7871 native Office tools (need a vendor-built engine bump: owner decision) | low to medium | Named dependency missing. |
 
 ### 7.3 Low value for the cost (could be taken later without harm)
-#6174 plugin version list (two automatic registry lookups to strip, 554 lines of drift); #6618 plugin assets by URL (5 loader/build conflicts, Cortex inlines one PNG); #6673 touch CSS sweep (113 files, phone only); #6664 mobile composer (needs a lexical patch); #6615 image drag-out (new privileged IPC plus a hover fetch to remote hosts that must be removed); #6895 themable icon sprite (rewrites the icon file); #7933 atomic batch append (no caller anywhere upstream); #7564 `allowH2` option (no Cortex caller); #7642 macOS drag regions; #7463 install-failure argv record (nothing displays it); #6568 1M default context for unsized models (unsafe direction for local gateways; set explicit sizes on the OpenRouter test route instead).
+#6174 plugin version list (two automatic registry lookups to strip, 554 lines of drift); #6618 plugin assets by URL (5 loader/build conflicts, Cortex inlines one PNG); #6673 touch CSS sweep (113 files, phone only); #6664 mobile composer (needs a lexical patch); #6615 image drag-out (new privileged IPC plus a hover fetch to remote hosts that must be removed); #6895 themable icon sprite (rewrites the icon file); #7933 atomic batch append (no caller anywhere upstream); #7564 `allowH2` option (no Cortex caller); #7642 macOS drag regions; #7463 install-failure argv record (nothing displays it); #6568 1M default context for unsized models (unsafe direction for local gateways; set explicit sizes on the the test model gateway test route instead).
 
 ### 7.4 Not applicable (the rest, about 150 units)
 - macOS and new CUA family (`experimental/cua*`, 30+ units, including the Windows helper #8161): Cortex ships its own computer-use provider; importing the family would be a separate project.

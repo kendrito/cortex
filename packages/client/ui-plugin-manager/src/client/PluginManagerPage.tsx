@@ -24,7 +24,7 @@ import {
 import type { InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@cortex/client-ui-slots'
 import type { createNavigationStore } from './navigation-store.ts'
 import { rowConfigKey, type OfficialItem } from './config-ledger.ts'
-import { INSTALL_GIT_EXAMPLE, INSTALL_PATH_EXAMPLE, type PluginManagerLocaleKey } from './locales.ts'
+import { INSTALL_PATH_EXAMPLE, type PluginManagerLocaleKey } from './locales.ts'
 import {
   isInstallPending, offeredRegistries, rowKey,
   type InstallInputError, type InstallState, type InstallSubject, type PackageRow, type PackageView,
@@ -687,6 +687,7 @@ function terminalLabels(t: Translate): TerminalBlockLabels {
 /** The sentence under the field for a spec the check refused. */
 const INPUT_PROBLEM_KEYS = {
   'invalid-spec': 'installProblemInvalid',
+  'public-source': 'installProblemPublicSource',
   'already-installed': 'installProblemInstalled',
   'shipped': 'installProblemShipped',
   'not-found': 'installProblemNotFound',
@@ -739,7 +740,7 @@ const SCREEN_TITLE_KEYS = {
 const SUBJECT_KIND_KEYS = {
   registry: undefined,
   path: 'installSubjectPath',
-  git: 'installSubjectGit',
+  git: undefined,
   tarball: 'installSubjectTarball',
 } satisfies Record<InstallSubject['kind'], PluginManagerLocaleKey | undefined>
 
@@ -757,8 +758,7 @@ function registryOption(registry: Registry, t: Translate, resolved: string | nul
 /**
  * The failed screen's one line: a pnpm failure by its kind, a refusal by its
  * code, any other failure in the Host's words; the run's output stays behind the details.
- * A run the Host laid at the spec's own host says so; one it laid at a registry
- * names every registry asked when there were several.
+ * A run the Host laid at a registry names every registry asked when there were several.
  */
 function failureText(failure: InstallState['failure'], t: Translate, install?: Pick<InstallState, 'attempts' | 'subject' | 'registries'>): string {
   if (failure === null) return t('installFailureGeneric')
@@ -769,8 +769,6 @@ function failureText(failure: InstallState['failure'], t: Translate, install?: P
   }
   // Blocked scripts the Host could not name leave the person to allow them in the profile's pnpm settings by hand.
   if (failure.kind === 'build-blocked' && !failure.pendingBuilds?.length) return t('installFailureBuildBlockedManual')
-  const host = install?.subject?.host
-  if (failure.failedAt === 'spec-host' && host !== undefined) return t('installFailureNetworkHost', { host })
   const asked = install?.attempts?.registries ?? []
   if (failure.failedAt === 'registry' && (failure.kind === 'network' || failure.kind === 'timeout') && asked.length > 1) {
     return t('installFailureNetworkAll', { registries: registryList(asked, t, install?.registries?.resolved ?? null) })
@@ -882,9 +880,7 @@ function InstallDialog({
       : inputProblem.problem === 'network' && askedByCheck.length > 1
         ? t('installProblemNetworkAll', { registries: registryList(askedByCheck, t, resolved) })
         : t(INPUT_PROBLEM_KEYS[inputProblem.problem], { reason: inputProblem.reason })
-    const templateHint = install.spec === INSTALL_GIT_EXAMPLE
-      ? t('installGitTemplateHint')
-      : install.spec === INSTALL_PATH_EXAMPLE ? t('installPathTemplateHint') : null
+    const templateHint = install.spec === INSTALL_PATH_EXAMPLE ? t('installPathTemplateHint') : null
     return (
       <Modal
         open={install.open}

@@ -2,7 +2,7 @@
 # start.ps1 fills the tokens below: the model route of lanes.json "model" (provider id and name, the variable that
 # holds the key, the base URL or the lane's fault proxy with -FaultProxy, the two model ids), the second route's
 # window and completion reserve, the lane's workspaces folder, the aidlc row's config keys, and the rows of
-# -ExtraPatch. Credentials come only from the environment variable named there (OPENROUTER_API_KEY as shipped).
+# -ExtraPatch. Credentials come only from the environment variable named there (RIG_MODEL_API_KEY as shipped).
 - id: llm-pi-ai
   config:
     providers:
@@ -69,8 +69,8 @@ __AIDLC_CONFIG__
 
 # DeepSeek rejects empty thinking in a tool-call chain; fix outgoing requests only.
 - insert:
-    - id: openrouter-deepseek-replay-compat
-      name: ./plugins/openrouter-deepseek-replay-compat.mjs
+    - id: deepseek-replay-compat
+      name: ./plugins/deepseek-replay-compat.mjs
 
 # The web build would open an OS folder dialog on this PC (auto picker resolves to native on a
 # loopback bind). Pin the in-page directory browser so headless runs can choose workspaces.

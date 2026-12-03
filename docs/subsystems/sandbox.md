@@ -259,7 +259,7 @@ abstract confine(argv: readonly string[], policy: SandboxPolicy, signal?: AbortS
  *   given), `partial` when they can.
  * @throws {SandboxPreparationError} The guard could not be applied, or a guarded path is held open for writing.
  */
-async guardRepositoryMetadata(policy: SandboxExecutionPolicy, signal?: AbortSignal, repositoryRoot?: string): Promise<SandboxEnforcement>
+async guardRepositoryMetadata( policy: SandboxExecutionPolicy, signal?: AbortSignal, repositoryRoot?: string, ): Promise<SandboxEnforcement>
 ```
 
 Source: [`packages/sandbox/sandbox/src/index.ts`](../../packages/sandbox/sandbox/src/index.ts)

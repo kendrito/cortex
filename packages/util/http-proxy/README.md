@@ -57,6 +57,11 @@ A proxy value the package cannot use — a SOCKS or PAC URL, an unparseable stri
 
 -----
 
+<a id="internal-network"></a>
+### Keep a child on the internal network
+
+`@cortex/http-proxy/internal-network` starts a loopback forward proxy that reaches loopback, RFC 1918, and IPv6 unique-local addresses only. `startInternalProxy()` covers plain HTTP and `CONNECT`, checks every connection, and connects to the address it checked, so a redirect or a second DNS answer cannot leave the network. A name is refused when it does not resolve or when any of its addresses is public. Link-local addresses (cloud metadata services) and `100.64.0.0/10` (synthetic addresses some security gateways answer for public names) are refused as well. No setting adds a public destination. The browser providers and the plugin manager send their children through it; `resolveInternalHost` and `assertInternalUrl` answer the same question before a child starts.
+
 <a id="understand-the-implementation"></a>
 ## Understand the implementation
 

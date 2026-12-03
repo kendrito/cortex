@@ -63,7 +63,7 @@ interface ListingLimit {
   output?: unknown
 }
 
-/** Per-route capacities OpenRouter nests under each entry. */
+/** Per-route capacities some gateways nest under each entry. */
 interface ListingTopProvider {
   max_completion_tokens?: unknown
 }

@@ -4,9 +4,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { initProfile } from '@cortex/app-boot'
 import { runProfilePnpm, type PackageOperationOptions } from '../src/operations.ts'
+
+// These cases cover package-run mechanics with fake package managers and registries; source-policy.spec.ts covers what may be asked.
+vi.mock('../src/source-policy.ts', async () => (await import('./open-source-policy.ts')).openSourcePolicy())
 
 /** Holds the inherited pipes until its stop file appears, and ends on its own after a minute. */
 const HOLDER_SCRIPT = `

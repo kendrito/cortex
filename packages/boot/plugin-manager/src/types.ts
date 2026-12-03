@@ -19,7 +19,7 @@ export interface IncompatiblePlugin {
 
 /** Localizable management failure and optional external diagnostic. */
 export interface ManagementError {
-  code: ReadOnlyReason | 'unknown-plugin' | 'invalid-spec' | 'ambiguous-install' | 'not-bundle' | 'not-removable' | 'stop-profile' | 'bundle-in-use' | 'stale-approval' | 'incompatible-version' | 'unsupported-platform' | 'operation-error'
+  code: ReadOnlyReason | 'unknown-plugin' | 'invalid-spec' | 'ambiguous-install' | 'not-bundle' | 'not-removable' | 'stop-profile' | 'bundle-in-use' | 'stale-approval' | 'incompatible-version' | 'unsupported-platform' | 'public-source' | 'operation-error'
   diagnostic?: string
   /** Present with `incompatible-version`: the packages the running CORTEX version rejects. */
   incompatible?: IncompatiblePlugin[]
@@ -163,6 +163,7 @@ export type InstallSpecKind = 'registry' | 'path' | 'git' | 'tarball'
 /** Why a spec was refused before anything installed. */
 export type PluginInspectProblem =
   | 'invalid-spec'
+  | 'public-source'
   | 'already-installed'
   | 'not-found'
   | 'not-a-package'

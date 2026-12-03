@@ -58,6 +58,8 @@ The model sees tools under the fixed `mcp__cua-driver-mcp__` namespace. Tool nam
 
 -----
 
+Web browsers are off limits. The driver's `browser_*`, `get_browser_state`, `page`, `install_ffmpeg`, and `replay_trajectory` tools are not offered, and a call that would open a web address or start, read, or operate a browser process is refused. Desktop-wide clicks and keystrokes do not name a process, so a browser a person leaves open can still receive them; keep public sites blocked at the firewall as well.
+
 <a id="understand-the-implementation"></a>
 ## Understand the implementation
 

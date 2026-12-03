@@ -17,7 +17,7 @@ import { meta as l11 } from '../scenarios/L11-inapp-parity.mjs'
 import { onSecondModel } from '../scenarios/L12-backport-smoke.mjs'
 import { LIMIT_CARD, LIMIT_WAIT_MS, meta as l15 } from '../scenarios/L15-round-limit.mjs'
 import { ROUTE_CHECK, routeVerdict } from '../scenarios/L19-packed-app.mjs'
-import { isTargetEndpoint, normalizePayload } from '../config/plugins/openrouter-deepseek-replay-compat.mjs'
+import { isTargetEndpoint, normalizePayload } from '../config/plugins/deepseek-replay-compat.mjs'
 
 const src = rel => readFileSync(join(RIG_ROOT, rel), 'utf8').replace(/\r\n/gu, '\n')
 const raw = JSON.parse(src('lanes.json'))
@@ -92,8 +92,8 @@ test('the model route is one block of lanes.json, read by every place that names
   for (const k of Object.keys(MODEL_DEFAULTS)) assert.ok(typeof raw.model?.[k] === 'string' && raw.model[k].trim() !== '', `lanes.json "model".${k} is set`)
   assert.doesNotThrow(() => modelRoute(raw))
   // the route maths, on a literal table
-  const m = modelRoute({ model: { providerId: 'openrouter', displayName: 'OpenRouter', baseURL: 'https://openrouter.ai/api/v1', apiKeyEnv: 'OPENROUTER_API_KEY', id: 'deepseek/deepseek-v4.1-flash-1017', secondId: 'deepseek/deepseek-v4.1-flash' } })
-  assert.deepEqual([m.origin, m.host, m.port, m.protocol, m.basePath], ['https://openrouter.ai', 'openrouter.ai', 443, 'https:', '/api/v1'])
+  const m = modelRoute({ model: { providerId: 'model-gateway', displayName: 'Model gateway', baseURL: 'https://models.internal/api/v1', apiKeyEnv: 'RIG_MODEL_API_KEY', id: 'deepseek/deepseek-v4.1-flash-1017', secondId: 'deepseek/deepseek-v4.1-flash' } })
+  assert.deepEqual([m.origin, m.host, m.port, m.protocol, m.basePath], ['https://models.internal', 'models.internal', 443, 'https:', '/api/v1'])
   assert.deepEqual(modelRoute({}).id, MODEL_DEFAULTS.id, 'a table without the block gets the shipped route')
   const other = modelRoute({ model: { baseURL: 'http://gateway.internal:8080/v1/', apiKeyEnv: 'GATEWAY_KEY', providerId: 'gateway' } })
   assert.deepEqual([other.host, other.port, other.protocol, other.basePath, other.id], ['gateway.internal', 8080, 'http:', '/v1', MODEL_DEFAULTS.id])
@@ -103,16 +103,16 @@ test('the model route is one block of lanes.json, read by every place that names
   // the template carries tokens, not the provider
   const yml = src('config/cordis.patch.yml')
   for (const tok of ['__PROVIDER__:', "displayName: '__PROVIDER_NAME__'", 'apiKeyEnv: __APIKEYENV__', '- id: __MODEL__', '- id: __SECOND_MODEL__', 'provider: __PROVIDER__', 'model: __MODEL__', 'baseURL: __BASEURL__']) assert.ok(yml.includes(tok), tok)
-  assert.doesNotMatch(yml.replace(/^#.*$/gmu, '').replaceAll('openrouter-deepseek-replay-compat', ''), /openrouter|OPENROUTER_API_KEY|deepseek\/deepseek/u)
+  assert.doesNotMatch(yml.replace(/^#.*$/gmu, '').replaceAll('deepseek-replay-compat', ''), /model-gateway|RIG_MODEL_API_KEY|deepseek\/deepseek/u)
   const start = src('start.ps1')
   for (const tok of ['__PROVIDER_NAME__', '__PROVIDER__', '__APIKEYENV__', '__SECOND_MODEL__', '__MODEL__']) assert.ok(start.includes(`Replace('${tok}'`), `start.ps1 fills ${tok}`)
   assert.ok(start.indexOf("Replace('__PROVIDER_NAME__'") < start.indexOf("Replace('__PROVIDER__'"), 'the longer token is filled first')
   assert.ok(start.indexOf("Replace('__SECOND_MODEL__'") < start.indexOf("Replace('__MODEL__'"), 'the longer token is filled first')
-  assert.doesNotMatch(start.replace(/<#[\s\S]*?#>/u, ''), /openrouter\.ai|OPENROUTER_API_KEY/u, 'start.ps1 names no provider outside its header')
+  assert.doesNotMatch(start.replace(/<#[\s\S]*?#>/u, ''), /models\.internal|RIG_MODEL_API_KEY/u, 'start.ps1 names no provider outside its header')
   assert.match(start, /\$env:RIG_MODEL_ID = \$M\.id/u); assert.match(start, /\$env:RIG_MODEL_ENDPOINT = "\$modelBase\/chat\/completions"/u)
   const proxy = src('faultproxy.mjs')
   assert.match(proxy, /const ROUTE = cfg\.model/u); assert.match(proxy, /host: ROUTE\.host, port: ROUTE\.port/u)
-  assert.doesNotMatch(proxy.replace(/^\/\/.*$/gmu, '').replaceAll('openrouter-deepseek-replay-compat', ''), /openrouter/u)
+  assert.doesNotMatch(proxy.replace(/^\/\/.*$/gmu, '').replaceAll('deepseek-replay-compat', ''), /model-gateway/u)
 })
 
 test('the replay fix follows the model route (model id and endpoint), with the shipped route as the default', () => {
@@ -122,10 +122,10 @@ test('the replay fix follows the model route (model id and endpoint), with the s
   const other = chain('gateway/deepseek-v4.1-flash-1017')
   assert.equal(normalizePayload(other, 'deepseek/deepseek-v4.1-flash-1017'), other, 'another model id is left alone')
   assert.equal(normalizePayload(other, 'gateway/deepseek-v4.1-flash-1017').messages[0].reasoning_content, ' ')
-  assert.equal(isTargetEndpoint('https://openrouter.ai/api/v1/chat/completions', 'https://openrouter.ai/api/v1/chat/completions'), true)
+  assert.equal(isTargetEndpoint('https://models.internal/api/v1/chat/completions', 'https://models.internal/api/v1/chat/completions'), true)
   assert.equal(isTargetEndpoint('http://gateway.internal:8080/v1/chat/completions', 'http://gateway.internal:8080/v1/chat/completions'), true)
-  assert.equal(isTargetEndpoint('https://openrouter.ai/api/v1/chat/completions', 'http://gateway.internal:8080/v1/chat/completions'), false)
-  assert.equal(isTargetEndpoint('https://openrouter.ai/api/v1/models', 'https://openrouter.ai/api/v1/chat/completions'), false)
+  assert.equal(isTargetEndpoint('https://models.internal/api/v1/chat/completions', 'http://gateway.internal:8080/v1/chat/completions'), false)
+  assert.equal(isTargetEndpoint('https://models.internal/api/v1/models', 'https://models.internal/api/v1/chat/completions'), false)
 })
 
 test('L12 reads the second model id from the route', () => {

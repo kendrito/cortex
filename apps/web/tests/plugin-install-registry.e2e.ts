@@ -10,13 +10,14 @@ import { expect, it, onTestFinished } from 'vitest'
 import { launchWebScaffold, captureStableAria, compareOrRefreshGolden, webSnapshotMode, watchConsole, type WebScaffold } from './scaffold.ts'
 import { ZH_BROWSER_LOCALE } from './support.ts'
 
-const MIRROR = 'https://packages.example.test/'
+const MIRROR = 'http://10.0.0.9/'
+const OWN = 'http://127.0.0.1:9/'
 
 it('uses explicit registry selection, remembers it, and falls back after a registry failure without background probes', async () => {
   const scratch = await mkdtemp(join(tmpdir(), 'cortex-install-registry-'))
   onTestFinished(() => rm(scratch, { recursive: true, force: true }))
   const overlay = join(scratch, 'cordis.patch.yml')
-  await writeFile(overlay, `- id: plugin-manager\n  config: ${JSON.stringify({ pnpmCommand: process.execPath, fallbackRegistries: [MIRROR] })}\n`)
+  await writeFile(overlay, `- id: plugin-manager\n  config: ${JSON.stringify({ pnpmCommand: process.execPath, fallbackRegistries: [MIRROR, OWN] })}\n`)
   let scaffold: WebScaffold | undefined
   try {
     scaffold = await launchWebScaffold({ profile: { packages: [] }, extraOverlayPath: overlay })
@@ -24,15 +25,15 @@ it('uses explicit registry selection, remembers it, and falls back after a regis
     try {
       const profile = join(scaffold.harnessHome, 'profiles', 'scaffold')
       const manifestPath = join(profile, 'package.json')
-      // Node stands in for pnpm. `config` names npm's own registry as pnpm's own, so the mirror is a fallback for it.
+      // Node stands in for pnpm. `config` names an internal registry as pnpm's own, listed beside the mirror.
       // `view` answers only when asked at the mirror: pnpm's own registry times out, the way an unreachable
-      // registry.npmjs.org does, and pnpm prints the refusal as JSON on stdout. `add` fails its first run wherever
+      // registry does, and pnpm prints the refusal as JSON on stdout. `add` fails its first run wherever
       // it is asked, naming the registry, and installs the package on the next; the Host moves it on to the next registry.
-      await writeFile(join(profile, 'config'), 'console.log("https://registry.npmjs.org/")\n')
+      await writeFile(join(profile, 'config'), 'console.log("http://127.0.0.1:9/")\n')
       await writeFile(join(profile, 'view'), `
         require('node:fs').appendFileSync('.registry-lookups', JSON.stringify(process.argv) + '\\n');
         if (!process.argv.includes('--registry=${MIRROR}')) {
-          console.log(JSON.stringify({ error: { code: 'ERR_PNPM_META_FETCH_FAIL', message: 'GET https://registry.npmjs.org/mirrored-package: request timed out (ETIMEDOUT)' } }));
+          console.log(JSON.stringify({ error: { code: 'ERR_PNPM_META_FETCH_FAIL', message: 'GET ${OWN}mirrored-package: request timed out (ETIMEDOUT)' } }));
           process.exitCode = 1;
         } else {
           console.log(JSON.stringify({ name: 'mirrored-package', version: '2.0.0', cortex: { bundle: { patch: './cordis.patch.yml' } } }));
@@ -43,7 +44,7 @@ it('uses explicit registry selection, remembers it, and falls back after a regis
         if (!fs.existsSync('.first-run')) {
           fs.writeFileSync('.first-run', '');
           fs.writeFileSync('pnpm-lock.yaml', 'partial lockfile');
-          console.error('ERR_PNPM_META_FETCH_FAIL  GET https://packages.example.test/mirrored-package: socket hang up');
+          console.error('ERR_PNPM_META_FETCH_FAIL  GET ${MIRROR}mirrored-package: socket hang up');
           process.exitCode = 1;
           return;
         }
@@ -65,18 +66,18 @@ it('uses explicit registry selection, remembers it, and falls back after a regis
       const dialog = page.getByRole('dialog')
       // Folded, the registry control names pnpm's own registry; unfolded, its options float from it and offer the configured
       // mirror and a typed address.
-      const registryToggle = dialog.getByRole('button', { name: '安装源 npm 官方源', exact: true })
+      const registryToggle = dialog.getByRole('button', { name: '安装源 127.0.0.1:9', exact: true })
       await registryToggle.waitFor()
       expect(await page.getByRole('radio').count()).toBe(0)
       await registryToggle.click()
-      const options = page.getByRole('group', { name: '从哪个 npm 源下载插件', exact: true })
-      const mirror = options.getByRole('radio', { name: 'packages.example.test', exact: true })
-      expect(await options.getByRole('radio', { name: 'npm 官方源 registry.npmjs.org', exact: true }).isChecked()).toBe(true)
+      const options = page.getByRole('group', { name: '从哪个内网插件源下载插件', exact: true })
+      const mirror = options.getByRole('radio', { name: '10.0.0.9', exact: true })
+      expect(await options.getByRole('radio', { name: '127.0.0.1:9', exact: true }).isChecked()).toBe(true)
       await compareOrRefreshGolden(fileURLToPath(new URL('./expected/plugin-install-registry/official-default.expected.md', import.meta.url)),
         await captureStableAria(page, '[data-install-registry]', scaffold.workspaceCwd), webSnapshotMode())
       await mirror.click()
       expect(await options.getByRole('radio').count()).toBe(3)
-      await dialog.getByRole('button', { name: '安装源 packages.example.test', exact: true }).waitFor()
+      await dialog.getByRole('button', { name: '安装源 10.0.0.9', exact: true }).waitFor()
       await dialog.getByRole('textbox', { name: '包名或地址' }).fill('mirrored-package')
       const picker = (await captureStableAria(page, '[data-install-registry]', scaffold.workspaceCwd))
         .split(process.execPath).join('{{node}}')
@@ -86,7 +87,7 @@ it('uses explicit registry selection, remembers it, and falls back after a regis
       expect(await dialog.locator('[data-install-registry]').count()).toBe(0)
       await page.keyboard.press('Escape')
       await options.waitFor({ state: 'detached' })
-      await dialog.getByRole('button', { name: '安装源 packages.example.test', exact: true }).waitFor()
+      await dialog.getByRole('button', { name: '安装源 10.0.0.9', exact: true }).waitFor()
       await dialog.getByRole('button', { name: '安装', exact: true }).click()
       // The check asked the mirror first, which answered; the run that lost the mirror sent the install on to
       // the registry after it, which finished it. Each run shows behind the details with the registry it asked.
@@ -101,8 +102,8 @@ it('uses explicit registry selection, remembers it, and falls back after a regis
       ])
       await dialog.getByRole('button', { name: '查看安装详情', exact: true }).click()
       await dialog.getByText('Installed from the registry pnpm names', { exact: true }).waitFor()
-      await dialog.getByText('第 1 次 · packages.example.test', { exact: true }).waitFor()
-      await dialog.getByText('第 2 次 · npm 官方源', { exact: true }).waitFor()
+      await dialog.getByText('第 1 次 · 10.0.0.9', { exact: true }).waitFor()
+      await dialog.getByText('第 2 次 · 127.0.0.1:9', { exact: true }).waitFor()
       expect(JSON.parse(await readFile(manifestPath, 'utf8'))).toMatchObject({ dependencies: { 'mirrored-package': '2.0.0' } })
       const installed = (await captureStableAria(page, '[role="dialog"]', profile))
         .split(process.execPath).join('{{node}}')
@@ -111,7 +112,7 @@ it('uses explicit registry selection, remembers it, and falls back after a regis
       // The dialog opened again starts from the registry picked for the last install.
       await dialog.getByRole('button', { name: '立即启用', exact: true }).click()
       await panel.getByRole('button', { name: '添加插件', exact: true }).click()
-      await page.getByRole('dialog').getByRole('button', { name: '安装源 packages.example.test', exact: true }).waitFor()
+      await page.getByRole('dialog').getByRole('button', { name: '安装源 10.0.0.9', exact: true }).waitFor()
       expect(tripwire.pageErrors).toEqual([])
     } finally { await browser.close() }
   } finally {

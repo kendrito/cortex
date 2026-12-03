@@ -25,12 +25,12 @@ foreach ($project in $projects) {
 $readme = Get-Content -LiteralPath (Join-Path $projectRoot 'README.md') -Raw -Encoding UTF8
 if ($FrameworkDependent) { $readme = $readme.Replace('The portable x64 release includes the .NET runtime; installation is not required.', 'This framework-dependent x64 release requires the .NET 9 Windows Desktop Runtime (x64).') }
 if ($BackendOnly) { $readme = '> This backend bundle omits Studio. Start with START-HERE.txt for CLI commands; the product documentation below also describes the full Studio bundle.' + [Environment]::NewLine + [Environment]::NewLine + $readme }
-$readme.Replace('dist/Testy/Testy.Studio.exe', 'Testy.Studio.exe').Replace('](verification/FINAL-RESULTS.md)', '](BASELINE-VERIFICATION.md)').Replace('](verification/FUNCTIONALITY-RESULTS.md)', '](FUNCTIONALITY-VERIFICATION.md)').Replace('](verification/BACKEND-RESULTS.md)', '](BACKEND-VERIFICATION.md)').Replace('](verification/OPENROUTER-RESULTS.md)', '](OPENROUTER-VERIFICATION.md)') | Set-Content -LiteralPath (Join-Path $destination 'README.md') -Encoding UTF8
+$readme.Replace('dist/Testy/Testy.Studio.exe', 'Testy.Studio.exe').Replace('](verification/FINAL-RESULTS.md)', '](BASELINE-VERIFICATION.md)').Replace('](verification/FUNCTIONALITY-RESULTS.md)', '](FUNCTIONALITY-VERIFICATION.md)').Replace('](verification/BACKEND-RESULTS.md)', '](BACKEND-VERIFICATION.md)') | Set-Content -LiteralPath (Join-Path $destination 'README.md') -Encoding UTF8
 Copy-Item -LiteralPath (Join-Path $projectRoot 'ARCHITECTURE.md') -Destination $destination -Force
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs') -Destination $destination -Recurse -Force
 foreach ($document in Get-ChildItem -LiteralPath (Join-Path $destination 'docs') -File -Filter '*.md') {
     $documentText = Get-Content -LiteralPath $document.FullName -Raw -Encoding UTF8
-    $documentText = $documentText.Replace('](../verification/FUNCTIONALITY-RESULTS.md)', '](../FUNCTIONALITY-VERIFICATION.md)').Replace('](../verification/FINAL-RESULTS.md)', '](../BASELINE-VERIFICATION.md)').Replace('](../verification/OPENROUTER-RESULTS.md)', '](../OPENROUTER-VERIFICATION.md)').Replace('](../verification/BACKEND-RESULTS.md)', '](../BACKEND-VERIFICATION.md)')
+    $documentText = $documentText.Replace('](../verification/FUNCTIONALITY-RESULTS.md)', '](../FUNCTIONALITY-VERIFICATION.md)').Replace('](../verification/FINAL-RESULTS.md)', '](../BASELINE-VERIFICATION.md)').Replace('](../verification/BACKEND-RESULTS.md)', '](../BACKEND-VERIFICATION.md)')
     # Detailed evidence stays in the source workspace. Preserve its location as text
     # instead of shipping a broken relative link to an unbundled report.
     $documentText = [regex]::Replace($documentText, '(?<!!)\[(?<label>[^\]]+)\]\(\.\./verification/(?<target>[^)]+)\)', [System.Text.RegularExpressions.MatchEvaluator]{
@@ -61,10 +61,6 @@ if (Test-Path -LiteralPath $verificationSummary) { Write-PackagedSummary $verifi
 foreach ($historical in @(@{source='FINAL-RESULTS.md';output='BASELINE-VERIFICATION.md'}, @{source='BACKEND-RESULTS.md';output='BACKEND-VERIFICATION.md'})) {
     $historicalPath = Join-Path $projectRoot ('verification/' + $historical.source)
     if (Test-Path -LiteralPath $historicalPath) { Write-PackagedSummary $historicalPath $historical.output }
-}
-$openRouterSummary = Join-Path $projectRoot 'verification/OPENROUTER-RESULTS.md'
-if (Test-Path -LiteralPath $openRouterSummary) {
-    ('> Recorded before the product was renamed from Axiom to Testy.' + [Environment]::NewLine + [Environment]::NewLine + (Get-Content -LiteralPath $openRouterSummary -Raw -Encoding UTF8)) | Set-Content -LiteralPath (Join-Path $destination 'OPENROUTER-VERIFICATION.md') -Encoding UTF8
 }
 $functionalitySummary = Join-Path $projectRoot 'verification/FUNCTIONALITY-RESULTS.md'
 if (Test-Path -LiteralPath $functionalitySummary) {

@@ -41,7 +41,7 @@ Saved model selections apply to new sessions. Browser provider controls accept o
 
 ### Computer use
 
-Windows Web and Desktop sessions include Computer Use through the bundled native Cua Driver. The driver exposes desktop tools and guidance to every session, including sessions reopened after an upgrade. It remains experimental, requires an interactive desktop, and uses the launching application's OS permissions. Screenshots reach only model routes that declare image input; an OpenRouter model without image support cannot use screenshots.
+Windows Web and Desktop sessions include Computer Use through the bundled native Cua Driver. The driver exposes desktop tools and guidance to every session, including sessions reopened after an upgrade. It remains experimental, requires an interactive desktop, and uses the launching application's OS permissions. Screenshots reach only model routes that declare image input; a model without image support cannot use screenshots.
 
 To turn it off, add the following to the profile's `cordis.patch.yml`:
 

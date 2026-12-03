@@ -192,7 +192,7 @@ public static class ProjectCommandExecutor
             string upper = name.ToUpperInvariant();
             bool secret = upper.Contains("TOKEN") || upper.Contains("SECRET") || upper.Contains("PASSWORD") || upper.Contains("CREDENTIAL") || upper.Contains("AUTHORIZATION")
                 || upper.Contains("API_KEY") || upper.EndsWith("_KEY") || upper.Contains("CONNECTIONSTRING") || upper.Contains("CONNECTION_STRING")
-                || new[] { "OPENAI", "ANTHROPIC", "CODEX", "CHATGPT", "AWS_", "AZURE_", "GOOGLE_", "GCP_", "GEMINI_", "OPENROUTER_", "CLOUDFLARE_", "DIGITALOCEAN_" }.Any(upper.StartsWith);
+                || new[] { "OPENAI", "ANTHROPIC", "CODEX", "CHATGPT", "AWS_", "AZURE_", "GOOGLE_", "GCP_", "GEMINI_", "CLOUDFLARE_", "DIGITALOCEAN_" }.Any(upper.StartsWith);
             if (secret || !permitted.Contains(name)) { if (value.Length >= 8) secrets.Add(value); continue; }
             if (!name.Contains('=') && !name.Contains('\0') && !value.Contains('\0')) values[name] = value;
         }

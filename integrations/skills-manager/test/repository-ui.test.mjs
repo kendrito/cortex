@@ -52,7 +52,7 @@ const api = async (path, options) => {
 const Input = Object.assign(() => {}, { TextArea: Symbol("官方只读说明框") });
 const Button = Symbol("官方按钮");
 const isAction = (node, key) => (node.type === "button" || node.type === Button) && node.children.includes(key);
-const useUI = createRepositoryUI({ react, Modal: "modal", Input, Button, SourceSelect: Symbol("官方筛选"), api, headers: {}, translateError: (_t, e) => e.error || e.message });
+const useUI = createRepositoryUI({ remote: true, react, Modal: "modal", Input, Button, SourceSelect: Symbol("官方筛选"), api, headers: {}, translateError: (_t, e) => e.error || e.message });
 let languagePrefix = "";
 const rootTranslations = { "root.codex": "Codex", "root.claude": "Claude", "root.windsurf-user": "Windsurf User" };
 const t = (key) => languagePrefix + (rootTranslations[key] || key);

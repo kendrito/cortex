@@ -33,13 +33,7 @@ export interface LlmConfig {
   apiKey?: string;
   timeoutMs: number;
   maxRetries: number;
-  /** OpenRouter provider routing — providers to skip. */
-  providerIgnore?: string[];
-  /** OpenRouter provider routing — preferred order. */
-  providerOrder?: string[];
-  /** Explicitly enable OpenRouter fields for a reverse proxy or CNAME. */
-  openRouter: boolean;
-  /** OpenRouter-compatible reasoning controls. Omit for model defaults. */
+  /** Reasoning controls. Omit for model defaults. */
   reasoning?: ReasoningConfig;
   /** Optional per-call default. Default: 1024. */
   maxTokens?: number;

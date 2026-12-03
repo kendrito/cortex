@@ -11,5 +11,5 @@ it('releases a real failed spawn without waiting for an exit event', async () =>
   await expect(launchChromium({
     model: nativeModel, mode: 'launch', executablePath: join(tmpdir(), `missing-browser-${randomUUID()}`),
     headless: true, operationTimeoutMs: 5000, shutdownGraceMs: 50,
-  }, new AbortController().signal)).rejects.toThrow('Failed to launch the browser process')
+  }, 'http://127.0.0.1:1', new AbortController().signal)).rejects.toThrow('Failed to launch the browser process')
 })

@@ -10,7 +10,6 @@
  */
 
 import { ERROR_CODES, MemosError } from "../../../agent-contract/errors.js";
-import { applyOpenRouterProviderRouting } from "../../openrouter.js";
 import { httpPostJson } from "../fetcher.js";
 import type {
   EmbedRole,
@@ -42,7 +41,6 @@ export class OpenAiEmbeddingProvider implements EmbeddingProvider {
     );
     const model = config.model && config.model.length > 0 ? config.model : "text-embedding-3-small";
     const body: Record<string, unknown> = { input: texts, model };
-    applyOpenRouterProviderRouting(config, body);
     const resp = await httpPostJson<OpenAiResp>({
       url,
       body,

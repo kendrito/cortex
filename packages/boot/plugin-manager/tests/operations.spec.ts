@@ -8,6 +8,9 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import { getCortexRuntimeVersion, initProfile, readProfileManifest } from '@cortex/app-boot'
 import { anchorPathSpec, readProfileRegistry, runPluginCommand, runProfilePnpm, viewProfilePackage } from '../src/operations.ts'
 
+// These cases cover package-run mechanics with fake package managers and registries; source-policy.spec.ts covers what may be asked.
+vi.mock('../src/source-policy.ts', async () => (await import('./open-source-policy.ts')).openSourcePolicy())
+
 /** What execa resolves for a run that settled, including the buffered output the pre-install lookup is read for. */
 interface FakeOutcome {
   exitCode: number | undefined

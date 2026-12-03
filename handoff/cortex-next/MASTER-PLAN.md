@@ -730,7 +730,7 @@ A need that no registry covers is a request to the orchestrator, applied by the 
 
 Listed per package in E.2. Summary: contract validator and fold; kit vendoring and lookup; parsers and diff; scorer tables; engine and ledger; pane model, layout, seats, timeline; a jsdom test per component state; host tests with a fake kit, a real-kit suite against the vendored kit (always on, since the kit now ships); loop, agents and campaign host with fake subagents; the keyless Playwright e2e. Runners execute them; a package is not approved with a red or skipped named test.
 
-### F.2 Live rig scenarios (OpenRouter, `deepseek/deepseek-v4.1-flash-1017`, port 3090, one at a time)
+### F.2 Live rig scenarios (the test model gateway, `deepseek/deepseek-v4.1-flash-1017`, port 3090, one at a time)
 
 | # | Scenario | Proves |
 |---|---|---|

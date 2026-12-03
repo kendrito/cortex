@@ -19,7 +19,7 @@ This is an accessibility-event demonstration, not a full desktop gesture recorde
 Write the expected result as an assertion-only TestCase JSON. The included `examples/customer-acceptance.json` and `examples/customer-demo-instructions.txt` illustrate the contract:
 
 ```powershell
-.\Testy.Cli.exe draft-from-demo --demo .\demo\customer.json --acceptance .\examples\customer-acceptance.json --instructions .\examples\customer-demo-instructions.txt --settings .\examples\provider-openrouter.json --output .\drafts\customer.json
+.\Testy.Cli.exe draft-from-demo --demo .\demo\customer.json --acceptance .\examples\customer-acceptance.json --instructions .\examples\customer-demo-instructions.txt --settings .\examples\provider-local-model.json --output .\drafts\customer.json
 ```
 
 The configured model receives the observed actions and explicit acceptance as an existing test, the final sanitized snapshot, and drafting instructions. It must preserve the assertion count, order, selectors, comparison values and timeouts. A changed assertion rejects the draft before saving it. Only the final screenshot is sent when images are enabled; it must be inside the recording directory. These selected application observations are sent to the chosen provider; use dedicated test data.
@@ -32,7 +32,7 @@ A template contains a valid `test` and explicit `bindings`. Each binding names a
 
 ```powershell
 .\Testy.Cli.exe materialize-template --template .\examples\customer-template.json --data .\examples\customer-data.json --output .\generated\customer-suite.json
-.\Testy.Cli.exe run-suite --suite .\generated\customer-suite.json --pid 1234 --settings .\examples\provider-openrouter.json --artifacts .\artifacts
+.\Testy.Cli.exe run-suite --suite .\generated\customer-suite.json --pid 1234 --settings .\examples\provider-local-model.json --artifacts .\artifacts
 ```
 
 For explicitly selected deterministic replay, replace `--settings ...` with `--replay`. The supplied matrix creates a valid customer case and two negative cases: invalid email and empty name. Each case resets its own fixture data. An expected validation rejection is a passing test only when the exact validation text and unchanged record count are observed.

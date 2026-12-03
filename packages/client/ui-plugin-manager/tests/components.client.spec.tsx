@@ -15,7 +15,7 @@ import { PluginRefreshToast } from '../src/client/PluginRefreshToast.tsx'
 import type { PluginManagerPageProps } from '../src/client/index.ts'
 import type { ConfigLedger } from '../src/client/config-ledger.ts'
 import { rowKey, type InstallState, type PackageRow, type PackageView, type PluginManagerState } from '../src/client/manager-store.ts'
-import { INSTALL_GIT_EXAMPLE, INSTALL_PATH_EXAMPLE, en, zh, type PluginManagerLocaleKey } from '../src/client/locales.ts'
+import { INSTALL_PATH_EXAMPLE, en, zh, type PluginManagerLocaleKey } from '../src/client/locales.ts'
 import type { PluginActivationOwnerProps, PluginDetailProps, PluginsSubject } from '../src/client/slot-contract.ts'
 
 afterEach(cleanup)
@@ -50,14 +50,14 @@ const INCOMPATIBLE = { name: 'cortex-late', version: '2.0.0', runtimeVersion: '0
 const incompatibleText = (name = INCOMPATIBLE.name): string => en.reasonIncompatibleVersion
   .replace('{plugin}', `${name}@2.0.0`).replace('{runtime}', '0.1.0').replace('{peers}', '@cortex/cortex ^0.2.0, @cortex/core ^0.2.0')
 const MIRROR = 'https://packages.example.test/'
-const OFFICIAL = 'https://registry.npmjs.org/'
+const OFFICIAL = 'https://npm.internal.test/'
 
-/** The registries the Host asks: pnpm's own first, which names npm's own registry, then the mirror. */
+/** The registries the Host asks: pnpm's own first, which names an internal registry, then the mirror. */
 const REGISTRIES = { registry: null, fallbackRegistries: [MIRROR], resolved: OFFICIAL }
 
-/** pnpm's own registry as the options label it: by npm's own name once read, the neutral default name until then. */
-const OFFICIAL_OPTION = `${en.registryOfficial} registry.npmjs.org`
-const UNREAD_OPTION = `${en.registryDefault} registry.npmjs.org`
+/** pnpm's own registry as the options label it: by its host once read, the neutral default name until then. */
+const OFFICIAL_OPTION = 'npm.internal.test'
+const UNREAD_OPTION = en.registryDefault
 const MIRROR_OPTION = 'packages.example.test'
 
 const IDLE_INSTALL: InstallState = {
@@ -960,7 +960,6 @@ describe('PluginManagerPage', () => {
   })
 
   it.each([
-    { example: INSTALL_GIT_EXAMPLE, key: 'installGitTemplateHint' as const },
     { example: INSTALL_PATH_EXAMPLE, key: 'installPathTemplateHint' as const },
   ])('asks for a real value when the field holds $example, including after a language change', ({ example, key }) => {
     const install = { ...IDLE_INSTALL, open: true, spec: example }
@@ -1403,12 +1402,9 @@ describe('PluginManagerPage', () => {
       },
     })
     expect(screen.getByRole('alert').textContent).toBe(en.installFailedTitle)
-    // A git spec the Host could not reach reads by its own host: no registry stands in for it, so none is offered.
-    expect(screen.getByText(en.installFailureNetworkHost.replace('{host}', 'github.com'))).toBeTruthy()
+    // No registry stands in for a spec fetched from its own host, so none is offered; it reads by its address.
     expect(screen.queryByRole('button', { name: en.installChangeRegistry })).toBeNull()
-    // A git spec without a manifest reads by its address and kind.
     expect(screen.getByText('github:a/b')).toBeTruthy()
-    expect(screen.getByText(en.installSubjectGit)).toBeTruthy()
     expect(screen.getByText(en.terminalExitCode.replace('{code}', '1'))).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: en.installRetry }))
     expect(actions.runInstall).toHaveBeenCalledTimes(1)
@@ -1517,7 +1513,7 @@ describe('PluginManagerPage', () => {
     fireEvent.keyDown(field, { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(official)
     fireEvent.keyDown(official, { key: 'Tab', shiftKey: true })
-    const toggle = screen.getByRole('button', { name: `${en.registryToggle} ${en.registryOfficial}` })
+    const toggle = screen.getByRole('button', { name: `${en.registryToggle} ${OFFICIAL_OPTION}` })
     expect(document.activeElement).toBe(toggle)
     expect(actions.toggleRegistryOptions).toHaveBeenCalledOnce()
     actions.toggleRegistryOptions.mockClear()
@@ -1552,13 +1548,13 @@ describe('PluginManagerPage', () => {
     const open = { ...IDLE_INSTALL, open: true, registries: REGISTRIES }
     const { actions, set } = renderTab({ install: open })
     // Folded, the toggle names the registry the install asks first, by name alone.
-    const toggle = screen.getByRole('button', { name: `${en.registryToggle} ${en.registryOfficial}` })
+    const toggle = screen.getByRole('button', { name: `${en.registryToggle} ${OFFICIAL_OPTION}` })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('radio')).toBeNull()
     fireEvent.click(toggle)
     expect(actions.toggleRegistryOptions).toHaveBeenCalledTimes(1)
     set({ install: { ...open, registryOpen: true } })
-    expect(screen.getByRole('button', { name: `${en.registryToggle} ${en.registryOfficial}` }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: `${en.registryToggle} ${OFFICIAL_OPTION}` }).getAttribute('aria-expanded')).toBe('true')
     const radios = screen.getAllByRole('radio')
     expect(radios).toHaveLength(3)
     expect(radios[0]).toHaveProperty('checked', true)

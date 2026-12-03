@@ -1,0 +1,7 @@
+{
+  "description": "Cortex's own versions of kit files, applied by vendor-kit.mjs. Each names the SHA-256 of the kit file it replaces; a kit that changed that file stops the vendoring until the version here is brought up to date.",
+  "replaces": {
+    "aidlc/cli/__main__.py": "6a615ddea3418735da3ee5a7f96c43acb5c60a1b742fed33b90c2df1921c75e4",
+    "aidlc/cli/commands/install.py": "393772658e38b951be5228e365a157dc1b06ed144becb465b4beec3596918eef"
+  }
+}

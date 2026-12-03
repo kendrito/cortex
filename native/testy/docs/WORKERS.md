@@ -3,7 +3,7 @@
 `worker-run` launches a fresh target EXE and a child Testy CLI for one saved test. Choose an AI provider configuration or explicitly request replay:
 
 ```powershell
-.\Testy.Cli.exe worker-run --exe .\Testy.TestLab.exe --test .\examples\create-customer.json --settings .\examples\provider-openrouter.json --artifacts .\workers --timeout-seconds 300
+.\Testy.Cli.exe worker-run --exe .\Testy.TestLab.exe --test .\examples\create-customer.json --settings .\examples\provider-local-model.json --artifacts .\workers --timeout-seconds 300
 .\Testy.Cli.exe worker-run --exe .\Testy.TestLab.exe --test .\examples\create-customer.json --replay --probe --artifacts .\workers
 ```
 

@@ -1,0 +1,11 @@
+{
+  "browser": {
+    "launchOptions": {
+      "args": [
+        "--disable-quic",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp"
+      ]
+    }
+  }
+}

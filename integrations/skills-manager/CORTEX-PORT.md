@@ -10,7 +10,7 @@ The manager provides local global/project skill browsing, policy toggles, creati
 
 The Cortex port uses the selected `CORTEX_HOME`, Cortex skill scopes and persisted Session queries, and authenticated same-origin Connection handlers. Provider/model configuration is not part of the manager. Its model-facing create tool is disabled by default; UI creation remains available.
 
-There is no plugin updater or automatic npm check. Activation and ordinary local management make no third-party requests. Public GitHub archive downloads occur only for explicit repository scan/refresh/install/update actions; repository metadata and backups remain local. Foreign skill sources default to opt-in. Local filesystem imports do not require a model or repository download.
+There is no plugin updater or automatic npm check. Activation and ordinary local management make no third-party requests. Public GitHub archive downloads are blocked; upstream they occur only for explicit repository scan/refresh/install/update actions; repository metadata and backups remain local. Foreign skill sources default to opt-in. Local filesystem imports do not require a model or repository download.
 
 Dependencies are provisioned separately with lifecycle scripts disabled. Built Cortex peers and prepared public dependencies are linked locally. Use the supported Cortex plugin CLI with `--ignore-scripts --offline` for the prepared package. Runtime and installation acceptance are recorded in `STAGING.json`; do not infer successful installation from this source directory alone.
 

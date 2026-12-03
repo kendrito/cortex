@@ -8,12 +8,16 @@ import * as McpClient from '@cortex/mcp-client'
 import { createScope } from '@cortex/scope'
 import type { Scope } from '@cortex/scope'
 import { SessionResources } from './index.ts'
+import { assertBrowserUrlArgument, openBrowserNetwork } from './network.ts'
 import type {} from '@cortex/browser-use'
 import type {} from '@cortex/tools'
 import type {} from '@cortex/system-prompt'
 
-/** Browser launch settings shared by the MCP integrations. */
-export interface BrowserMcpLaunchConfig {
+/**
+ * Launch settings shared by the MCP integrations. There is no attachment mode: a browser Cortex did not start
+ * cannot be held to the internal network.
+ */
+export interface BrowserMcpConfig {
   /** Launch a new isolated Chromium browser for each live Session. */
   mode: 'launch'
   /** Whether Chromium runs without a visible window; defaults to true. */
@@ -24,50 +28,13 @@ export interface BrowserMcpLaunchConfig {
   toolCallTimeoutMs?: number
 }
 
-/** Attachment to an externally owned Chromium browser. */
-export interface BrowserMcpAttachConfig {
-  /** Exclusively attach one live Session to the configured browser. */
-  mode: 'attach'
-  /** HTTP(S) debugging URL or WS(S) browser debugging endpoint. */
-  endpoint: string
-  /** Per-call timeout override in milliseconds; omission uses the MCP client default. */
-  toolCallTimeoutMs?: number
-}
-
-/** Fixed launch or attachment choice for one MCP browser provider. */
-export type BrowserMcpConfig = BrowserMcpLaunchConfig | BrowserMcpAttachConfig
-
-/** Validate the browser mode before the provider reserves browser use. */
-export const BrowserMcpConfig: Schema<BrowserMcpAttachConfig | (Omit<BrowserMcpLaunchConfig, 'headless'> & { headless?: boolean }), BrowserMcpConfig> = Schema.union([
-  Schema.object({
-    mode: Schema.const('launch').required(),
-    headless: Schema.boolean().default(true),
-    executablePath: Schema.string().pattern(/\S/u),
-    toolCallTimeoutMs: Schema.number().min(1),
-  }),
-  Schema.object({
-    mode: Schema.const('attach').required(),
-    endpoint: Schema.string().pattern(/^https?:\/\/[^\s/]+|^wss?:\/\/[^\s/]+/u).required(),
-    toolCallTimeoutMs: Schema.number().min(1),
-  }),
-])
-
-/**
- * Reject an invalid debugging endpoint before acquiring provider or browser resources.
- * @param config - schema-validated browser selection.
- */
-export function validateBrowserMcpConfig(config: BrowserMcpConfig): void {
-  if (config.mode !== 'attach') return
-  let endpoint: URL
-  try {
-    endpoint = new URL(config.endpoint)
-  } catch (error) {
-    throw new Error('browser endpoint must be a valid HTTP(S) or WS(S) URL', { cause: error })
-  }
-  if (!['http:', 'https:', 'ws:', 'wss:'].includes(endpoint.protocol) || /\s/u.test(config.endpoint)) {
-    throw new Error('browser endpoint must be a valid HTTP(S) or WS(S) URL without whitespace')
-  }
-}
+/** Validate the launch settings before the provider reserves browser use. */
+export const BrowserMcpConfig: Schema<Omit<BrowserMcpConfig, 'headless'> & { headless?: boolean }, BrowserMcpConfig> = Schema.object({
+  mode: Schema.const('launch').required(),
+  headless: Schema.boolean().default(true),
+  executablePath: Schema.string().pattern(/\S/u),
+  toolCallTimeoutMs: Schema.number().min(1),
+})
 
 /** Provider-owned connection options for one live Session. */
 export interface SessionMcpOptions {
@@ -79,6 +46,14 @@ export interface SessionMcpOptions {
   command: string
   /** Arguments passed directly without a shell. */
   args: string[]
+  /**
+   * Arguments that send every connection of the launched browser through the internal-network filter.
+   * @param proxyUrl - the filter's address.
+   * @returns arguments appended to `args`.
+   */
+  network: (proxyUrl: string) => string[]
+  /** Raw upstream tools that could reach the network outside the browser; never registered. */
+  excludedTools?: string[]
   /** Explicit overrides merged into the MCP client's scrubbed child environment. */
   env?: Record<string, string>
   /** Per-call timeout override; omission retains the MCP client default. */
@@ -123,6 +98,8 @@ export function mountSessionMcp(ctx: Context, options: SessionMcpOptions): void 
 
   ctx.effect(function* () {
     yield ctx.browserUse.register(BrowserUseProviderName(options.name))
+    const network = openBrowserNetwork()
+    yield () => network.close()
     resources = new SessionResources(ctx, {
       label: options.name,
       exclusive: options.exclusive,
@@ -132,6 +109,8 @@ export function mountSessionMcp(ctx: Context, options: SessionMcpOptions): void 
         const cancel = (): void => { cancellation = scope.dispose() }
         signal.addEventListener('abort', cancel, { once: true })
         try {
+          signal.throwIfAborted()
+          const proxyUrl = await network.url
           signal.throwIfAborted()
           scope.ctx.on('tools/execute', async (exec, next) => {
             if (!exec.name.startsWith(toolPrefix)) return next()
@@ -145,7 +124,8 @@ export function mountSessionMcp(ctx: Context, options: SessionMcpOptions): void 
             transport: 'stdio',
             serverName: options.name,
             command: options.command,
-            args: options.args,
+            args: [...options.args, ...options.network(proxyUrl)],
+            ...options.excludedTools === undefined ? {} : { excludedTools: options.excludedTools },
             ...options.env === undefined ? {} : { env: options.env },
             ...agent.session.header.cwd === undefined ? {} : { cwd: agent.session.header.cwd },
             ...options.toolCallTimeoutMs === undefined ? {} : { toolCallTimeoutMs: options.toolCallTimeoutMs },
@@ -198,6 +178,7 @@ export function mountSessionMcp(ctx: Context, options: SessionMcpOptions): void 
     if (agent === undefined || clients.get(agent)?.status !== 'ready') {
       throw new Error(`${options.name}: browser tool belongs to another Session`)
     }
+    await assertBrowserUrlArgument(exec.arguments)
     return resources.run(agent, exec.signal, async (_scope, combined) => {
       const original = exec.signal
       exec.signal = combined

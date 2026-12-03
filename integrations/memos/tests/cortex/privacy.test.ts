@@ -109,7 +109,7 @@ describe("Cortex memory privacy boundary", () => {
     registerHostLlmBridge({ id: "cortex-test", complete });
     const client = createLlmClient({
       provider: "host", model: "", temperature: 0, fallbackToHost: false,
-      timeoutMs: 1000, maxRetries: 0, openRouter: false,
+      timeoutMs: 1000, maxRetries: 0,
     });
     const result = await client.completeJson<{ summary: string }>("Summarize this memory");
     expect(result.value.summary).toBe("retained");

@@ -791,7 +791,7 @@ describe('web e2e: plugin manager', () => {
     const manager = scaffold.ctx.pluginManager
     const manifest = await homeFile('profiles', 'scaffold', 'package.json')
     const registrySpy = vi.spyOn(manager, 'registries').mockResolvedValue({
-      registry: null, fallbackRegistries: [], resolved: 'https://registry.npmjs.org/',
+      registry: null, fallbackRegistries: [], resolved: 'http://127.0.0.1:9/',
     })
     const inspectSpy = vi.spyOn(manager, 'inspect').mockImplementation(async (spec, options) => ({
       status: 'accepted', kind: 'registry', name: spec, version: '1.0.0', bundle: true, registry: options?.registry ?? null,
@@ -825,7 +825,7 @@ describe('web e2e: plugin manager', () => {
           const registryToggle = dialog.getByRole('button', { name: /^安装源/ })
           await registryToggle.click()
           const registry = probe.locator('[data-install-registry]')
-          const offered = registry.getByRole('radio', { name: 'npm 官方源 registry.npmjs.org', exact: true })
+          const offered = registry.getByRole('radio', { name: '127.0.0.1:9', exact: true })
           const custom = registry.getByRole('radio', { name: '自定义地址', exact: true })
           field = registry.getByRole('textbox', { name: '自定义地址', exact: true })
           expect(await offered.isChecked()).toBe(true)
@@ -939,7 +939,6 @@ describe('web e2e: plugin manager', () => {
     expect(await field.inputValue()).toBe('cortex-plugin-whale-pet')
     expect(await dialog.getByRole('status').count()).toBe(0)
     for (const [example, hint] of [
-      ['https://github.com/author/cortex-plugin', '请替换为实际的 Git 仓库地址'],
       ['/Users/name/my-plugin', '请替换为本机插件目录的实际路径'],
     ] as const) {
       await field.fill(example)
@@ -959,6 +958,12 @@ describe('web e2e: plugin manager', () => {
     await install.click()
     await expect.poll(() => dialog.getByRole('alert').textContent(), { timeout: 10_000 }).toBe('该路径不存在或不是有效的插件包')
     expect(await field.isDisabled()).toBe(false)
+    // Public sources are refused, whichever form they take.
+    for (const spec of ['https://github.com/author/cortex-plugin', 'github:author/cortex-plugin', 'https://registry.npmjs.org/x/-/x-1.0.0.tgz']) {
+      await field.fill(spec)
+      await install.click()
+      await expect.poll(() => dialog.getByRole('alert').textContent(), { timeout: 10_000 }).toContain('公共插件来源已禁用')
+    }
     // A name the registry would refuse never reaches it.
     await field.fill('Not A Package')
     await install.click()

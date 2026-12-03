@@ -8,6 +8,10 @@ export const AIDLC_KIT_UNPACK_PATTERN: string
 export const AIDLC_TREE_SITTER_DIRECTORY: string
 /** electron-builder `asarUnpack` pattern that keeps the tree-sitter files as real files (imported by file URL). */
 export const AIDLC_TREE_SITTER_UNPACK_PATTERN: string
+/** Graphify and its parsers inside the prepared runtime tree. */
+export const AIDLC_GRAPHIFY_DIRECTORY: string
+/** electron-builder `asarUnpack` pattern that keeps Graphify as real files (Python cannot read inside `app.asar`). */
+export const AIDLC_GRAPHIFY_UNPACK_PATTERN: string
 
 /**
  * List a kit tree's files, rejecting links and Python caches.
@@ -18,11 +22,11 @@ export const AIDLC_TREE_SITTER_UNPACK_PATTERN: string
 export function listKitFiles(kitRoot: string, label?: string): Promise<string[]>
 
 /**
- * Reject an inline, absent, linked, changed or extra kit or tree-sitter file in the assembled application.
+ * Reject an inline, absent, linked, changed or extra kit, tree-sitter or Graphify file in the assembled application.
  * @param sourceRoot Prepared and sealed cortex directory.
  * @param resourcesDir Assembled application resources directory.
  * @param options `required: true` (the packaging path) rejects a prepared tree without the AIDLC integration
- *   or without its `vendor/tree-sitter` folder.
+ *   or without its `vendor/tree-sitter` or `vendor/graphify` folder.
  * @returns Checked kit paths relative to the kit; empty when the prepared tree has no AIDLC integration and
  *   the integration is not required.
  */

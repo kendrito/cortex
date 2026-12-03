@@ -29,6 +29,8 @@ import { describeError, McpLocalError } from './diagnostic.ts'
 export interface ToolBridgeOptions {
   serverName: string
   toolCallTimeoutMs: number
+  /** Raw tool names that are never registered. */
+  excludedTools?: readonly string[]
   /** Generation cancellation combined with each tool execution's signal. */
   signal: AbortSignal
   /**
@@ -136,6 +138,7 @@ export async function syncTools(
     ? { tools: [] }
     : await client.listTools(undefined, { cacheMode: 'refresh', signal: opts.signal })
   for (const tool of response.tools) {
+    if (opts.excludedTools?.includes(tool.name) === true) continue
     const publicName = publicToolName(opts.serverName, tool.name)
     if (definitions.has(publicName)) {
       throw new Error(

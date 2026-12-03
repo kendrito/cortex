@@ -20,7 +20,7 @@ import type { Agent, AgentHandle } from '@cortex/agent'
 import AgentLoop from '@cortex/agent-loop'
 import Projections from '@cortex/session-projection'
 import { bindScopeParent } from '@cortex/scope'
-import { BrowserMcpConfig, mountSessionMcp, validateBrowserMcpConfig } from '../src/mcp.ts'
+import { BrowserMcpConfig, mountSessionMcp } from '../src/mcp.ts'
 
 const fixture = fileURLToPath(new URL('./mcp-fixture.mjs', import.meta.url))
 const roots: string[] = []
@@ -83,7 +83,7 @@ async function load(exclusive = false, mode?: string, toolCallTimeoutMs?: number
     ['sessions', Sessions], ['agents', Agents], ['loop', AgentLoop], ['projections', Projections],
     ['model', { inject: ['llm'], apply(ctx: Context) { ctx.effect(() => ctx.llm.registerAdapter(['fixture'], model)) } }],
     ['browser', { inject: ['browserUse', 'agents', 'tools', 'systemPrompt'], apply(ctx: Context) {
-      mountSessionMcp(ctx, { name: 'browser-fixture', exclusive, command: process.execPath, args: [fixture, root, ...mode === undefined ? [] : [mode]], ...toolCallTimeoutMs === undefined ? {} : { toolCallTimeoutMs, env: {} } })
+      mountSessionMcp(ctx, { name: 'browser-fixture', exclusive, command: process.execPath, network: () => [], args: [fixture, root, ...mode === undefined ? [] : [mode]], ...toolCallTimeoutMs === undefined ? {} : { toolCallTimeoutMs, env: {} } })
     } }],
   ])
   const configPath = join(root, 'cordis.yml')
@@ -141,15 +141,11 @@ async function events(root: string) {
   return (await readFile(join(root, 'events.ndjson'), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as { event: string; pid: number; name?: string })
 }
 
-it('requires a browser mode and validates launch and attachment settings', () => {
+it('requires launch mode and validates its settings', () => {
   expect(BrowserMcpConfig({ mode: 'launch' })).toEqual({ mode: 'launch', headless: true })
   expect(BrowserMcpConfig({ mode: 'launch', headless: false, executablePath: '/chromium', toolCallTimeoutMs: 12 })).toMatchObject({ headless: false, toolCallTimeoutMs: 12 })
-  expect(BrowserMcpConfig({ mode: 'attach', endpoint: 'wss://browser.example/devtools/browser/id' })).toMatchObject({ mode: 'attach' })
-  for (const invalid of [{}, { mode: 'attach' }, { mode: 'attach', endpoint: 'file:///tmp/browser' }, { mode: 'launch', toolCallTimeoutMs: 0 }, { mode: 'launch', executablePath: '' }]) {
+  for (const invalid of [{}, { mode: 'attach', endpoint: 'http://127.0.0.1:9222' }, { mode: 'launch', toolCallTimeoutMs: 0 }, { mode: 'launch', executablePath: '' }]) {
     expect(() => BrowserMcpConfig(invalid as never)).toThrow()
-  }
-  for (const endpoint of ['http://localhost:bad/path', 'http://localhost trailing-junk', 'file:///tmp/browser', 'http://localhost/ ']) {
-    expect(() => { validateBrowserMcpConfig({ mode: 'attach', endpoint }) }).toThrow('browser endpoint')
   }
 })
 
@@ -163,7 +159,7 @@ it('waits for SystemPrompt and ToolRuntime before reserving the provider', async
   const browser = ctx.plugin({
     inject: ['browserUse', 'agents', 'tools', 'systemPrompt'],
     apply(provider: Context) {
-      mountSessionMcp(provider, { name: 'browser-fixture', exclusive: true, command: process.execPath, args: [fixture] })
+      mountSessionMcp(provider, { name: 'browser-fixture', exclusive: true, command: process.execPath, network: () => [], args: [fixture] })
     },
   })
   await Promise.all([tools, browser])
@@ -582,7 +578,7 @@ describe('Session MCP Loader composition', () => {
     await ctx.plugin({
       inject: ['browserUse', 'agents', 'tools', 'systemPrompt'],
       apply(inner: Context) {
-        mountSessionMcp(inner, { name: 'browser-fixture', exclusive: false, command: process.execPath, args: [fixture, root] })
+        mountSessionMcp(inner, { name: 'browser-fixture', exclusive: false, command: process.execPath, network: () => [], args: [fixture, root] })
       },
     })
     expect((await warm(ctx, existing.agent)).tools).toEqual([])

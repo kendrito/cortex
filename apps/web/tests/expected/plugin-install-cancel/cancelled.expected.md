@@ -1,11 +1,11 @@
 - dialog "添加插件":
   - heading "添加插件" [level=2]
   - button "关闭"
-  - paragraph: 输入插件的包名、GitHub 仓库地址或本地目录路径。
+  - paragraph: 输入本地目录或 .tgz 文件路径，或内网插件源中的包名。公共来源（npmjs.org、GitHub 等）已禁用。
   - textbox "包名或地址":
     - /placeholder: 例如 cortex-plugin-whale-pet
     - text: slow-package
   - button "插件安装引导和示例"
-  - button "安装源 默认安装源"
+  - button "安装源 127.0.0.1:9"
   - note: 请确认插件来源可信。插件在本机以你的权限运行，来源不明的插件可能损坏 Cortex，或读取和泄露你的数据。 插件安装后，暂不支持自动更新。若需升级，请先卸载再安装新版，后续版本会持续改善升级体验。
   - button "安装"

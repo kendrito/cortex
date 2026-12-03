@@ -56,6 +56,7 @@
       "@cortex/experimental-browser-use-playwright-mcp": ["./packages/experimental/browser-use-playwright-mcp/src/index.ts"],
       "@cortex/experimental-browser-use-chrome-devtools-mcp": ["./packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts"],
       "@cortex/experimental-browser-use-stagehand-native": ["./packages/experimental/browser-use-stagehand-native/src/index.ts"],
+      "@cortex/experimental-browser-use-runtime/network": ["./packages/experimental/browser-use-runtime/src/network.ts"],
       "@cortex/experimental-browser-use-runtime/mcp": ["./packages/experimental/browser-use-runtime/src/mcp.ts"],
 
       "@cortex/office-to-pdf/types": ["./packages/document/office-to-pdf/src/types.ts"],
@@ -68,6 +69,7 @@
       "@cortex/ssh/schemas": ["./packages/ssh/ssh/src/schemas.ts"],
       "@cortex/subprocess-local/output": ["./packages/subprocess/subprocess-local/src/output.ts"],
       "@cortex/computer-use": ["./packages/computer-use/computer-use/src/index.ts"],
+      "@cortex/computer-use/browser-guard": ["./packages/computer-use/computer-use/src/browser-guard.ts"],
       "@cortex/computer-use/brand": ["./packages/computer-use/computer-use/src/brand.ts"],
       "@cortex/experimental-computer-use-cua-driver-mcp": ["./packages/experimental/computer-use-cua-driver-mcp/src/index.ts"],
       "@cortex/experimental-computer-use-cua-driver-native": ["./packages/experimental/computer-use-cua-driver-native/src/index.ts"],

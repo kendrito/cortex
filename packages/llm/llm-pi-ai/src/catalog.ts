@@ -101,7 +101,7 @@ export function getSupportedThinkingLevels(model: Model<Api>): ModelThinkingLeve
 }
 
 /** One reasoning-dispatch wire format a profile may name. */
-export type PiAiThinkingFormat = NonNullable<OpenAICompletionsCompat['thinkingFormat']>
+export type PiAiThinkingFormat = Exclude<NonNullable<OpenAICompletionsCompat['thinkingFormat']>, typeof REMOVED_PROVIDER>
 
 /**
  * The nameable reasoning-dispatch formats, most-reached first. The `Record`
@@ -115,7 +115,6 @@ export type PiAiThinkingFormat = NonNullable<OpenAICompletionsCompat['thinkingFo
 const THINKING_FORMAT_GATE: Record<PiAiThinkingFormat, true> = {
   'openai': true,
   'deepseek': true,
-  'openrouter': true,
   'together': true,
   'baseten': true,
   'zai': true,
@@ -178,6 +177,9 @@ const CHAT_TEMPLATE_VAR_GATE: Record<PiAiChatTemplateVar, true> = {
 /** The request-state placeholders a profile may name. */
 export const CHAT_TEMPLATE_VARS = Object.keys(CHAT_TEMPLATE_VAR_GATE) as readonly PiAiChatTemplateVar[]
 
+/** A public model broker pi-ai ships that Cortex never offers: model routes point at local or company endpoints. */
+const REMOVED_PROVIDER = 'openrouter'
+
 let providerIndex: Map<string, Provider> | undefined
 
 /**
@@ -187,7 +189,8 @@ let providerIndex: Map<string, Provider> | undefined
  * @returns the catalog provider index.
  */
 function catalogProviders(): Map<string, Provider> {
-  providerIndex ??= new Map(builtinProviders().map(provider => [provider.id, provider]))
+  providerIndex ??= new Map(builtinProviders()
+    .filter(provider => provider.id !== REMOVED_PROVIDER).map(provider => [provider.id, provider]))
   return providerIndex
 }
 
@@ -205,7 +208,7 @@ export function catalogProvider(provider: string): Provider | undefined {
  * @returns the catalog provider ids.
  */
 export function catalogProviderIds(): readonly string[] {
-  return getBuiltinProviders()
+  return getBuiltinProviders().filter(provider => provider !== REMOVED_PROVIDER)
 }
 
 /**
@@ -492,8 +495,9 @@ export type EveryOfferedFieldIsDocumented = AssertNever<Exclude<OfferedCompatFie
 /** Compile-time constraint that `T` is `true`. */
 type AssertTrue<T extends true> = T
 
-/** Every compat type a gate classifies, merged so one `Pick` reaches all offered fields. */
-type UpstreamCompat = OpenAICompletionsCompat & OpenAIResponsesCompat & AnthropicMessagesCompat & BedrockCompat & MistralConversationsCompat
+/** Every compat type a gate classifies, without the removed broker's thinking format, merged so one `Pick` reaches all offered fields. */
+type UpstreamCompat = Omit<OpenAICompletionsCompat, 'thinkingFormat'> & { thinkingFormat?: PiAiThinkingFormat }
+  & OpenAIResponsesCompat & AnthropicMessagesCompat & BedrockCompat & MistralConversationsCompat
 
 /**
  * Proof that each documented field carries its upstream type, not a hand-copied

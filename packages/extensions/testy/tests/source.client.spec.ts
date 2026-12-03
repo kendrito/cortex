@@ -5,7 +5,7 @@ import { checkedResult, redactFields, resultImages, resultValue, testDocument } 
 import { executeTask } from '../src/client/task.ts'
 
 const status: TestyPluginStatus = {
-  supported: true, connected: true, workspace: 'C:\\Testy', model: { provider: 'openrouter', model: 'chosen-model' },
+  supported: true, connected: true, workspace: 'C:\\Testy', model: { provider: 'local', model: 'chosen-model' },
   activeRuns: 0, revision: 0,
 }
 const result = (value: JsonValue): TestyToolResult => ({ content: [], structuredContent: value })

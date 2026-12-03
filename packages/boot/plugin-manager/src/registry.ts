@@ -10,9 +10,6 @@
 import type { ParsedInstallSpec } from './install-spec.ts'
 import type { PluginInstallFailureKind, PluginRegistries, Registry } from './types.ts'
 
-/** npm's own registry: what pnpm names without any configuration, and the one public registry a plan trusts as such. */
-export const OFFICIAL_NPM_REGISTRY = 'https://registry.npmjs.org/'
-
 /** An http(s) URL, as pnpm's `--registry` takes it. */
 export const REGISTRY_URL = /^https?:\/\/\S+$/
 
@@ -38,11 +35,10 @@ export function normalizeRegistry(url: string): string {
  *
  * The configured set is the configured first registry and the fallbacks; a
  * requested registry is asked first when it is one of them, alone otherwise,
- * so a private registry never falls through to a public one. pnpm's own
- * registry (`null`) belongs to the set only when what it names is known to
- * be public: npm's own registry or one of the configured fallbacks. While it
- * names anything else, or is unknown, it is asked alone, and a public
- * registry asked instead never falls back into it. A registry pnpm's own
+ * so a private registry never falls through to another one. pnpm's own
+ * registry (`null`) belongs to the set only when what it names is one of the
+ * configured fallbacks. While it names anything else, or is unknown, it is
+ * asked alone, and a registry asked instead never falls back into it. A registry pnpm's own
  * configuration already names is asked once.
  * @param requested - the caller's registry; undefined defers to the configured first one.
  * @param configured - the configured first registry, the fallbacks after it, and what pnpm's own configuration names.
@@ -51,13 +47,13 @@ export function normalizeRegistry(url: string): string {
 export function registryPlan(requested: Registry | undefined, configured: PluginRegistries): Registry[] {
   const own = configured.resolved === null ? null : normalizeRegistry(configured.resolved)
   const fallbacks = configured.fallbackRegistries.map(normalizeRegistry)
-  const ownIsPublic = own !== null && (own === OFFICIAL_NPM_REGISTRY || fallbacks.includes(own))
+  const ownIsListed = own !== null && fallbacks.includes(own)
   // What a registry is compared as: pnpm's own registry stands for the URL it names, once that is known.
   const keyOf = (registry: Registry): string | null => registry === null ? own : normalizeRegistry(registry)
   const known: Registry[] = []
   const keys: (string | null)[] = []
   for (const registry of [configured.registry, ...configured.fallbackRegistries]) {
-    if (registry === null && !ownIsPublic) continue
+    if (registry === null && !ownIsListed) continue
     const key = keyOf(registry)
     if (keys.includes(key)) continue
     known.push(registry === null ? null : normalizeRegistry(registry))
@@ -66,8 +62,8 @@ export function registryPlan(requested: Registry | undefined, configured: Plugin
   const first = requested === undefined ? configured.registry : requested
   const firstKey = keyOf(first)
   const normalizedFirst = first === null ? null : normalizeRegistry(first)
-  // A private or unknown registry of pnpm's own, whichever way it was asked for, is asked alone.
-  if ((first === null || firstKey === own) && !ownIsPublic) return [normalizedFirst]
+  // An unlisted or unknown registry of pnpm's own, whichever way it was asked for, is asked alone.
+  if ((first === null || firstKey === own) && !ownIsListed) return [normalizedFirst]
   if (!keys.includes(firstKey)) return [normalizedFirst]
   return [normalizedFirst, ...known.filter((_registry, index) => keys[index] !== firstKey)]
 }

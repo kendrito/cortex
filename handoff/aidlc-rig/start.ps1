@@ -9,7 +9,7 @@
  folder is outside the rig tree (RIG_WORKSPACES, else <temp>\cortex-rig, then lane<n>\workspaces), so the model of
  a live run cannot walk up into the rig. Take the lane's lock first (.\lock.ps1 -Lane <n> -Label <who>).
  The model route (provider id, base URL, key variable, model ids) comes from lanes.json "model"; the key is read
- from the environment variable that block names (OPENROUTER_API_KEY as shipped), never from a file.
+ from the environment variable that block names (RIG_MODEL_API_KEY as shipped), never from a file.
  -NoModel is for the scenarios that make no model request (L8, L10, L11): the start does not ask for the key, and
   when the variable is empty the server gets a placeholder value, so a request that is made anyway fails honestly.
  -Fresh wipes the lane's home first; -WipeWorkspaces empties its workspaces folder (recreates workspaces\probe).

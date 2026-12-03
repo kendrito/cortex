@@ -804,10 +804,10 @@ export interface Config {
 
 - `inject`: `browserUse` · `agents` · `tools` · `systemPrompt`
 - `refs`: `BrowserMcpConfig` (`@cortex/experimental-browser-use-runtime/mcp`)
-- `source`: [`packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts:14`](../packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts)
+- `source`: [`packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts:15`](../packages/experimental/browser-use-chrome-devtools-mcp/src/index.ts)
 
 ```ts config-catalog
-/** Fixed Chromium launch or existing-browser attachment settings. */
+/** Fixed Chromium launch settings. */
 export type Config = BrowserMcpConfig
 ```
 <!-- END GENERATED config-catalog:@cortex/experimental-browser-use-chrome-devtools-mcp -->
@@ -819,10 +819,10 @@ export type Config = BrowserMcpConfig
 
 - `inject`: `browserUse` · `agents` · `tools` · `systemPrompt`
 - `refs`: `BrowserMcpConfig` (`@cortex/experimental-browser-use-runtime/mcp`)
-- `source`: [`packages/experimental/browser-use-playwright-mcp/src/index.ts:15`](../packages/experimental/browser-use-playwright-mcp/src/index.ts)
+- `source`: [`packages/experimental/browser-use-playwright-mcp/src/index.ts:18`](../packages/experimental/browser-use-playwright-mcp/src/index.ts)
 
 ```ts config-catalog
-/** Fixed Chromium launch or existing-browser attachment settings. */
+/** Fixed Chromium launch settings. */
 export type Config = BrowserMcpConfig
 ```
 <!-- END GENERATED config-catalog:@cortex/experimental-browser-use-playwright-mcp -->
@@ -834,20 +834,16 @@ export type Config = BrowserMcpConfig
 
 - `inject`: `browserUse` · `agents` · `tools` · `systemPrompt`
 - `refs`: `ModelConfig` (`@browserbasehq/stagehand`)
-- `source`: [`packages/experimental/browser-use-stagehand-native/src/index.ts:28`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
+- `source`: [`packages/experimental/browser-use-stagehand-native/src/index.ts:29`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
 
 ```ts config-catalog
-/** Profile-owned browser connection and independent Stagehand model credentials. */
+/** Profile-owned browser launch and independent Stagehand model credentials. */
 export interface Config {
   /** Native Stagehand model and credentials; independent of the Session model. */
   model: StagehandModelConfig
-  /** Launch a fresh browser or attach to the configured existing endpoint. */
-  mode: 'launch' | 'attach'
-  /** CDP HTTP or WebSocket endpoint, required only for attach mode. */
-  cdpEndpoint?: string
-  /** Optional Stagehand extension id for an existing browser. */
-  extensionId?: string
-  /** Installed Chrome/Chromium executable used in launch mode. */
+  /** Launch a fresh browser; a browser Cortex did not start cannot be held to the internal network. */
+  mode: 'launch'
+  /** Installed Chrome/Chromium executable. */
   executablePath?: string
   /** Hide an owned browser's window. */
   headless?: boolean
@@ -876,7 +872,7 @@ export interface StagehandModelConfig {
 
 - `inject`: `computerUse` · `tools`
 - `refs`: [`McpClient`](../packages/mcp/mcp-client/src/index.ts)
-- `source`: [`packages/experimental/computer-use-cua-driver-mcp/src/index.ts:20`](../packages/experimental/computer-use-cua-driver-mcp/src/index.ts)
+- `source`: [`packages/experimental/computer-use-cua-driver-mcp/src/index.ts:21`](../packages/experimental/computer-use-cua-driver-mcp/src/index.ts)
 
 ```ts config-catalog
 /** Installed executable and MCP connection overrides. */
@@ -1779,7 +1775,7 @@ export type PiAiModality = Model<Api>['input'][number]
 export type PiAiReasoningEfforts = Partial<Record<ModelThinkingLevel, string | null>>
 
 /** One reasoning-dispatch wire format a profile may name. */
-export type PiAiThinkingFormat = NonNullable<OpenAICompletionsCompat['thinkingFormat']>
+export type PiAiThinkingFormat = Exclude<NonNullable<OpenAICompletionsCompat['thinkingFormat']>, typeof REMOVED_PROVIDER>
 
 /** The reasoning-budget field spellings pi-ai accepts. */
 export type PiAiThinkingTokenBudgetField = NonNullable<OpenAICompletionsCompat['thinkingTokenBudgetField']>
@@ -1930,7 +1926,7 @@ export interface LspLocalServerConfig {
 ## `@cortex/mcp-client`
 
 - `inject`: `tools`
-- `source`: [`packages/mcp/mcp-client/src/index.ts:138`](../packages/mcp/mcp-client/src/index.ts)
+- `source`: [`packages/mcp/mcp-client/src/index.ts:142`](../packages/mcp/mcp-client/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for one stdio or Streamable HTTP MCP server. */
@@ -1966,6 +1962,8 @@ export interface StdioConfig {
   failOnStartupError: boolean
   /** Maximum UTF-8 bytes of attributed server instructions (default 32768). */
   maxInstructionBytes?: number
+  /** Raw tool names this server lists that are never registered; omission registers every listed tool. */
+  excludedTools?: string[]
   /** Automatic reconnect policy after a lost connection; omission uses the defaults. */
   reconnect?: ReconnectConfig
 }
@@ -1996,6 +1994,8 @@ export interface StreamableHttpConfig {
   failOnStartupError: boolean
   /** Maximum UTF-8 bytes of attributed server instructions (default 32768). */
   maxInstructionBytes?: number
+  /** Raw tool names this server lists that are never registered; omission registers every listed tool. */
+  excludedTools?: string[]
   /** Automatic reconnect policy after a lost connection; omission uses the defaults. */
   reconnect?: ReconnectConfig
 }
@@ -2227,10 +2227,10 @@ export interface PlanModeConfig {
 ## `@cortex/plugin-manager`
 
 - `inject`: `loader` · `profileContext`
-- `source`: [`packages/boot/plugin-manager/src/index.ts:42`](../packages/boot/plugin-manager/src/index.ts)
+- `source`: [`packages/boot/plugin-manager/src/index.ts:41`](../packages/boot/plugin-manager/src/index.ts)
 
 ```ts config-catalog
-/** The pnpm executable, registries, and limits for diagnostics, lookups and connection checks. */
+/** The pnpm executable, registries, and limits for diagnostics and lookups. */
 export interface Config {
   /** The pnpm executable name or path; resolved through `PATH` like the `cortex plugin` command. */
   pnpmCommand?: string
@@ -2240,18 +2240,17 @@ export interface Config {
   lockWaitMs?: number
   /** Bound on one registry lookup an inspection runs, in milliseconds. */
   inspectTimeoutMs?: number
-  /** Maximum duration of the GitHub repository connection check before installation, in milliseconds. */
-  githubConnectionTimeoutMs?: number
-  /** Maximum duration of each HTTP(S) and SSH access probe of a self-hosted Git repository before installation, in milliseconds. */
-  gitTransportTimeoutMs?: number
   /** Maximum time one captured package run may print nothing before the manager terminates it, in milliseconds. */
   idleTimeoutMs?: number
-  /** The registry lookups and installations ask first, as an http(s) URL; absent, the one pnpm's own configuration names. */
+  /**
+   * The internal registry lookups and installations ask first, as an http(s) URL; absent, the one pnpm's own
+   * configuration names. A public registry is never asked.
+   */
   registry?: string
   /**
    * Registries asked in turn, as http(s) URLs, while the one before is unreachable or holds no copy of the package.
    * A registry outside this set and `registry` is asked alone, and so is the one pnpm's own configuration names
-   * unless that is npm's own registry or one of these.
+   * unless it is one of these. A public registry is never asked.
    */
   fallbackRegistries?: string[]
 }

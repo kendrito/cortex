@@ -25,7 +25,7 @@ import { desktopTargetBuildPaths, resolveDesktopBuildTarget } from './desktop-bu
 import { installWindowsDirectoryInstaller } from './windows-directory-installer.mjs'
 import { preserveWindowsRuntimeSignature, signWindowsCode } from './windows-runtime-signature.mjs'
 import { prepareWindowsAsarUnpack, verifyWindowsAsarUnpack } from './windows-asar-unpack.mjs'
-import { AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN, verifyAidlcKitUnpack } from './aidlc-kit-unpack.mjs'
+import { AIDLC_GRAPHIFY_UNPACK_PATTERN, AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN, verifyAidlcKitUnpack } from './aidlc-kit-unpack.mjs'
 import { recordPackagingEvent } from './packaging-run.mjs'
 import { verifyDesktopUpdatesDisabled } from './desktop-no-updates.mjs'
 
@@ -69,8 +69,8 @@ export function createElectronBuilderConfig(
   let windowsCode = []
   const unpack = ['**/*.{node,dylib,dll,so,exe}', '**/*.so.*', '**/spawn-helper', '**/@vscode/ripgrep-*/bin/rg',
     `**/node_modules/@deepseek-ai/libreoffice-kit-${resolvedPlatform}-${resolvedArch}/**/*`,
-    // Python cannot read inside app.asar, so the AIDLC kit ships as real files.
-    AIDLC_KIT_UNPACK_PATTERN,
+    // Python cannot read inside app.asar, so the AIDLC kit and Graphify ship as real files.
+    AIDLC_KIT_UNPACK_PATTERN, AIDLC_GRAPHIFY_UNPACK_PATTERN,
     // The campaign indexer imports web-tree-sitter by file URL, which Node's ESM loader cannot do inside app.asar.
     AIDLC_TREE_SITTER_UNPACK_PATTERN]
   const windowsSigner = packagesWindows && !unsigned

@@ -79,7 +79,7 @@ internal static class TargetOperationsChecks
         Name = "Saved test job", Target = target,
         Test = new() { Test = SavedTest(), Executable = exe, Provider = provider, StageDirectory = stage, TimeoutSeconds = 120 }
     };
-    private static ProviderSettings Compatible() => new() { Kind = ProviderKind.Compatible, Model = "openai/gpt-5.6-terra", Endpoint = "https://openrouter.ai/api/v1/chat/completions", ApiKeyEnvironmentVariable = "OPENROUTER_API_KEY", NativeComputerUse = false, MaximumAgentTurns = 12 };
+    private static ProviderSettings Compatible() => new() { Kind = ProviderKind.Compatible, Model = "openai/gpt-5.6-terra", Endpoint = "https://models.example.test/api/v1/chat/completions", ApiKeyEnvironmentVariable = "COMPATIBLE_API_KEY", NativeComputerUse = false, MaximumAgentTurns = 12 };
     private static LifecycleResult TestResult(bool passed = true)
     {
         var now = DateTimeOffset.UtcNow;

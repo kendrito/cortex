@@ -218,7 +218,7 @@ with the shipped presets and no user configuration.
 
 | Component | Destination | Configurable? | Trigger | Default state |
 | --- | --- | --- | --- | --- |
-| `llm-pi-ai` (LLM adapter) | The configured route's base URL. Catalog defaults come from `@earendil-works/pi-ai` — official hosts of ~25 vendors (OpenAI, Anthropic, Google, Bedrock, Mistral, Groq, xAI, OpenRouter, DeepSeek, Moonshot, Zhipu, Qwen, …). | Yes — `baseURL`, `headers`, `apiKeyEnv` per provider | Every agent turn | **Dormant — zero routes** |
+| `llm-pi-ai` (LLM adapter) | The configured route's base URL. Catalog defaults come from `@earendil-works/pi-ai` — official hosts of ~25 vendors (OpenAI, Anthropic, Google, Bedrock, Mistral, Groq, xAI, DeepSeek, Moonshot, Zhipu, Qwen, …). | Yes — `baseURL`, `headers`, `apiKeyEnv` per provider | Every agent turn | **Dormant — zero routes** |
 | `llm-pi-ai` model discovery | `<user-typed base URL>/models` | User-typed | Models page fetch | User action |
 | pi-ai `radius` provider | `radius.pi.dev` (the library author's gateway) | Only if a `radius` route is configured | `refreshModels()` — never called by the harness | **Unreachable** |
 | `web-search-exa` / `-perplexity` | `api.exa.ai`, `api.perplexity.ai` | `baseURL`, API-key env | Model `web_search` | **Not mounted** |

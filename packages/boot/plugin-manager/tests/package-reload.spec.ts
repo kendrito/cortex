@@ -16,6 +16,9 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import PluginManager, { type PluginInstallRequestId } from '../src/index.ts'
 import * as operations from '../src/operations.ts'
 
+// These cases cover package-run mechanics with fake package managers and registries; source-policy.spec.ts covers what may be asked.
+vi.mock('../src/source-policy.ts', async () => (await import('./open-source-policy.ts')).openSourcePolicy())
+
 // Changes in these cases come only from GUI operations, never from file notifications.
 vi.mock('chokidar', async (original) => {
   const actual = await original<typeof import('chokidar')>()

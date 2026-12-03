@@ -76,6 +76,8 @@ it('cancels installation, retries and highlights the enabled plugin at 40% alpha
       await writeFile(lockPath, 'original lockfile\n')
       // Node stands in for the pnpm executable: `view` answers the check that precedes the run,
       // and the same installer owns and stops the real `add` child.
+      // The registry pnpm's own configuration names is on the internal network.
+      await writeFile(join(profile, 'config'), 'console.log("http://127.0.0.1:9/")')
       await writeFile(join(profile, 'view'), 'console.log(JSON.stringify({ name: process.argv[2], version: "1.0.0", cortex: { bundle: { patch: "./cordis.patch.yml" } } }))\n')
       await writeFile(join(profile, 'add'), `
         import('node:fs').then(fs => {

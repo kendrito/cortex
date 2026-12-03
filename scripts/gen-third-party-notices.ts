@@ -519,9 +519,10 @@ interface IntegrationAsset {
 
 /**
  * Read the assets vendored inside `integrations/aidlc`: the AIDLC kit (its
- * `kit/VENDORED.json`) and the tree-sitter runtime and grammars (their
- * `vendor/tree-sitter/VENDORED.json`). Both ship in the package `files`.
- * @returns one row per asset, the kit first, then the tree-sitter packages in manifest order.
+ * `kit/VENDORED.json`), the tree-sitter runtime and grammars (their
+ * `vendor/tree-sitter/VENDORED.json`), and Graphify with its parsers (`vendor/graphify/VENDORED.json`).
+ * All ship in the package `files`.
+ * @returns one row per asset, the kit first, then the vendored packages in manifest order.
  */
 function collectIntegrationAssets(): IntegrationAsset[] {
   const base = 'integrations/aidlc'
@@ -538,6 +539,13 @@ function collectIntegrationAssets(): IntegrationAsset[] {
     rows.push({
       name: pkg.name, version: pkg.version, license: pkg.license,
       location: `${base}/vendor/tree-sitter`, licenseFile: `${base}/vendor/tree-sitter/${pkg.licenseFile}`,
+    })
+  }
+  const graphify = read('vendor/graphify/VENDORED.json') as typeof treeSitter
+  for (const pkg of graphify.packages) {
+    rows.push({
+      name: pkg.name, version: pkg.version, license: pkg.license,
+      location: `${base}/vendor/graphify`, licenseFile: `${base}/vendor/graphify/${pkg.licenseFile}`,
     })
   }
   for (const row of rows) {
@@ -857,7 +865,7 @@ ${vendored.map(row => `| \`${row.npmName}\` | \`${row.upstreamName}\` | [${row.s
 
 ## Vendored integration assets
 
-The AIDLC integration ships the AIDLC kit and the tree-sitter runtime and grammars as files inside \`integrations/aidlc\`; nothing is fetched at run time. Each directory preserves its upstream licence text.
+The AIDLC integration ships the AIDLC kit, the tree-sitter runtime and grammars, and Graphify with its parsers as files inside \`integrations/aidlc\`; nothing is fetched at run time. Each directory preserves its upstream licence text.
 
 | Asset | Version | Location | License | License text |
 | --- | --- | --- | --- | --- |

@@ -55,6 +55,8 @@ const INTEGRATION_REQUIRED_FILES: Readonly<Record<string, readonly string[]>> = 
     'kit/aidlc/cli/__main__.py', 'kit/aidlc/cli/__init__.py', 'kit/VENDORED.json', 'kit/LICENSE',
     // The campaign indexer's parsers (package.json `files` carries `vendor`).
     'vendor/tree-sitter/VENDORED.json', 'vendor/tree-sitter/web-tree-sitter.js',
+    // Graphify, run by the kit's `graphify` command.
+    'vendor/graphify/VENDORED.json', 'vendor/graphify/run.py',
   ],
 }
 

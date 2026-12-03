@@ -100,28 +100,31 @@ it('lazily launches distinct browsers and preserves each Session tab state', asy
   const schemas = ctx.tools.schemas()
   expect(schemas).toHaveLength(6)
   for (const tool of schemas) expect(tool.parameters).toMatchObject({ type: 'object' })
-  expect((await execute(first, 'navigate', { url: 'https://first.example' })).isError).toBe(false)
-  expect((await execute(second, 'navigate', { url: 'https://second.example' })).isError).toBe(false)
+  expect((await execute(first, 'navigate', { url: 'https://first.localhost' })).isError).toBe(false)
+  expect((await execute(second, 'navigate', { url: 'https://second.localhost' })).isError).toBe(false)
   expect(fixture.browsers).toHaveLength(2)
   expect(fixture.browsers[0]?.options).toEqual({ executablePath: '/fixture/chromium', headless: false })
-  expect(fixture.browsers.map(browser => browser.active.currentURL)).toEqual(['https://first.example', 'https://second.example'])
-  expect((await execute(first, 'tabs', { action: 'new', url: 'https://new.example' })).isError).toBe(false)
+  expect(fixture.browsers.map(browser => browser.active.currentURL)).toEqual(['https://first.localhost', 'https://second.localhost'])
+  expect((await execute(first, 'tabs', { action: 'new', url: 'https://new.localhost' })).isError).toBe(false)
   expect((await execute(first, 'tabs', { action: 'select', pageId: 'tab-1' })).isError).toBe(false)
   expect((await execute(first, 'tabs', { action: 'close', pageId: 'tab-2' })).isError).toBe(false)
-  expect((await execute(first, 'tabs', { action: 'list' })).content).toEqual([{ type: 'text', text: '{"tabs":[{"pageId":"tab-1","url":"https://first.example","title":"Fixture heading","active":true}]}' }])
+  expect((await execute(first, 'tabs', { action: 'list' })).content).toEqual([{ type: 'text', text: '{"tabs":[{"pageId":"tab-1","url":"https://first.localhost","title":"Fixture heading","active":true}]}' }])
   await provider.dispose()
   expect(fixture.browsers.every(browser => browser.closed && browser.stagehandClosed)).toBe(true)
   expect(ctx.browserUse.providerName).toBeUndefined()
   expect(ctx.tools.schemas()).toEqual([])
 })
 
-it('reserves an attached browser for one live owner and rejects model connection overrides', async () => {
-  await ctx.plugin(Provider, { model: nativeModel, mode: 'attach', cdpEndpoint: 'http://localhost:9222', extensionId: 'fixture-extension' })
-  expect((await execute(first, 'tabs', { action: 'list' })).isError).toBe(false)
-  expect((await execute(second, 'tabs', { action: 'list' })).isError).toBe(true)
-  expect(fixture.browsers).toHaveLength(1)
-  expect(fixture.browsers[0]?.options).toEqual({ cdpUrl: 'http://localhost:9222', extensionId: 'fixture-extension' })
-  expect((await execute(first, 'navigate', { url: 'https://example.com', cdpEndpoint: 'http://other' })).isError).toBe(true)
+it('keeps every session off the public internet and rejects model connection overrides', async () => {
+  await ctx.plugin(Provider, { model: nativeModel, mode: 'launch' })
+  for (const url of ['https://8.8.8.8/', 'http://169.254.169.254/latest/meta-data/']) {
+    const refused = await execute(first, 'navigate', { url })
+    expect(refused.isError).toBe(true)
+    expect(JSON.stringify(refused.content)).toContain('Blocked by Cortex')
+    expect((await execute(first, 'tabs', { action: 'new', url })).isError).toBe(true)
+  }
+  expect(fixture.browsers).toEqual([])
+  expect((await execute(first, 'navigate', { url: 'https://example.localhost', cdpEndpoint: 'http://other' })).isError).toBe(true)
   expect((await execute(first, 'act', { instruction: 'click', model: 'other' })).isError).toBe(true)
 })
 
@@ -147,7 +150,7 @@ it('uses its independent model for actions, observations, and a caller-selected 
 
 it('refuses unavailable tabs and calls without an exact live Agent', async () => {
   await ctx.plugin(Provider, { model: nativeModel, mode: 'launch' })
-  expect((await execute(first, 'navigate', { url: 'https://example.com', pageId: 'missing' })).isError).toBe(true)
+  expect((await execute(first, 'navigate', { url: 'https://example.localhost', pageId: 'missing' })).isError).toBe(true)
   expect((await ctx.tools.execute({ name: 'stagehand_tabs', arguments: { action: 'list' }, callId: ToolCallId('agentless'), signal: new AbortController().signal })).isError).toBe(true)
   ctx.tools.register({ name: 'unrelated', description: 'An independent tool.', parameters: { type: 'object' }, output: { schema: { type: 'boolean' }, render: () => [{ type: 'text', text: 'independent' }] }, execute: async () => true })
   const unrelated = await ctx.tools.execute({ agent: first, name: 'unrelated', arguments: {}, callId: ToolCallId('unrelated'), signal: new AbortController().signal })
@@ -162,12 +165,6 @@ it('rolls back the native browser after initialization fails', async () => {
   delete fixture.createError
   expect((await execute(first, 'tabs', { action: 'list' })).isError).toBe(false)
   expect(fixture.browsers).toHaveLength(2)
-})
-
-it('connects to a WebSocket endpoint without a configured extension id', async () => {
-  await ctx.plugin(Provider, { model: nativeModel, mode: 'attach', cdpEndpoint: 'ws://127.0.0.1:9222/devtools/browser/fixture' })
-  expect((await execute(first, 'tabs', { action: 'list' })).isError).toBe(false)
-  expect(fixture.browsers[0]?.options).toEqual({ cdpUrl: 'ws://127.0.0.1:9222/devtools/browser/fixture' })
 })
 
 it('holds the provider reservation until browser cleanup settles', async () => {
@@ -194,25 +191,22 @@ it('cancels queued work without navigating while an earlier call settles', async
   const settle: PromiseWithResolvers<void> = Promise.withResolvers()
   fixture.navigate = async () => { started.resolve(); await settle.promise }
   await ctx.plugin(Provider, { model: nativeModel, mode: 'launch' })
-  const pending = execute(first, 'navigate', { url: 'https://first.example' })
+  const pending = execute(first, 'navigate', { url: 'https://first.localhost' })
   await started.promise
   const controller = new AbortController()
-  const queued = execute(first, 'navigate', { url: 'https://canceled.example' }, controller.signal)
+  const queued = execute(first, 'navigate', { url: 'https://canceled.localhost' }, controller.signal)
   controller.abort(new Error('Canceled queued navigation'))
   settle.resolve()
   expect((await pending).isError).toBe(false)
   expect((await queued).isError).toBe(true)
-  expect(fixture.browsers[0]?.active.currentURL).toBe('https://first.example')
+  expect(fixture.browsers[0]?.active.currentURL).toBe('https://first.localhost')
 })
 
 it.each([
   { model: nativeModel, mode: 'attach' },
-  { model: nativeModel, mode: 'attach', cdpEndpoint: 'invalid endpoint' },
-  { model: nativeModel, mode: 'attach', cdpEndpoint: 'file:///tmp/browser' },
-  { model: nativeModel, mode: 'launch', cdpEndpoint: 'http://localhost:9222' },
-  { model: nativeModel, mode: 'attach', cdpEndpoint: 'http://localhost:9222', executablePath: '/chrome' },
-] satisfies Provider.Config[])('rejects inconsistent connection configuration %j before acquiring a browser', async (config) => {
-  await expect(ctx.plugin(Provider, config)).rejects.toThrow()
+  { model: nativeModel, mode: 'attach', cdpEndpoint: 'http://localhost:9222' },
+])('cannot attach to a browser Cortex did not launch %j', async (config) => {
+  await expect(ctx.plugin(Provider, config as never)).rejects.toThrow()
   expect(fixture.browsers).toEqual([])
 })
 
@@ -222,7 +216,7 @@ it.each(['cancel', 'dispose'] as const)('drains native inference before completi
   const closeStarted: PromiseWithResolvers<void> = Promise.withResolvers()
   fixture.inference = async () => { started.resolve(); await release.promise }
   fixture.stagehandClose = () => { closeStarted.resolve() }
-  const provider = ctx.plugin(Provider, { model: nativeModel, mode: 'attach', cdpEndpoint: 'http://fixture' })
+  const provider = ctx.plugin(Provider, { model: nativeModel, mode: 'launch' })
   await provider
   const controller = new AbortController()
   const operation = execute(first, 'extract', { instruction: 'Read the heading' }, controller.signal)
@@ -236,14 +230,13 @@ it.each(['cancel', 'dispose'] as const)('drains native inference before completi
     await closeStarted.promise
     expect(operationSettled).toBe(false)
     expect(ctx.browserUse.providerName).toBe('stagehand-native')
-    expect((await execute(second, 'tabs', { action: 'list' })).isError).toBe(true)
   } finally {
     release.resolve()
     await disposal
     expect((await operation).isError).toBe(true)
   }
   expect(fixture.browsers[0]?.stagehandClosed).toBe(true)
-  expect(fixture.browsers[0]?.closed).toBe(false)
+  expect(fixture.browsers[0]?.closed).toBe(reason === 'dispose')
 })
 
 it.each([
@@ -253,12 +246,12 @@ it.each([
   expect(() => Provider.Config({ model: nativeModel, mode: 'launch', ...settings })).toThrow()
 })
 
-it('releases an attachment whose initialization completes after provider disposal begins', async () => {
+it('releases a connection whose initialization completes after provider disposal begins', async () => {
   const started: PromiseWithResolvers<void> = Promise.withResolvers()
   const release: PromiseWithResolvers<void> = Promise.withResolvers()
   const aborted: PromiseWithResolvers<void> = Promise.withResolvers()
   fixture.create = async () => { started.resolve(); await release.promise }
-  const provider = ctx.plugin(Provider, { model: nativeModel, mode: 'attach', cdpEndpoint: 'http://fixture' })
+  const provider = ctx.plugin(Provider, { model: nativeModel, mode: 'launch' })
   await provider
   const operation = execute(first, 'tabs', { action: 'list' })
   await started.promise
@@ -270,7 +263,7 @@ it('releases an attachment whose initialization completes after provider disposa
     expect((await operation).isError).toBe(true)
     await closing
     expect(fixture.browsers[0]?.stagehandClosed).toBe(true)
-    expect(fixture.browsers[0]?.closed).toBe(false)
+    expect(fixture.browsers[0]?.closed).toBe(true)
   } finally {
     release.resolve()
     await closing
@@ -337,7 +330,7 @@ it('reconnects after cancellation while preserving the owned browser and its tab
   const stopped: PromiseWithResolvers<void> = Promise.withResolvers()
   fixture.screenshot = async () => { entered.resolve(); await stopped.promise }
   await ctx.plugin(Provider, { model: nativeModel, mode: 'launch' })
-  await execute(first, 'navigate', { url: 'https://kept.example/' })
+  await execute(first, 'navigate', { url: 'https://kept.localhost/' })
   const controller = new AbortController()
   const screenshot = execute(first, 'screenshot', {}, controller.signal)
   await entered.promise
@@ -349,7 +342,7 @@ it('reconnects after cancellation while preserving the owned browser and its tab
     expect(fixture.browsers[0]?.closed).toBe(false)
     const tabs = await execute(first, 'tabs', { action: 'list' })
     expect(tabs.isError).toBe(false)
-    expect(JSON.stringify(tabs.content)).toContain('https://kept.example/')
+    expect(JSON.stringify(tabs.content)).toContain('https://kept.localhost/')
     expect(fixture.browsers).toHaveLength(1)
   } finally {
     stopped.resolve()
@@ -375,14 +368,14 @@ it('forwards explicit native model headers without changing the Session model', 
   expect(first.options).toMatchObject({ provider: 'fixture', model: 'structured' })
 })
 
-it.each(['launch', 'attach'] as const)('releases an undrained extension only after owned Chromium has stopped (%s)', async (mode) => {
+it('releases an undrained extension only after owned Chromium has stopped', async () => {
   acquisition.closeError = new StagehandDrainError('Extension request did not drain')
-  const provider = ctx.plugin(Provider, { model: nativeModel, mode, ...mode === 'attach' ? { cdpEndpoint: 'http://fixture' } : {} })
+  const provider = ctx.plugin(Provider, { model: nativeModel, mode: 'launch' })
   await provider
   await execute(first, 'tabs', { action: 'list' })
   await provider.dispose()
-  expect(fixture.browsers[0]?.closed).toBe(mode === 'launch')
-  expect(ctx.browserUse.providerName).toBe(mode === 'launch' ? undefined : 'stagehand-native')
+  expect(fixture.browsers[0]?.closed).toBe(true)
+  expect(ctx.browserUse.providerName).toBeUndefined()
 })
 
 it('retains ownership when both SDK drainage and owned Chromium cleanup fail', async () => {
@@ -396,12 +389,12 @@ it('retains ownership when both SDK drainage and owned Chromium cleanup fail', a
   expect(ctx.browserUse.providerName).toBe('stagehand-native')
 })
 
-it('blocks reconnection and another owner after canceled native work fails to drain', async () => {
+it('blocks reconnection after canceled native work fails to drain', async () => {
   const entered: PromiseWithResolvers<void> = Promise.withResolvers()
   const release: PromiseWithResolvers<void> = Promise.withResolvers()
   fixture.inference = async () => { entered.resolve(); await release.promise }
   acquisition.closeError = new StagehandDrainError('Extension request did not drain')
-  const provider = ctx.plugin(Provider, { model: nativeModel, mode: 'attach', cdpEndpoint: 'http://fixture' })
+  const provider = ctx.plugin(Provider, { model: nativeModel, mode: 'launch' })
   await provider
   const controller = new AbortController()
   const operation = execute(first, 'extract', { instruction: 'Read the page' }, controller.signal)
@@ -413,9 +406,8 @@ it('blocks reconnection and another owner after canceled native work fails to dr
   }
   expect((await operation).isError).toBe(true)
   expect((await execute(first, 'tabs', { action: 'list' })).isError).toBe(true)
-  expect((await execute(second, 'tabs', { action: 'list' })).isError).toBe(true)
   expect(fixture.browsers).toHaveLength(1)
   await provider.dispose()
-  expect(fixture.browsers[0]?.closed).toBe(false)
-  expect(ctx.browserUse.providerName).toBe('stagehand-native')
+  expect(fixture.browsers[0]?.closed).toBe(true)
+  expect(ctx.browserUse.providerName).toBeUndefined()
 })

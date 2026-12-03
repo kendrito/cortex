@@ -34,4 +34,4 @@ folder inside `handoff/` here. `%USERPROFILE%` and `<work>` stand for that machi
 - **Static checks are green:** builds, host and client typecheck, about 1,750 AIDLC unit tests plus the other suites, the generator checks, and the privacy and branding grep gates. The details are in `cortex-next/build/reports/INT-handoff-a2.md`.
 - **Reviews:** three rounds of an eight-lens code, architecture and UI review fixed about 400 findings. The round 3 fixes were checked by builds and unit tests only, not by a further review.
 - **Live scenarios:** 12 of 19 ran on earlier trees and none was accepted; 7 never ran. See STATUS.md.
-- **Secrets:** no secrets or personal configuration are included. The model key comes from the `OPENROUTER_API_KEY` environment variable at run time.
+- **Secrets:** no secrets or personal configuration are included. The model key comes from the `RIG_MODEL_API_KEY` environment variable at run time.

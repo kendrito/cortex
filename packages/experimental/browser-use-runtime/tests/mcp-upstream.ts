@@ -1,7 +1,6 @@
 /** Real upstream MCP browser checks against private loopback pages and disposable Chromium. */
-import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,42 +18,35 @@ import Sessions, { SessionId } from '@cortex/session'
 import Agents from '@cortex/agent'
 import AgentLoop from '@cortex/agent-loop'
 import Projections from '@cortex/session-projection'
-import { expect, vi } from 'vitest'
+import { expect } from 'vitest'
 import type { BrowserMcpConfig } from '../src/mcp.ts'
 
 export async function verifyMcpBrowser(
   provider: Pick<Plugin.Object<BrowserMcpConfig>, 'apply'>,
   namespace: string,
   navigate: { name: string; arguments(url: string): Record<string, unknown> },
-  mode: 'launch' | 'attach',
+  evaluate: { name: string; arguments(script: string): Record<string, unknown> },
 ): Promise<void> {
   const executable = process.env.CORTEX_BROWSER_EXECUTABLE!
   const root = await mkdtemp(join(tmpdir(), 'cortex-browser-upstream-'))
   const observed = new Set<string>()
   const server = createServer((request, response) => {
     observed.add(request.url!)
-    response.writeHead(200, { 'Content-Type': 'text/html' })
+    if (request.url === '/redirect') {
+      response.writeHead(302, { Location: 'http://1.1.1.1/' }).end()
+      return
+    }
+    response.writeHead(200, { 'Content-Type': 'text/html', 'Access-Control-Allow-Origin': '*' })
     response.end('<!doctype html><title>CORTEX browser fixture</title><h1>Browser integration works</h1>')
   })
   const ctx = new Context()
-  let external: ReturnType<typeof spawn> | undefined
-  let exited: Promise<unknown> | undefined
   try {
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
     const address = server.address()
     if (address === null || typeof address === 'string') throw new Error('Fixture has no TCP listener')
-    const url = `http://127.0.0.1:${address.port}/${namespace}-${mode}`
-    let browserConfig: BrowserMcpConfig = { mode: 'launch', headless: true, executablePath: executable }
-    if (mode === 'attach') {
-      const profile = join(root, 'external-profile')
-      external = spawn(executable, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' })
-      exited = once(external, 'exit')
-      const portFile = join(profile, 'DevToolsActivePort')
-      let port: string | undefined
-      await vi.waitFor(async () => { port = (await readFile(portFile, 'utf8')).split('\n')[0]; expect(Number(port)).toBeGreaterThan(0) }, { timeout: 20000 })
-      browserConfig = { mode: 'attach', endpoint: `http://127.0.0.1:${port}` }
-    }
+    const url = `http://127.0.0.1:${address.port}/${namespace}`
+    const browserConfig: BrowserMcpConfig = { mode: 'launch', headless: true, executablePath: executable }
     const modules = new Map<string, unknown>([
       ['browserUse', BrowserUse], ['prompt', SystemPrompt], ['tools', Tools], ['llm', Llm],
       ['sessions', Sessions], ['agents', Agents], ['loop', AgentLoop], ['projections', Projections], ['browser', provider],
@@ -81,20 +73,27 @@ export async function verifyMcpBrowser(
     expect(schemas.every(tool => tool.name.startsWith(`mcp__${namespace}__`))).toBe(true)
     const result = await ctx.tools.execute({ agent: owner.agent, name: `mcp__${namespace}__${navigate.name}`, arguments: navigate.arguments(url), callId: ToolCallId('navigate'), signal: new AbortController().signal })
     expect(result.isError, JSON.stringify(result.content)).toBe(false)
-    expect(observed.has(`/${namespace}-${mode}`)).toBe(true)
+    expect(observed.has(`/${namespace}`)).toBe(true)
     expect(result.content.length).toBeGreaterThan(0)
+    const call = (name: string, args: Record<string, unknown>) => ctx.tools.execute({ agent: owner.agent, name: `mcp__${namespace}__${name}`, arguments: args, callId: ToolCallId(name), signal: new AbortController().signal })
+    for (const address of ['https://8.8.8.8/', 'https://www.google.com/search?q=cortex', 'https://duckduckgo.com/?q=cortex', 'example.com']) {
+      const refused = await call(navigate.name, navigate.arguments(address))
+      expect(refused.isError).toBe(true)
+      expect(JSON.stringify(refused.content)).toContain('Blocked by Cortex')
+    }
+    // A redirect and a page script never pass a tool argument: only the filter stops them.
+    await call(navigate.name, navigate.arguments(`http://127.0.0.1:${address.port}/redirect`))
+    const script = await call(evaluate.name, evaluate.arguments(`async () => {
+      try { return 'reached ' + (await fetch('https://1.1.1.1/', { mode: 'no-cors' })).type } catch (error) { return 'stopped ' + error }
+    }`))
+    const internal = await call(evaluate.name, evaluate.arguments(`async () => (await fetch('http://127.0.0.1:${address.port}/script')).status`))
+    expect(JSON.stringify([script.content, internal.content])).toMatch(/stopped TypeError/)
+    expect(observed.has('/redirect')).toBe(true)
+    expect(observed.has('/script')).toBe(true)
     await owner.dispose()
     expect(ctx.tools.schemas(owner.agent)).toEqual([])
-    if (browserConfig.mode === 'attach') {
-      expect(external?.exitCode).toBeNull()
-      const response = await fetch(`${browserConfig.endpoint}/json/list`)
-      const pages = await response.json() as { url: string }[]
-      expect(pages.some(page => page.url === url)).toBe(true)
-    }
   } finally {
     await ctx.fiber.dispose()
-    if (external !== undefined && external.exitCode === null) external.kill('SIGTERM')
-    if (exited !== undefined) await exited
     server.closeAllConnections()
     await new Promise<void>((resolve, reject) => {
       server.close((error) => {

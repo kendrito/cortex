@@ -20,7 +20,7 @@ function mount(initial: Partial<TestySnapshot> = {}) {
   const store = createTestyViewStore().create()
   store.actions.open('test-one', document, 'original-revision')
   let snapshot: TestySnapshot = {
-    status: { supported: true, connected: true, workspace: 'C:\\Testy', model: { provider: 'openrouter', model: 'Current model' }, activeRuns: 0, revision: 0 },
+    status: { supported: true, connected: true, workspace: 'C:\\Testy', model: { provider: 'local', model: 'Current model' }, activeRuns: 0, revision: 0 },
     tools: [], apps: [{ pid: 42, title: 'Target' }], runs: [], runTotal: initial.runs?.length ?? 0, nextRunOffset: null, tasks: [], loading: false, loaded: true, error: null,
     tests: [{ testId: 'test-one', name: document.name, intent: document.intent, revision: 'original-revision', stepCount: 1 }], ...initial,
   }

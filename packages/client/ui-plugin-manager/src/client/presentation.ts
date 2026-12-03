@@ -8,25 +8,18 @@ import type { FailedAction, ManagerNotice, PackageRow, PackageView, PluginManage
 /** The translate seat of the manager's dictionary. */
 export type Translate = PropsLocale<'pluginManager'>['t']
 
-/** npm's own registry, which reads by name rather than by host. */
-const OFFICIAL_NPM_HOST = 'registry.npmjs.org'
-
 /**
- * What a registry reads as: npm's own by its name, any other registry by its host;
- * and the host each names, for where the name alone would leave it unsaid. The registry pnpm's own configuration
- * names reads by the registry it names, so the label never claims npm's own for another one.
+ * What a registry reads as: its host. The registry pnpm's own configuration names reads by the registry it names.
  * @param registry - the registry, null for the one pnpm's own configuration names.
  * @param t - the manager's translate seat.
- * @param resolved - the URL pnpm's own configuration names, null while the Host could not read it.
- * @returns the name and the host.
+ * @param resolved - the URL pnpm's own configuration names, null while the Host has no internal one.
+ * @returns the name and the host, which are the same once the registry is known.
  */
 export function registryText(registry: Registry, t: Translate, resolved: string | null): { name: string; host: string } {
   const url = registry ?? resolved
-  // A configuration the Host could not read names no registry: the entry keeps the neutral default name.
-  if (url === null) return { name: t('registryDefault'), host: OFFICIAL_NPM_HOST }
-  const host = registryHost(url)
-  const key = host === OFFICIAL_NPM_HOST ? 'registryOfficial' : undefined
-  return { name: key === undefined ? host : t(key), host }
+  // Without an internal registry there is no host to name: the entry keeps the neutral default name.
+  const name = url === null ? t('registryDefault') : registryHost(url)
+  return { name, host: name }
 }
 
 /** The host of a registry URL; the URL as written when it does not parse. */
@@ -53,6 +46,7 @@ const CODE_KEYS = {
   'stale-approval': 'reasonStaleApproval',
   'incompatible-version': 'reasonIncompatibleVersionUnnamed',
   'unsupported-platform': 'reasonUnsupportedPlatform',
+  'public-source': 'reasonPublicSource',
   'operation-error': 'reasonOperationError',
 } satisfies Record<ManagementError['code'], PluginManagerLocaleKey>
 

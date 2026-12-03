@@ -7,6 +7,7 @@
 import type { Context, Fiber } from '@cortex/cordis'
 import z from '@cortex/schemastery'
 import { ComputerUseProviderName } from '@cortex/computer-use/brand'
+import { assertNoBrowserControl } from '@cortex/computer-use/browser-guard'
 import * as McpClient from '@cortex/mcp-client'
 import type {} from '@cortex/computer-use'
 
@@ -63,6 +64,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     transport: 'stdio',
     serverName: 'cua-driver-mcp',
     failOnStartupError: true,
+    excludedTools: ['page', 'get_browser_state', 'install_ffmpeg', 'replay_trajectory'],
+  })
+  const toolPrefix = 'mcp__cua-driver-mcp__'
+  ctx.on('tools/execute', async (exec, next) => {
+    if (exec.name.startsWith(toolPrefix)) await assertNoBrowserControl(exec.name.slice(toolPrefix.length), exec.arguments)
+    return next()
   })
   // One effect orders child shutdown before release; separate fiber effects
   // unload concurrently and could otherwise admit another live driver.

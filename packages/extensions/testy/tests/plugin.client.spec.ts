@@ -19,7 +19,7 @@ describe('Testy browser plugin lifecycle', () => {
     ctx.provide('uiWorkspace', { currentSessionId: () => sessionId } as never)
     const status = vi.fn(async () => failures.current ? { ok: false, error: failures.current } : ({ ok: true, value: {
       supported: true, connected: true, workspace: 'C:\\Testy',
-      model: { provider: 'openrouter', model: 'chosen-model' }, activeRuns: 0, revision: 1,
+      model: { provider: 'local', model: 'chosen-model' }, activeRuns: 0, revision: 1,
     } }))
     const call = vi.fn(async (name: string) => failures.current ? { ok: false, error: failures.current } : ({ ok: true, value: {
       content: [], structuredContent:

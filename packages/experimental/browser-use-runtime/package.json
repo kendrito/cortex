@@ -20,6 +20,10 @@
     },
     "./src/*": "./src/*",
     "./package.json": "./package.json",
+    "./network": {
+      "types": "./lib/types/network.d.ts",
+      "default": "./lib/types/network.js"
+    },
     "./mcp": {
       "types": "./lib/types/mcp.d.ts",
       "default": "./lib/types/mcp.js"
@@ -41,6 +45,7 @@
     "@cortex/system-prompt": "workspace:*"
   },
   "dependencies": {
+    "@cortex/http-proxy": "workspace:*",
     "@cortex/schemastery": "workspace:~"
   },
   "devDependencies": {

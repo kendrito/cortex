@@ -22,7 +22,7 @@ Cortex is a privacy-first agent harness: a fork of DeepSeek Harness on the Cordi
 
 The pane must look and act exactly like the final mockup, `cortex-next\design\final\mockup.html` (rules in `cortex-next\design\FINAL-DESIGN.md`). Intended differences are only the rows of `cortex-next\parity\DEVIATIONS.md`.
 
-The live tests run on a small, cheap model on purpose (DeepSeek V4.1 Flash 1017 through OpenRouter). Cortex has to steer and recover that model. A model mistake that Cortex did not prevent or recover from counts as a product bug.
+The live tests run on a small, cheap model on purpose (DeepSeek V4.1 Flash 1017 through the test model gateway). Cortex has to steer and recover that model. A model mistake that Cortex did not prevent or recover from counts as a product bug.
 
 ## 3. Architecture in brief
 

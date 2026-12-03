@@ -22,6 +22,8 @@ it('offers approval for blocked install scripts and installs once they are allow
       const policyPath = join(profile, 'pnpm-workspace.yaml')
       // Node stands in for pnpm: `view` answers the check, and `add` first leaves the script undecided in the
       // profile policy the way pnpm 11 does and fails; once the policy allows it, the same `add` installs the package.
+      // The registry pnpm's own configuration names is on the internal network.
+      await writeFile(join(profile, 'config'), 'console.log("http://127.0.0.1:9/")')
       await writeFile(join(profile, 'view'), 'console.log(JSON.stringify({ name: "native-package", version: "1.0.0", cortex: { bundle: { patch: "./cordis.patch.yml" } } }))\n')
       await writeFile(join(profile, 'add'), `
         import('node:fs').then(fs => {

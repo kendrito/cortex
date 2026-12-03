@@ -48,7 +48,7 @@ export async function createInstalledUpdateRun(
   const run: InstalledUpdateRun = {
     schemaVersion: 1, id, root, createdAt: new Date().toISOString(), source, versions,
     appId: `com.cortex.desktop.qualification.q${id}`, productName: `CORTEX Update Test ${id}`,
-    environment: 'test', origin: 'https://download-test.deepseek.com', bucket: 'bj-toc-download-test-1320056602',
+    environment: 'test', origin: 'https://updates-test.invalid', bucket: 'cortex-update-test-1250000000',
     feedKey: `cortex-desk/feeds/qualification/${id}/win-x64/nightly.yml`,
     binPrefix: `cortex-desk/bin/qualification/${id}/win-x64`,
   }
@@ -75,7 +75,7 @@ export async function readInstalledUpdateRun(path: string): Promise<InstalledUpd
   const row = value as Record<string, unknown>
   if (row.schemaVersion !== 1 || typeof row.id !== 'string' || !/^[a-f0-9]{24}$/u.test(row.id)
     || row.root !== resolve(dirname(path)) || row.environment !== 'test'
-    || row.origin !== 'https://download-test.deepseek.com' || row.bucket !== 'bj-toc-download-test-1320056602'
+    || row.origin !== 'https://updates-test.invalid' || row.bucket !== 'cortex-update-test-1250000000'
     || row.appId !== `com.cortex.desktop.qualification.q${row.id}` || row.productName !== `CORTEX Update Test ${row.id}`
     || row.feedKey !== `cortex-desk/feeds/qualification/${row.id}/win-x64/nightly.yml`
     || row.binPrefix !== `cortex-desk/bin/qualification/${row.id}/win-x64`

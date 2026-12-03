@@ -36,7 +36,7 @@ function makeCore() {
   return { core, curateMemories };
 }
 
-const route = { provider: "openrouter", model: "openai/gpt-test" };
+const route = { provider: "local", model: "openai/gpt-test" };
 
 function makeBridge(core: MemoryCore, mode: CaptureMode, routes: string[] = [], maxWaitMs = 60_000) {
   let now = 1_000;
@@ -106,7 +106,7 @@ describe("selective capture in the Cortex bridge", () => {
     ]);
     expect(input.exchange[0]).toMatchObject({ agentText: "answer 1", toolNames: ["glob"] });
     expect(input.minImportance).toBe(3);
-    expect(routes).toContain("openrouter/openai/gpt-test");
+    expect(routes).toContain("local/openai/gpt-test");
     expect(core.onTurnEnd).not.toHaveBeenCalled();
     expect(core.prepareTurn).not.toHaveBeenCalled();
     expect(core.recordToolOutcome).not.toHaveBeenCalled();

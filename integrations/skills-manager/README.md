@@ -8,13 +8,11 @@
 
 # DSH Skills Manager
 
-  **Manage local and project skills, install from GitHub, preview updates and restore backups**
+  **Manage local and project skills, and restore backups**
 
   [简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Apache-2.0](LICENSE)
 
   [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-  [![npm package](https://img.shields.io/npm/v/%40michengai%2Fdsh-skills-manager.svg?label=npm%20package)](https://www.npmjs.com/package/@michengai/dsh-skills-manager)
-  [![npm downloads](https://img.shields.io/npm/dt/%40michengai%2Fdsh-skills-manager.svg?label=npm%20downloads)](https://www.npmjs.com/package/@michengai/dsh-skills-manager)
   [![DSH Web Plugin](https://img.shields.io/badge/DSH%20Web-Plugin-0f766e.svg)](https://github.com/MichengAI/dsh-skills-manager)
   [![DSH supported through 0.2.0-rc.2](https://img.shields.io/badge/DSH-up%20to%200.2.0--rc.2-2563eb.svg)](#installation)
 </div>
@@ -32,7 +30,7 @@ Bring skills from your computer and projects into DSH without switching between 
 - **Global and project skills**: the project tab follows the current session, with project copies taking priority over global copies.
 - **Reuse existing skills**: supports Codex, Claude Code, Copilot, and other agents without modifying their source files when toggled.
 - **Create and import**: create a skill or import ZIP archives, folders, and `SKILL.md` files into global DSH.
-- **Skill repositories**: discover public GitHub skills, install without overwriting local files, review updates and restore backups.
+- **Skill repositories**: in Cortex, downloading from public GitHub repositories is blocked; skills installed earlier can still be reviewed, restored, and removed.
 - **Recover deleted skills**: DSH skills go to Trash first, so accidental deletions can be restored.
 
 - **Source tracking and updates**: distinguish local and repository skills, preview file changes, protect local edits, and confirm backup, update or rollback.
@@ -53,7 +51,7 @@ Skill repositories:
 
 Requires a working DeepSeek Harness installation. The commands below use the `web` profile; replace it with yours if needed.
 
-Supported plugin installation sources are the npm registry, a locally built `.tgz` package, and GitHub. GitHub and npm both include a ready-to-run `lib`. After changing source, run the build before committing.
+This plugin is built into Cortex; it is not installed from a registry.
 
 ### Ask an agent to install it
 
@@ -68,7 +66,6 @@ Install the latest @michengai/dsh-skills-manager into my DSH web profile using t
 ```powershell
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
-dsh plugin --profile web add @michengai/dsh-skills-manager@latest --registry=https://registry.npmjs.org/
 ```
 
 Restart DSH, refresh the page, and open **Settings → Skills**. To update, select **Check for updates** or run the installation command again.
@@ -83,7 +80,6 @@ Restart DSH, refresh the page, and open **Settings → Skills**. To update, sele
 | Read its contents | Select **View details** for the skill body and source information. |
 | Enable or disable | Toggle the skill switch. This affects DSH without editing source files. |
 | Add a skill | Select **Create skill** or **Import into global DSH**. |
-| Install from a repository | Open **Repositories → Add repository**, enter a public GitHub URL, scan, click **Install**, choose **DSH skills** or **Shared Agent**, check its actual path, and confirm. |
 | Uninstall a repository skill | Click the red **Uninstall** button and confirm. The installed folder and local edits move to **Trash**, and **Install** becomes available again. |
 | Update repository skills | Select **Refresh & check updates**, then **Review update** to inspect changes and confirm backup and update. |
 | Roll back an update | Select **Restore previous version** for a skill with a backup, preview and confirm. |

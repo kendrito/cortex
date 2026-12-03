@@ -58,12 +58,12 @@
   "dependencies": {
     "@cortex/app-boot": "workspace:*",
     "@cortex/atomic-write": "workspace:*",
+    "@cortex/http-proxy": "workspace:*",
     "@cortex/schemastery": "workspace:~",
     "execa": "^10.0.0",
     "yaml": "^2.9.0",
     "zod": "^4.4.3",
-    "@cortex/util-values": "workspace:*",
-    "hosted-git-info": "^9.0.3"
+    "@cortex/util-values": "workspace:*"
   },
   "peerDependencies": {
     "@cortex/cordis": "workspace:~",
@@ -104,7 +104,6 @@
     "@cortex/session": "workspace:*",
     "@cortex/session-projection": "workspace:*",
     "@cortex/sandbox": "workspace:*",
-    "@cortex/user-approval": "workspace:*",
-    "@types/hosted-git-info": "^3.0.5"
+    "@cortex/user-approval": "workspace:*"
   }
 }

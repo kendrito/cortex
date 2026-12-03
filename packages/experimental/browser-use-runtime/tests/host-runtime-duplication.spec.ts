@@ -80,7 +80,7 @@ it('keeps every Agent browser tool in that Agent scope under the shipped layout'
     inject: ['browserUse', 'agents', 'tools', 'systemPrompt'],
     apply(provider: Context) {
       mountSessionMcp(provider, {
-        name: 'browser-fixture', exclusive: false, command: process.execPath, args: [FIXTURE, root],
+        name: 'browser-fixture', exclusive: false, command: process.execPath, args: [FIXTURE, root], network: () => [],
       })
     },
   })

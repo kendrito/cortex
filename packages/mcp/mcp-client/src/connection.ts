@@ -187,6 +187,7 @@ export function startConnection(ctx: Context, config: Config, policy: ResolvedRe
         disposers = await syncTools(record.wire.client, ctx, {
           serverName: config.serverName,
           toolCallTimeoutMs: config.toolCallTimeoutMs,
+          ...config.excludedTools === undefined ? {} : { excludedTools: config.excludedTools },
           signal,
           ...config.expandTemplates ? { redact: (text: string) => binding.redact(text) } : {},
         }, disposers, () => isCurrent(record))

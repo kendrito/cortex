@@ -54,8 +54,8 @@ L5 notes (from `cortex-next\build\TOOLCHAIN.md`): both tool folders must be on P
 
 ### 1.2 Model route and key
 
-- Route: OpenRouter, model `deepseek/deepseek-v4.1-flash-1017`, reasoning effort low. The route is the `model` block of `aidlc-rig\lanes.json` (`providerId`, `displayName`, `baseURL`, `apiKeyEnv`, `id`, `secondId`; RIG.md Requirements, "Another route to the same model"); `start.ps1` renders it into each lane home through `aidlc-rig\config\cordis.patch.yml`. L12 also uses the second model `deepseek/deepseek-v4.1-flash` (`secondId`). To reach the same model through another gateway, change that block only.
-- Key: set the environment variable named by `model.apiKeyEnv` (`OPENROUTER_API_KEY` as shipped) in the shell that starts the rig (`$env:OPENROUTER_API_KEY = "..."`). L8, L10, L11 and the manual checklist of section 5 need no key (`start.ps1 -NoModel`; the scenarios set it themselves). It is never written to disk by the rig or the product; do not put it in a file, a report or a screenshot.
+- Route: the test model gateway, model `deepseek/deepseek-v4.1-flash-1017`, reasoning effort low. The route is the `model` block of `aidlc-rig\lanes.json` (`providerId`, `displayName`, `baseURL`, `apiKeyEnv`, `id`, `secondId`; RIG.md Requirements, "Another route to the same model"); `start.ps1` renders it into each lane home through `aidlc-rig\config\cordis.patch.yml`. L12 also uses the second model `deepseek/deepseek-v4.1-flash` (`secondId`). To reach the same model through another gateway, change that block only.
+- Key: set the environment variable named by `model.apiKeyEnv` (`RIG_MODEL_API_KEY` as shipped) in the shell that starts the rig (`$env:RIG_MODEL_API_KEY = "..."`). L8, L10, L11 and the manual checklist of section 5 need no key (`start.ps1 -NoModel`; the scenarios set it themselves). It is never written to disk by the rig or the product; do not put it in a file, a report or a screenshot.
 - This model is small and cheap and sometimes gets things wrong. That is on purpose: Cortex must steer and recover it. Never swap in a stronger model to get a pass.
 
 ### 1.3 One-time rig setup on a new machine
@@ -63,7 +63,7 @@ L5 notes (from `cortex-next\build\TOOLCHAIN.md`): both tool folders must be on P
 1. Nothing to edit when `cortex\` and `cortex-next\` sit beside `aidlc-rig\` (`lanes.json` ships with relative folders and no machine path). Otherwise set `RIG_CORTEX` to the checkout. `RIG_WORKSPACES` and `RIG_LOCK_DIR` are optional (defaults: `<temp folder>\cortex-rig`, which is outside the rig and the checkout on purpose, and `aidlc-rig\locks`). Delete any `logs\lane.json` (at the rig root and under `lanes\<n>\logs\`) that came with the copy: it names the first machine's folders.
 2. Install and build the tree (1.4).
 3. Run the rig's own tests: `cd <work>\aidlc-rig; node --test test/*.test.mjs` (23 test files, 305 tests on the final tree, all green in the build check; no network).
-4. Proof run (about 2 minutes, one short model turn): RIG.md "Quick start", "Proof run by hand". It must answer "RIG OK", and `python sessionlog.py` must show model `deepseek/deepseek-v4.1-flash-1017`, provider `openrouter`.
+4. Proof run (about 2 minutes, one short model turn): RIG.md "Quick start", "Proof run by hand". It must answer "RIG OK", and `python sessionlog.py` must show model `deepseek/deepseek-v4.1-flash-1017`, provider `model-gateway`.
 
 ### 1.4 Building the tree (RIG.md "Rebuilding", `cortex\docs\development.md`)
 

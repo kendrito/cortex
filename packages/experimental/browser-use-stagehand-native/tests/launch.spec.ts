@@ -16,6 +16,7 @@ vi.mock('@puppeteer/browsers', () => ({
 }))
 
 const config: NativeBrowserConfig = { model: nativeModel, mode: 'launch', headless: true, operationTimeoutMs: 5000, shutdownGraceMs: 50 }
+const PROXY = 'http://127.0.0.1:1'
 const profiles: string[] = []
 beforeEach(() => { state.launch.mockReset(); state.path.mockClear() })
 afterEach(async () => {
@@ -42,7 +43,7 @@ it.each([true, false])('launches with scrubbed environment and owns the profile 
   vi.stubEnv('CORTEX_FIXTURE_ID', 'fixture-identity')
   vi.stubEnv('BROWSER_LAUNCH_PUBLIC', 'visible')
   const fake = processFixture()
-  const opening = launchChromium({ ...config, headless, ...headless ? {} : { executablePath: '/custom/chrome' } }, new AbortController().signal)
+  const opening = launchChromium({ ...config, headless, ...headless ? {} : { executablePath: '/custom/chrome' } }, PROXY, new AbortController().signal)
   await fake.started.promise
   fake.ready.resolve('ws://127.0.0.1:1234/devtools/browser/fixture')
   const browser = await opening
@@ -50,6 +51,7 @@ it.each([true, false])('launches with scrubbed environment and owns the profile 
   expect(options.executablePath).toBe(headless ? '/fixture/chrome' : '/custom/chrome')
   expect(options.args.includes('--headless=new')).toBe(headless)
   expect(options.args).toContain('--remote-debugging-port=0')
+  expect(options.args).toEqual(expect.arrayContaining([`--proxy-server=${PROXY}`, '--proxy-bypass-list=<-loopback>']))
   expect(options.env.BROWSER_LAUNCH_PUBLIC).toBe('visible')
   expect(options.env.BROWSER_LAUNCH_API_TOKEN).toBeUndefined()
   expect(options.env.CORTEX_FIXTURE_ID).toBeUndefined()
@@ -63,7 +65,7 @@ it('cancels after spawn and waits for close before removing the profile', async 
   const fake = processFixture()
   fake.kill.mockImplementation(() => { fake.killed.resolve(undefined) })
   const controller = new AbortController()
-  const opening = launchChromium(config, controller.signal)
+  const opening = launchChromium(config, PROXY, controller.signal)
   const canceled = expect(opening).rejects.toThrow('Stop acquisition')
   await fake.started.promise
   controller.abort(new Error('Stop acquisition'))
@@ -77,7 +79,7 @@ it('cancels after spawn and waits for close before removing the profile', async 
 
 it('cleans up before reporting a CDP readiness failure', async () => {
   const fake = processFixture()
-  const opening = launchChromium(config, new AbortController().signal)
+  const opening = launchChromium(config, PROXY, new AbortController().signal)
   const failed = expect(opening).rejects.toThrow('No debugging endpoint')
   await fake.started.promise
   fake.ready.reject(new Error('No debugging endpoint'))
@@ -90,13 +92,13 @@ it('removes the profile when construction fails before returning a process', asy
   processFixture()
   const capture = state.launch.getMockImplementation()!
   state.launch.mockImplementation((options) => { capture(options); throw new Error('Cannot spawn browser') })
-  await expect(launchChromium(config, new AbortController().signal)).rejects.toThrow('Cannot spawn browser')
+  await expect(launchChromium(config, PROXY, new AbortController().signal)).rejects.toThrow('Cannot spawn browser')
   await expect(access(profiles[0]!)).rejects.toThrow()
 })
 
 it('does not spawn after cancellation during profile acquisition', async () => {
   const controller = new AbortController()
-  const opening = launchChromium(config, controller.signal)
+  const opening = launchChromium(config, PROXY, controller.signal)
   controller.abort(new Error('Canceled before spawn'))
   await expect(opening).rejects.toThrow('Canceled before spawn')
   expect(state.launch).not.toHaveBeenCalled()
@@ -106,7 +108,7 @@ it('preserves cleanup failure when a canceled process cannot be killed', async (
   const fake = processFixture()
   fake.kill.mockImplementation(() => { throw new Error('Kill denied') })
   const controller = new AbortController()
-  const opening = launchChromium(config, controller.signal)
+  const opening = launchChromium(config, PROXY, controller.signal)
   const failed = expect(opening).rejects.toThrow('Kill denied')
   await fake.started.promise
   controller.abort(new Error('Canceled'))

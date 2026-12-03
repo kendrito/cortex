@@ -18,7 +18,7 @@ Bound saved tests expose `verify_saved_assertion(stepId)` for immutable assertio
 
 Ordinary native mouse/keyboard actions use physical pixels relative to the selected window screenshot, not desktop coordinates. Multiple calls or batched actions are rejected before any action from that response executes. Pending safety checks stop the run visibly; the application never acknowledges them automatically.
 
-Set `NativeComputerUse = false` to use OpenAI function tools instead. A configured OpenAI model must support the chosen API capabilities. Direct OpenAI Responses requests have not been run with a direct OpenAI API key. Live GPT testing through OpenRouter uses the separate compatible local-tool protocol.
+Set `NativeComputerUse = false` to use OpenAI function tools instead. A configured OpenAI model must support the chosen API capabilities. Direct OpenAI Responses requests have not been run with a direct OpenAI API key. Live GPT testing through a compatible gateway uses the separate compatible local-tool protocol.
 
 Saved native control interactions additionally require fresh UI Automation runtime identities and acknowledged synchronized input on the intended control. A receipt identifies the actual mouse hit or keyboard focus immediately before input; unrelated overlays and independently actionable nested controls cannot stand in for the saved target. Providers without synchronized-input acknowledgement, snapshots without runtime identities, ambiguous overlapping peers, and dropdown options without proven subtree ownership cannot receive a passing semantic workflow verdict. The report explains this limitation; choose local semantic tools or the opt-in WPF probe in that case. Explicit coordinate steps remain coordinate-based, with independent saved assertions still required. Input guards and receipts cannot establish the behavior of invisible custom-canvas controls that expose no accessibility identity.
 
@@ -39,7 +39,7 @@ For a model without vision, set `SupportsImages = false`. It still receives the 
 
 Provider settings store the endpoint, model name and the **name** of an environment variable containing the API key. They do not store the API key itself. Each request first checks the current user's Windows credential vault for a key saved for that exact endpoint/key-variable slot, then the process environment, then the Windows user environment if absent or blank. Changing the endpoint does not forward a stored vault credential to the new destination. HTTPS is required except for loopback HTTP endpoints. Responses requests disable response storage. The configured model receives the selected application evidence, supplied workflow context, and explicitly enabled project-tool results.
 
-OpenRouter is configured as `Compatible` with `https://openrouter.ai/api/v1/chat/completions`. Both GPT and non-OpenAI models on this connection use Testy's local function tools. It does not enable the native Responses computer protocol. See `OPENROUTER.md` and the separate OpenRouter verification record for the tested model configurations.
+A gateway is configured as `Compatible` with its Chat Completions address. Both GPT and non-OpenAI models on this connection use Testy's local function tools. It does not enable the native Responses computer protocol.
 
 `OfflinePlanner` is explicitly a deterministic command parser, not AI. Offline mode cannot start an AI-directed run. `TestRunner` remains available for explicitly selected deterministic replay.
 

@@ -9,7 +9,7 @@ import { fakeSpawner } from './helpers.js'
 
 const HOST_ENV = {
   Path: 'C:\\Windows;C:\\Python312', SystemRoot: 'C:\\Windows', TEMP: 'C:\\Temp', USERPROFILE: 'C:\\Users\\u', HOME: '/home/u', LANG: 'en_US.UTF-8',
-  OPENROUTER_API_KEY: 'k1', GITHUB_TOKEN: 'k2', AWS_SECRET_ACCESS_KEY: 'k3', NPM_CONFIG__AUTH: 'k4', CORTEX_SESSION_SECRET: 'k5',
+  MODEL_API_KEY: 'k1', GITHUB_TOKEN: 'k2', AWS_SECRET_ACCESS_KEY: 'k3', NPM_CONFIG__AUTH: 'k4', CORTEX_SESSION_SECRET: 'k5',
   PYTHONPATH: 'C:\\evil', PYTHONHOME: 'C:\\evil', PYTHONSTARTUP: 'C:\\evil\\start.py', PYTHONWARNINGS: 'error',
   GIT_DIR: 'C:\\other\\.git', GIT_WORK_TREE: 'C:\\other', GIT_CONFIG_PARAMETERS: "'core.hooksPath=x'",
   NODE_OPTIONS: '--require x', ELECTRON_RUN_AS_NODE: '1', AIDLC_KIT: 'C:\\k', SOMETHING_ELSE: 'x', EMPTY: undefined,
@@ -33,7 +33,7 @@ test('processEnv = scrubbed base + kit entries + extras, later names replace ear
   assert.equal(env.Path, undefined, 'the mixed-case Path was replaced, not duplicated')
   assert.equal(env.CI, '1')
   assert.equal(env.PYTHONDONTWRITEBYTECODE, '1')
-  assert.equal(env.OPENROUTER_API_KEY, undefined)
+  assert.equal(env.MODEL_API_KEY, undefined)
   assert.equal(env.PYTHONPATH, undefined)
   assert.equal(env.GIT_DIR, undefined)
 })
@@ -50,7 +50,7 @@ test('kitProcessEnv: the review key and the hardening reach the kit whichever sp
   const base = { ...HOST_ENV }
   const own = kitProcessEnv({ base, ownsBaseEnv: false, workspace: 'C:\\w', hooksDir: 'C:\\k\\.none', platform: 'win32', reviewKey: 'f'.repeat(64) })
   assert.equal(own.env.AIDLC_REVIEW_KEY, 'f'.repeat(64))
-  assert.equal(own.env.OPENROUTER_API_KEY, undefined)
+  assert.equal(own.env.MODEL_API_KEY, undefined)
   assert.equal(own.env.GIT_DIR, undefined)
   assert.equal(own.env.GIT_CONFIG_PARAMETERS, undefined)
   assert.equal(own.env.GIT_CONFIG_VALUE_1, 'C:\\k\\.none')
@@ -58,7 +58,7 @@ test('kitProcessEnv: the review key and the hardening reach the kit whichever sp
   assert.deepEqual(own.unset, [])
   const service = kitProcessEnv({ base, ownsBaseEnv: true, workspace: 'C:\\w', hooksDir: 'C:\\k\\.none', platform: 'win32', reviewKey: 'f'.repeat(64) })
   assert.equal(service.env.AIDLC_REVIEW_KEY, 'f'.repeat(64))
-  assert.equal(service.env.OPENROUTER_API_KEY, undefined, 'the service base is scrubbed by the service; nothing of the host is copied here')
+  assert.equal(service.env.MODEL_API_KEY, undefined, 'the service base is scrubbed by the service; nothing of the host is copied here')
   assert.deepEqual(service.unset.sort(), ['GIT_CONFIG_PARAMETERS', 'GIT_DIR', 'GIT_WORK_TREE'])
   assert.equal(service.env.Path, 'C:\\Windows;C:\\Python312')
 })
@@ -245,7 +245,7 @@ test('subprocess spawner: output the host service cut at the cap is flagged, and
 // Windows the current folder is searched for the libraries of the child).
 test('probeExec: the folder of the host program as cwd, scrubbed base only, a timeout', async () => {
   const spawner = fakeSpawner()
-  const exec = probeExec(spawner, { Path: '/bin', OPENROUTER_API_KEY: 'k' })
+  const exec = probeExec(spawner, { Path: '/bin', MODEL_API_KEY: 'k' })
   const pending = exec(['python', '-c', 'x'], 50)
   const call = await spawner.next()
   assert.deepEqual(call.request.env, { Path: '/bin', PYTHONUTF8: '1' })
@@ -294,7 +294,7 @@ test('subprocess spawner: a bare program is looked up with the environment of th
 
 test('probeExec: the search path of the probe replaces the PATH of the base, for both spawner kinds', async () => {
   const node = fakeSpawner()
-  const pendingNode = probeExec(node, { PATH: '/ws/node_modules/.bin:/bin', OPENROUTER_API_KEY: 'k' })(['python', '-c', 'x'], 50, { name: 'PATH', value: '/bin' })
+  const pendingNode = probeExec(node, { PATH: '/ws/node_modules/.bin:/bin', MODEL_API_KEY: 'k' })(['python', '-c', 'x'], 50, { name: 'PATH', value: '/bin' })
   const nodeCall = await node.next()
   assert.deepEqual(nodeCall.request.env, { PATH: '/bin', PYTHONUTF8: '1' })
   nodeCall.answer({ code: 0, stdout: '3.12.0\n' })

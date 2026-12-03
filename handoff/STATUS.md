@@ -285,7 +285,7 @@ Round 4 files: `cortex-next\build\defects\pass-1-r4.md` to `pass-8-r4.md` (there
 
 ## (e) DeepSeek spend
 
-About 12.6 US dollars were spent on the test key on this machine, across the four runs of 2026-11-14 and 2026-11-15, all on DeepSeek V4.1 Flash 1017 through OpenRouter.
+About 12.6 US dollars were spent on the test key on this machine, across the four runs of 2026-11-14 and 2026-11-15, all on DeepSeek V4.1 Flash 1017 through the test model gateway.
 
 The stop note (`cortex-next\build\HANDOFF-2026-11-15-stop.md`) records about 8.73 dollars left on the account at that moment. The owner ended live testing on this machine regardless. The balance was not checked again for this document.
 

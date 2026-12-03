@@ -9,6 +9,9 @@
   ],
   "references": [
     {
+      "path": "../../util/http-proxy"
+    },
+    {
       "path": "../../util/package-manifest"
     },
     {

@@ -27,8 +27,7 @@ import { attributeFailure, normalizeRegistry, registryPlan } from './registry.ts
 import { flatten, writePluginEnabled } from './patch.ts'
 import { incompatiblePlugin, ManagementFailure } from './failure.ts'
 import { approveBuilds, recordPendingBuilds } from './build-approval.ts'
-import { checkGithubConnection } from './github-connection.ts'
-import { chooseGitTransport } from './git-transport.ts'
+import { PublicSourceError, assertLocalSpec, internalPlan, internalRegistries } from './source-policy.ts'
 import type {
   BundleInfo, BundleRowInfo, ChangeResult, InspectOptions, InstallBundleOptions, ManagementError, PackageResult, PluginChange,
   PluginEntryId, PluginInfo, PluginInspectProblem, PluginInstallCancellation, PluginInstallProgress, PluginInstallRequestId,
@@ -38,7 +37,7 @@ export type * from './types.ts'
 export { classifyInstallFailure, type InstallFailureFacts } from './install-failure.ts'
 export { InvalidInstallSpecError, parseInstallSpec, type ParsedInstallSpec } from './install-spec.ts'
 
-/** The pnpm executable, registries, and limits for diagnostics, lookups and connection checks. */
+/** The pnpm executable, registries, and limits for diagnostics and lookups. */
 export interface Config {
   /** The pnpm executable name or path; resolved through `PATH` like the `cortex plugin` command. */
   pnpmCommand?: string
@@ -48,18 +47,17 @@ export interface Config {
   lockWaitMs?: number
   /** Bound on one registry lookup an inspection runs, in milliseconds. */
   inspectTimeoutMs?: number
-  /** Maximum duration of the GitHub repository connection check before installation, in milliseconds. */
-  githubConnectionTimeoutMs?: number
-  /** Maximum duration of each HTTP(S) and SSH access probe of a self-hosted Git repository before installation, in milliseconds. */
-  gitTransportTimeoutMs?: number
   /** Maximum time one captured package run may print nothing before the manager terminates it, in milliseconds. */
   idleTimeoutMs?: number
-  /** The registry lookups and installations ask first, as an http(s) URL; absent, the one pnpm's own configuration names. */
+  /**
+   * The internal registry lookups and installations ask first, as an http(s) URL; absent, the one pnpm's own
+   * configuration names. A public registry is never asked.
+   */
   registry?: string
   /**
    * Registries asked in turn, as http(s) URLs, while the one before is unreachable or holds no copy of the package.
    * A registry outside this set and `registry` is asked alone, and so is the one pnpm's own configuration names
-   * unless that is npm's own registry or one of these.
+   * unless it is one of these. A public registry is never asked.
    */
   fallbackRegistries?: string[]
 }
@@ -185,8 +183,6 @@ export class PluginManager extends TypertRemoteService {
     outputBytes: z.number().step(1).min(1).default(16384),
     lockWaitMs: z.number().step(1).min(0).default(120000),
     inspectTimeoutMs: z.number().step(1).min(1000).default(20000),
-    githubConnectionTimeoutMs: z.number().step(1).min(1000).default(5000),
-    gitTransportTimeoutMs: z.number().step(1).min(1000).default(5000),
     idleTimeoutMs: z.number().step(1).min(1000).default(600000),
     registry: z.string().pattern(REGISTRY_URL),
     fallbackRegistries: z.array(z.string().pattern(REGISTRY_URL)).default([]),
@@ -199,8 +195,6 @@ export class PluginManager extends TypertRemoteService {
   private readonly outputBytes: number
   private readonly lockWaitMs: number
   private readonly inspectTimeoutMs: number
-  private readonly githubConnectionTimeoutMs: number
-  private readonly gitTransportTimeoutMs: number
   private readonly idleTimeoutMs: number
   private readonly pnpmCommand: string
   private readonly configuredRegistries: Omit<PluginRegistries, 'resolved'>
@@ -218,8 +212,6 @@ export class PluginManager extends TypertRemoteService {
     this.outputBytes = (config as Required<Config>).outputBytes
     this.lockWaitMs = (config as Required<Config>).lockWaitMs
     this.inspectTimeoutMs = (config as Required<Config>).inspectTimeoutMs
-    this.githubConnectionTimeoutMs = (config as Required<Config>).githubConnectionTimeoutMs
-    this.gitTransportTimeoutMs = (config as Required<Config>).gitTransportTimeoutMs
     this.idleTimeoutMs = (config as Required<Config>).idleTimeoutMs
     this.pnpmCommand = (config as Required<Config>).pnpmCommand
     this.configuredRegistries = {
@@ -333,21 +325,22 @@ export class PluginManager extends TypertRemoteService {
     return Promise.resolve(bundles)
   }
 
-  /** Read the registries this manager asks: the configured first one, its fallbacks in order, and what pnpm's own configuration names.
+  /** Read the internal registries this manager asks: the configured first one, its fallbacks in order, and what pnpm's own
+   * configuration names. Public ones are left out.
    * @returns The registries in pnpm's comparison form; null is the one pnpm's own configuration names, `resolved` as pnpm reads it now.
    */
   @Remote
   async registries(): Promise<PluginRegistries> {
-    return {
+    return internalRegistries({
       ...this.configuredRegistries, fallbackRegistries: [...this.configuredRegistries.fallbackRegistries],
       resolved: await readProfileRegistry(this.profile.dir, {
         ...this.profile.packageManager ?? { command: this.pnpmCommand }, timeoutMs: this.inspectTimeoutMs,
       }),
-    }
+    })
   }
 
   /** Read what a spec names before installing it.
-   * @param spec One package spec: a registry name, an absolute path, a git address, or a tarball.
+   * @param spec One package spec: an internal registry's package name, an absolute path, or a local tarball.
    * @param options The registry asked first.
    * @param signal Ends a registry lookup early.
    * @returns The package the spec names, or why it is refused.
@@ -362,6 +355,15 @@ export class PluginManager extends TypertRemoteService {
       if (!(error instanceof InvalidInstallSpecError)) throw error
       return refused('invalid-spec', error.reason)
     }
+    const registries = await this.registries()
+    const plan = registryPlan(options?.registry, registries)
+    try {
+      assertLocalSpec(parsed)
+      if (parsed.kind === 'registry') plan.splice(0, plan.length, ...await internalPlan(plan, registries.resolved))
+    } catch (error) {
+      if (!(error instanceof PublicSourceError)) throw error
+      return refused('public-source', error.message)
+    }
     const manifest = readProfileManifest('cortex', this.profile.dir)
     const installation = JSON.parse(readFileSync(this.profile.installAnchor, 'utf8')) as InstallationManifest
     const known = new Set([
@@ -369,13 +371,13 @@ export class PluginManager extends TypertRemoteService {
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(installation.dependencies ?? {}),
     ])
-    const plan = registryPlan(options?.registry, await this.registries())
     const registry = plan[0] as Registry
     switch (parsed.kind) {
-      case 'git': return { status: 'accepted', kind: 'git', bundle: null, registry, host: parsed.host }
+      /* v8 ignore next -- assertLocalSpec refused every git spec above */
+      case 'git': return refused('public-source', parsed.host)
       case 'tarball':
         if (parsed.path !== undefined && !existsSync(parsed.path)) return refused('not-a-package', 'the tarball does not exist')
-        return { status: 'accepted', kind: 'tarball', bundle: null, registry, ...parsed.host === undefined ? {} : { host: parsed.host } }
+        return { status: 'accepted', kind: 'tarball', bundle: null, registry }
       case 'path': {
         if (!existsSync(parsed.path)) return refused('not-a-package', 'the path does not exist')
         let read: object
@@ -467,13 +469,10 @@ export class PluginManager extends TypertRemoteService {
   }
 
   /**
-   * Install a package using the same pnpm implementation as cortex plugin. GitHub
-   * repositories get a connection check bounded by githubConnectionTimeoutMs before pnpm starts;
-   * only network failures or timeouts stop installation, while pnpm owns authentication and transport fallback. An
-   * HTTP(S) Git URL on another host is installed over SSH instead when access probes bounded by gitTransportTimeoutMs
-   * find that only SSH can read it. A run
+   * Install a package using the same pnpm implementation as cortex plugin, from this machine or a registry on the
+   * internal network. Git repositories, download links, and public registries are refused before pnpm starts. A run
    * that fails, is cancelled, or adds a package without a bundle patch restores
-   * `package.json` and `pnpm-lock.yaml` as they were; downloaded files can stay.
+   * `package.json` and `pnpm-lock.yaml` as they were; copied files can stay.
    * @param spec One package spec, including local paths relative to the invocation directory.
    * @param options Whether to activate the installed bundle (defaults to true), the request id a cancellation names,
    * the pending build scripts to allow for this profile before pnpm runs, and the registry asked first.
@@ -501,29 +500,21 @@ export class PluginManager extends TypertRemoteService {
       try {
         result.registries = []
         const parsed = parsedForRegistry(spec)
-        const signal = AbortSignal.any([this.abort.signal, control.abort.signal])
-        const env = this.profile.packageManager?.env === undefined ? {} : { env: this.profile.packageManager.env }
-        const connection = checkGithubConnection(parsed, this.profile.dir, {
-          timeoutMs: this.githubConnectionTimeoutMs, outputBytes: this.outputBytes, signal, ...env,
-        })
-        this.packageOperations.add(connection)
-        let connectionFailure: PackageResult | undefined
-        try { connectionFailure = await connection }
-        finally { this.packageOperations.delete(connection) }
-        if (stopped()) throw new InstallCancelledError()
-        if (connectionFailure?.kind === 'network' || connectionFailure?.kind === 'timeout') {
-          result.packageResult = connectionFailure
-          result.failedAt = 'spec-host'
-          throw new Error(connectionFailure.output)
-        }
-        const transport = chooseGitTransport(parsed, this.profile.dir, { timeoutMs: this.gitTransportTimeoutMs, signal, ...env })
-        this.packageOperations.add(transport)
-        let installSpec: string
-        try { installSpec = await transport }
-        finally { this.packageOperations.delete(transport) }
-        if (stopped()) throw new InstallCancelledError()
         // The last run is the result's; the registries asked stay listed whatever the outcome.
-        const plan = registryPlan(options?.registry, await this.registries())
+        const registries = await this.registries()
+        let plan = registryPlan(options?.registry, registries)
+        try {
+          assertLocalSpec(parsed)
+          plan = parsed.kind === 'registry' ? await internalPlan(plan, registries.resolved)
+            // A local package needs no registry itself; its dependencies come from an internal one or not at all.
+            : await internalPlan(plan, registries.resolved).catch((error: unknown) => {
+              if (error instanceof PublicSourceError) return [null]
+              throw error
+            })
+        } catch (error) {
+          throw error instanceof PublicSourceError ? new ManagementFailure('public-source') : error
+        }
+        if (stopped()) throw new InstallCancelledError()
         let run: PackageResult | undefined
         for (const [index, registry] of plan.entries()) {
           if (index > 0) await this.restoreFiles(files)
@@ -531,7 +522,7 @@ export class PluginManager extends TypertRemoteService {
           if (stopped()) throw new InstallCancelledError()
           result.registries.push(registry)
           announce('installing', { registry, index: index + 1, total: plan.length })
-          run = await this.runPnpm(['add', installSpec, ...registryArguments(registry)], control.abort.signal, requestId)
+          run = await this.runPnpm(['add', spec, ...registryArguments(registry)], control.abort.signal, requestId)
           result.packageResult = run
           if (stopped()) throw new InstallCancelledError()
           // A compatibility refusal is the package's own answer, so no other registry is asked.
@@ -544,7 +535,7 @@ export class PluginManager extends TypertRemoteService {
           delete result.failedAt
           // A run this manager terminated got no answer from the registry at all, so no registry explains it.
           if (run.timedOut === true) break
-          const failedAt = attributeFailure(run.kind, run.output, parsedForRegistry(installSpec))
+          const failedAt = attributeFailure(run.kind, run.output, parsed)
           if (failedAt !== 'other') result.failedAt = failedAt
           if (failedAt !== 'registry' || index === plan.length - 1) break
         }
@@ -607,7 +598,7 @@ export class PluginManager extends TypertRemoteService {
 
   /** Stop an installation this manager owns and wait until its files are back.
    * @param requestId The id the installation was started with.
-   * @returns `cancelled` once the Git check or pnpm exited and the files are restored, `too-late` once the bundle is being
+   * @returns `cancelled` once pnpm exited and the files are restored, `too-late` once the bundle is being
    * applied, `not-running` for any other id.
    */
   @Remote

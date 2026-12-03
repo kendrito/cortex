@@ -15,6 +15,15 @@ User documentation: [docs/cortex-aidlc.md](../../docs/cortex-aidlc.md) (kit look
 - `src/campaign/`: the campaign engine, indexer ladder, search, ledger and pair adapters.
 - `src/client/`, `src/pane/`: the client plugin and the pane.
 
+### Graphify
+
+`vendor/graphify` carries Graphify 0.8.13 and everything it needs, so `aidlc install graphify` downloads nothing: it checks that the bundled copy runs. `aidlc graphify update .` builds the code graph and `aidlc graphify query "<question>"` asks it.
+
+- It runs on Windows x64, Linux x64, and macOS arm64 with Python 3.11 to 3.14. The compiled language parsers are the unchanged package-index files; they are unpacked once, after their checksums match, into a per-user folder (`AIDLC_GRAPHIFY_CACHE` overrides it). Where application control blocks unsigned libraries in user folders, allow that folder or point the variable at an approved one.
+- It never connects to the internet. The cloud AI, media download, GitHub, and git-hook modules are left out; `add`, `clone`, `extract`, and the per-tool installers are refused; generated pages carry their scripts inline; and a guard refuses every outside connection in Graphify's processes.
+- Entity matching uses a small plain-Python helper instead of numpy, scipy, and rapidfuzz, with identical results.
+- `scripts/vendor-graphify.py` assembles the folder from files already on the machine; `VENDORED.json` records every checksum and licence. `scripts/kit-overlay` holds Cortex's versions of the two kit files that used `pip`; `vendor-kit.mjs` applies them and stops if the kit changes those files.
+
 ## How it is built
 
 For the team taking the package over. The design it follows is not in this repository; this section is the short form.

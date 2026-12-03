@@ -44,12 +44,6 @@ const EmbeddingSchema = Type.Object({
   endpoint: StringWithDefault(""),
   model: StringWithDefault("Xenova/all-MiniLM-L6-v2"),
   apiKey: StringWithDefault(""),
-  /** OpenRouter provider routing — providers to skip. */
-  providerIgnore: Type.Optional(Type.Array(Type.String(), { default: [] })),
-  /** OpenRouter provider routing — preferred order. */
-  providerOrder: Type.Optional(Type.Array(Type.String(), { default: [] })),
-  /** Explicitly enable OpenRouter fields for a reverse proxy or CNAME. */
-  openRouter: Type.Optional(Bool(false)),
   /**
    * Maximum estimated tokens in one provider input. `0` explicitly disables
    * client-side chunking. New installations default to a conservative 1024.
@@ -70,7 +64,7 @@ const EmbeddingSchema = Type.Object({
 
 const ReasoningSchema = Type.Object({
   /**
-   * OpenRouter-compatible reasoning toggle. Omit the whole block to keep
+   * Reasoning toggle. Omit the whole block to keep
    * the provider/model default.
    */
   enabled: Type.Optional(Type.Boolean()),
@@ -108,12 +102,6 @@ const LlmSchema = Type.Object({
   timeoutMs: NumberInRange(45_000, 1_000),
   /** Max retries on transient errors. */
   maxRetries: NumberInRange(3, 0, 10),
-  /** OpenRouter provider routing — providers to skip. */
-  providerIgnore: Type.Optional(Type.Array(Type.String(), { default: [] })),
-  /** OpenRouter provider routing — preferred order. */
-  providerOrder: Type.Optional(Type.Array(Type.String(), { default: [] })),
-  /** Explicitly enable OpenRouter fields for a reverse proxy or CNAME. */
-  openRouter: Type.Optional(Bool(false)),
   /** Optional reasoning control (see ReasoningSchema). Omit = model default. */
   reasoning: Type.Optional(ReasoningSchema),
   /** Max output tokens per completion (deepseek-v4-flash needs >= 100). */
@@ -144,12 +132,6 @@ const SkillEvolverSchema = Type.Object({
   apiKey: StringWithDefault(""),
   temperature: NumberInRange(0, 0, 2),
   timeoutMs: NumberInRange(60_000, 1_000),
-  /** OpenRouter provider routing — providers to skip. */
-  providerIgnore: Type.Optional(Type.Array(Type.String(), { default: [] })),
-  /** OpenRouter provider routing — preferred order. */
-  providerOrder: Type.Optional(Type.Array(Type.String(), { default: [] })),
-  /** Explicitly enable OpenRouter fields for a reverse proxy or CNAME. */
-  openRouter: Type.Optional(Bool(false)),
   /** Optional reasoning control (see ReasoningSchema). Omit = model default. */
   reasoning: Type.Optional(ReasoningSchema),
   /** Max output tokens per completion. */

@@ -53,7 +53,7 @@ test('start.ps1 -RenderOnly renders the lane profile from the template (no serve
     const docs = laneConfig(3).workspaces.replaceAll('\\', '/')
     assert.ok(yml.includes(`documentsDirectory: '${docs}'`), `documentsDirectory is the lane's workspaces (${docs})`)
     assert.match(yml, /- id: aidlc\n {2}config:\n {4}enabled: true\n {4}kitPath: 'C:\/nowhere\/kit'\n {4}devScenarios: true\n {4}autoStart: 'suggest'\n {4}maxRounds: 6\n/u)
-    assert.ok(existsSync(join(home, 'profiles', 'web', 'plugins', 'openrouter-deepseek-replay-compat.mjs')))
+    assert.ok(existsSync(join(home, 'profiles', 'web', 'plugins', 'deepseek-replay-compat.mjs')))
     assert.doesNotMatch(yml, /render-test-placeholder/u, 'no key value in the profile')
     // the second route (L12 model switch) keeps its provider block and gets the default window (requests/A23.md items 20, 22)
     const esc = s => s.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')

@@ -1,9 +1,6 @@
 /** Persistent manager behavior through a real profile Include and Loader. */
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
-import { once } from 'node:events'
-import { createServer } from 'node:http'
-import type { Socket } from 'node:net'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -21,10 +18,11 @@ import Timer from '@cortex/cordis-plugin-timer'
 import type { PatchOptions } from '@cortex/cordis-plugin-include'
 import { Group } from '@cortex/cordis-plugin-loader'
 import * as operations from '../src/operations.ts'
-import * as githubConnection from '../src/github-connection.ts'
-import * as gitTransport from '../src/git-transport.ts'
 import { parse, parseDocument } from 'yaml'
 import { isolateGitCommandLineConfig } from './git-environment.ts'
+
+// These cases cover package-run mechanics with fake package managers and registries; source-policy.spec.ts covers what may be asked.
+vi.mock('../src/source-policy.ts', async () => (await import('./open-source-policy.ts')).openSourcePolicy())
 
 // These cases install through real Git and pnpm, so the host's command-line configuration group must not reach their children.
 let restoreGitCommandLineConfig: () => void
@@ -70,10 +68,9 @@ async function fixture(reload: 'live' | 'startup' = 'live', overlay = false, pre
     ctx.provide('profileContext', profile)
     ctx.loader.builtins.manager = PluginManager
   })
-  // What pnpm's own configuration names is read from pnpm before every registry plan; the fixture answers npm's own registry.
-  const registry = vi.spyOn(operations, 'readProfileRegistry').mockResolvedValue('https://registry.npmjs.org/')
-  const connection = vi.spyOn(githubConnection, 'checkGithubConnection').mockResolvedValue(undefined)
-  onTestFinished(() => { registry.mockRestore(); connection.mockRestore() })
+  // What pnpm's own configuration names is read from pnpm before every registry plan; the fixture answers an internal one.
+  const registry = vi.spyOn(operations, 'readProfileRegistry').mockResolvedValue('https://npm.internal.test/')
+  onTestFinished(() => { registry.mockRestore() })
   let stopHmr = async () => {}
   if (reload === 'live') {
     await ctx.plugin(Timer)
@@ -81,7 +78,7 @@ async function fixture(reload: 'live' | 'startup' = 'live', overlay = false, pre
     stopHmr = () => owner.dispose()
     await ctx.hmr.runExclusive(async () => {})
   }
-  return { ctx, dir, manager: ctx.pluginManager, bundle, profile, stopHmr, overlays, connection }
+  return { ctx, dir, manager: ctx.pluginManager, bundle, profile, stopHmr, overlays }
 }
 
 it.each(['live', 'startup'] as const)('refuses an unsupported bundle before saving or applying it with %s reload', async (reload) => {
@@ -117,193 +114,6 @@ it('allows supported bundle activation and permits deselecting an unsupported sa
   writeFileSync(path, JSON.stringify(metadata))
   expect(await manager.setBundleEnabled('extra', false)).toMatchObject({ changed: true, application: 'applied' })
 })
-
-it.each(['network', 'timeout'] as const)('stops a GitHub %s before pnpm and attributes it to the repository', async (kind) => {
-  const { manager, dir, connection } = await fixture()
-  const before = readFileSync(join(dir, 'package.json'), 'utf8')
-  const failure = { exitCode: 1, output: 'GitHub check failed', truncated: false, logPath: join(dir, 'git.log'), kind }
-  connection.mockResolvedValue(failure)
-  const pnpm = vi.spyOn(operations, 'runProfilePnpm')
-  onTestFinished(() => { pnpm.mockRestore() })
-  expect(await manager.installBundle('https://github.com/acme/cortex-plugin.git')).toMatchObject({
-    application: 'failed', changed: false, stage: 'install', failedAt: 'spec-host', packageResult: failure,
-  })
-  expect(pnpm).not.toHaveBeenCalled()
-  expect(connection).toHaveBeenCalledWith(expect.objectContaining({ host: 'github.com' }), dir, expect.objectContaining({ timeoutMs: 5000 }))
-  expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
-})
-
-it('leaves non-network GitHub errors to pnpm and forwards profile Git environment and deadline', async () => {
-  const env = { GIT_CONFIG_GLOBAL: '/application/git.config' }
-  const { manager, connection } = await fixture('live', false, undefined, { githubConnectionTimeoutMs: 8000 }, { command: 'pnpm', args: [], env })
-  connection.mockResolvedValue({ exitCode: 128, output: 'fatal: Authentication failed', truncated: false, logPath: 'git.log', kind: 'unknown' })
-  const failure = { exitCode: 1, output: 'pnpm owns authentication', truncated: false, logPath: 'pnpm.log', kind: 'unknown' as const }
-  const pnpm = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue(failure)
-  onTestFinished(() => { pnpm.mockRestore() })
-  const result = await manager.installBundle('github:acme/private-plugin')
-  expect(result.application).toBe('failed')
-  expect(result.packageResult).toEqual(failure)
-  expect(pnpm).toHaveBeenCalledOnce()
-  expect(result.failedAt).toBeUndefined()
-  expect(connection).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ timeoutMs: 8000, env }))
-})
-
-it('cancels an active GitHub check before starting pnpm', async () => {
-  const { manager, connection } = await fixture()
-  const entered = Promise.withResolvers<undefined>()
-  connection.mockImplementation(async (_spec, _dir, options) => {
-    entered.resolve(undefined)
-    await new Promise<void>((resolve) => { options.signal.addEventListener('abort', () => { resolve() }, { once: true }) })
-    return { exitCode: 1, output: 'cancelled', truncated: false, logPath: 'git.log', kind: 'unknown' }
-  })
-  const pnpm = vi.spyOn(operations, 'runProfilePnpm')
-  onTestFinished(() => { pnpm.mockRestore() })
-  const requestId = '824103ec-bc45-489d-bb85-5b4fe0aefc78' as PluginInstallRequestId
-  const installing = manager.installBundle('github:acme/cortex-plugin', { requestId })
-  await entered.promise
-  expect(await manager.cancelInstall(requestId)).toEqual({ status: 'cancelled' })
-  expect(await installing).toMatchObject({ application: 'cancelled', changed: false })
-  expect(pnpm).not.toHaveBeenCalled()
-})
-
-it('installs the spec the Git transport probe chooses with the profile Git environment and deadline', async () => {
-  const env = { GIT_CONFIG_GLOBAL: '/application/git.config' }
-  const { manager, dir } = await fixture('live', false, undefined, { gitTransportTimeoutMs: 7000 }, { command: 'pnpm', args: [], env })
-  const spec = 'git+https://git.example/team/sub/plugin.git#main'
-  const transport = vi.spyOn(gitTransport, 'chooseGitTransport').mockResolvedValue('git+ssh://git@git.example/team/sub/plugin.git#main')
-  const pnpm = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue({ exitCode: 1, output: 'stop', truncated: false, logPath: 'pnpm.log', kind: 'unknown' })
-  onTestFinished(() => { transport.mockRestore(); pnpm.mockRestore() })
-  expect((await manager.installBundle(spec)).application).toBe('failed')
-  expect(transport).toHaveBeenCalledWith(expect.objectContaining({ kind: 'git', spec }), dir, expect.objectContaining({ timeoutMs: 7000, env }))
-  expect(pnpm.mock.calls[0]?.[1]).toEqual(['add', 'git+ssh://git@git.example/team/sub/plugin.git#main'])
-})
-
-it('attributes a failure to the host of the SSH spec the probe chose, which carries no HTTPS port', async () => {
-  const { manager } = await fixture()
-  const transport = vi.spyOn(gitTransport, 'chooseGitTransport').mockResolvedValue('git+ssh://git@git.example/team/plugin.git#main')
-  const pnpm = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue({
-    exitCode: 1, output: 'ssh: Could not resolve hostname git.example: nodename nor servname provided', truncated: false, logPath: 'pnpm.log',
-  })
-  onTestFinished(() => { transport.mockRestore(); pnpm.mockRestore() })
-  expect(await manager.installBundle('git+https://git.example:8443/team/plugin.git#main')).toMatchObject({ application: 'failed', failedAt: 'spec-host' })
-  expect(pnpm).toHaveBeenCalledOnce()
-})
-
-it('cancels an active Git transport probe before starting pnpm', async () => {
-  const { manager } = await fixture()
-  const entered = Promise.withResolvers<undefined>()
-  const transport = vi.spyOn(gitTransport, 'chooseGitTransport').mockImplementation(async (spec, _dir, options) => {
-    entered.resolve(undefined)
-    await new Promise<void>((resolve) => { options.signal.addEventListener('abort', () => { resolve() }, { once: true }) })
-    return spec.spec
-  })
-  const pnpm = vi.spyOn(operations, 'runProfilePnpm')
-  onTestFinished(() => { transport.mockRestore(); pnpm.mockRestore() })
-  const requestId = '5f0c1f8e-3f5e-4a59-9a43-1d0c5c3f7a21' as PluginInstallRequestId
-  const installing = manager.installBundle('git+https://git.example/team/plugin.git', { requestId })
-  await entered.promise
-  expect(await manager.cancelInstall(requestId)).toEqual({ status: 'cancelled' })
-  expect(await installing).toMatchObject({ application: 'cancelled', changed: false })
-  expect(pnpm).not.toHaveBeenCalled()
-})
-
-it('waits for the GitHub check before installing and activating the bundle', async () => {
-  const { manager, dir, bundle, connection } = await fixture()
-  const entered = Promise.withResolvers<undefined>()
-  const release = Promise.withResolvers<undefined>()
-  connection.mockImplementation(async () => { entered.resolve(undefined); await release.promise; return undefined })
-  const pnpm = vi.spyOn(operations, 'runProfilePnpm').mockImplementation(async () => {
-    bundle('addon', [])
-    const manifest = readProfileManifest('test', dir)
-    manifest.dependencies = { ...manifest.dependencies, addon: '1.0.0' }
-    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
-    return { exitCode: 0, output: 'installed', truncated: false, logPath: join(dir, 'pnpm.log') }
-  })
-  const installing = manager.installBundle('github:acme/addon')
-  onTestFinished(async () => { release.resolve(undefined); await installing; pnpm.mockRestore() })
-  await entered.promise
-  expect(pnpm).not.toHaveBeenCalled()
-  release.resolve(undefined)
-  expect(await installing).toMatchObject({ application: 'applied', changed: true, bundle: 'addon' })
-  expect(readProfileManifest('test', dir).cortex?.profile?.bundles).toContain('addon')
-})
-
-it('disposal waits for an active GitHub check to stop', async () => {
-  const { ctx, manager, connection } = await fixture('startup')
-  const entered = Promise.withResolvers<undefined>()
-  const released = Promise.withResolvers<undefined>()
-  connection.mockImplementation(async (_spec, _dir, options) => {
-    entered.resolve(undefined)
-    await new Promise<void>((resolve) => { options.signal.addEventListener('abort', () => { resolve() }, { once: true }) })
-    released.resolve(undefined)
-    return { exitCode: 1, output: 'cancelled', truncated: false, logPath: 'git.log', kind: 'unknown' }
-  })
-  const pnpm = vi.spyOn(operations, 'runProfilePnpm')
-  onTestFinished(() => { pnpm.mockRestore() })
-  const installing = manager.installBundle('github:acme/addon')
-  await entered.promise
-  await ctx.fiber.dispose()
-  await released.promise
-  expect(await installing).toMatchObject({ application: 'cancelled', changed: false })
-  expect(pnpm).not.toHaveBeenCalled()
-})
-
-it.each(['github:acme/connected', 'https://github.com/acme/connected.git', 'git+ssh://git@github.com/acme/connected.git'])(
-  'installs %s through real Git and pnpm with private repository SSH fallback', async (spec) => {
-    const pnpm = fileURLToPath(new URL('../../../../apps/desktop/node_modules/pnpm/bin/pnpm.mjs', import.meta.url))
-    const env = { GIT_CONFIG_GLOBAL: '', GIT_CONFIG_NOSYSTEM: '1' }
-    const { manager, dir, connection } = await fixture('startup', false, undefined, {}, {
-      command: process.execPath, args: ['--expose-internals', pnpm], env,
-    })
-    connection.mockRestore()
-    const repository = join(dir, 'repository')
-    mkdirSync(repository)
-    env.GIT_CONFIG_GLOBAL = join(dir, 'git.config')
-    writeFileSync(env.GIT_CONFIG_GLOBAL, '')
-    const git = (args: string[]) => execa('git', args, { cwd: repository, env })
-    await git(['init', '--initial-branch=main'])
-    const name = '@test/github-connected'
-    writeFileSync(join(repository, 'package.json'), JSON.stringify({ name, version: '1.0.0', cortex: { bundle: { patch: './cordis.patch.yml' } } }))
-    writeFileSync(join(repository, 'cordis.patch.yml'), '[]\n')
-    await git(['add', '.'])
-    await git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture bundle'])
-    const requests: string[] = []
-    const sockets = new Set<Socket>()
-    const proxy = createServer((_request, response) => {
-      response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="fixture"' })
-      response.end()
-    })
-    proxy.on('connection', (socket) => {
-      sockets.add(socket)
-      socket.once('close', () => { sockets.delete(socket) })
-    })
-    proxy.on('connect', (request, socket) => {
-      requests.push(request.url ?? '')
-      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
-    })
-    onTestFinished(async () => {
-      for (const socket of sockets) socket.destroy()
-      await new Promise<void>((resolve, reject) => { proxy.close((error) => { if (error) reject(error); else resolve() }) })
-    })
-    proxy.listen(0, '127.0.0.1')
-    await once(proxy, 'listening')
-    const address = proxy.address()
-    if (address === null || typeof address === 'string') throw new Error('proxy did not bind a TCP port')
-    const proxyUrl = `http://127.0.0.1:${String(address.port)}`
-    writeFileSync(env.GIT_CONFIG_GLOBAL, `[url "${pathToFileURL(repository).href}"]\n insteadOf = ssh://git@github.com/acme/connected.git\n insteadOf = git@github.com:acme/connected.git\n[url "${proxyUrl}/"]\n insteadOf = https://github.com/\n[http]\n proxy =\n`)
-    // pnpm probes HTTPS with Node before falling back to SSH, even for an SSH spec.
-    // Route that HTTP request to our proxy too; Git's URL rewrite alone cannot isolate it.
-    const manifest = readProfileManifest('test', dir)
-    delete manifest.dependencies
-    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
-    writeFileSync(join(dir, '.npmrc'), `store-dir=${join(dir, 'store').replaceAll('\\', '/')}\nhttps-proxy=${proxyUrl}\nproxy=${proxyUrl}\nnoproxy=\n`)
-    const result = await manager.installBundle(spec, { enabled: false })
-    expect(result.error).toBeUndefined()
-    expect(result).toMatchObject({ changed: true, bundle: name, packageResult: { exitCode: 0 } })
-    expect(readProfileManifest('test', dir).dependencies).toHaveProperty(name)
-    expect(requests).toContain('github.com:443')
-  },
-)
 
 it.each(['missing package', 'invalid manifest', 'not a bundle', 'missing patch', 'invalid patch'])(
   'boots with %s, lists its error, and permits deselection without enabling the broken bundle', async (failure) => {
@@ -734,7 +544,7 @@ it('reports a terminated removal as failed even when pnpm exited zero', async ()
 })
 
 it('restores the manifest and lockfile after a failed package run, classifying the failure', async () => {
-  const { manager, dir } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR] })
+  const { manager, dir } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR, OFFICIAL] })
   const lockPath = join(dir, 'pnpm-lock.yaml')
   const install = vi.spyOn(operations, 'runProfilePnpm').mockImplementation(async () => {
     const manifest = readProfileManifest('test', dir)
@@ -1073,12 +883,11 @@ it('reads what a spec names before installing it', async () => {
   // What is installed, or supplied by the installation, is refused before the registry is asked.
   expect(await manager.inspect('extra')).toEqual({ status: 'refused', problem: 'already-installed', reason: 'extra is already installed' })
   expect(await manager.inspect('./relative')).toEqual({ status: 'refused', problem: 'invalid-spec', reason: 'a local path must be absolute' })
-  expect(await manager.inspect('github:acme/cortex-remote')).toEqual({ status: 'accepted', kind: 'git', bundle: null, registry: null, host: 'github.com' })
+  expect(await manager.inspect('github:acme/cortex-remote')).toEqual({ status: 'refused', problem: 'public-source', reason: 'github.com' })
   const tarball = join(profile.home, 'pack.tgz')
   expect(await manager.inspect(tarball)).toEqual({ status: 'refused', problem: 'not-a-package', reason: 'the tarball does not exist' })
   writeFileSync(tarball, '')
   expect(await manager.inspect(tarball)).toEqual({ status: 'accepted', kind: 'tarball', bundle: null, registry: null })
-  expect(await manager.inspect('https://cdn.example.com/x/y/z/cortex-x-1.0.0.tgz')).toEqual({ status: 'accepted', kind: 'tarball', bundle: null, registry: null, host: 'cdn.example.com' })
   // A directory answers from its own manifest.
   const local = join(profile.home, 'dev', 'cortex-local')
   mkdirSync(local, { recursive: true })
@@ -1258,7 +1067,7 @@ it('installs and removes with the bundled pnpm when PATH contains no pnpm', asyn
 })
 
 const MIRROR = 'https://packages.example.test/'
-const OFFICIAL = 'https://registry.npmjs.org/'
+const OFFICIAL = 'https://npm.internal.test/'
 
 /** What pnpm's own configuration names in the profile, for the tests that need something other than npm's own registry. */
 function pnpmNames(url: string | null = OFFICIAL) {
@@ -1266,7 +1075,7 @@ function pnpmNames(url: string | null = OFFICIAL) {
 }
 
 it('asks the registries in turn while one is unreachable or stale, and names the one that answered', async () => {
-  const { manager, dir } = await fixture(undefined, false, undefined, { inspectTimeoutMs: 1000, fallbackRegistries: ['https://PACKAGES.example.test'] })
+  const { manager, dir } = await fixture(undefined, false, undefined, { inspectTimeoutMs: 1000, fallbackRegistries: ['https://PACKAGES.example.test', OFFICIAL] })
   const read = pnpmNames()
   const view = vi.spyOn(operations, 'viewProfilePackage')
   onTestFinished(() => { view.mockRestore() })
@@ -1275,22 +1084,22 @@ it('asks the registries in turn while one is unreachable or stale, and names the
   const asked = (from: number) => view.mock.calls.slice(from).map(call => call[2].registry)
   const manifest = JSON.stringify({ name: 'cortex-x', version: '1.0.0', cortex: { bundle: { patch: './cordis.patch.yml' } } })
   // pnpm's own registry is unreachable; the mirror answers and the install is told to start there.
-  failure('ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/cortex-x: ETIMEDOUT\n')
+  failure('ERR_PNPM_META_FETCH_FAIL  GET https://npm.internal.test/cortex-x: ETIMEDOUT\n')
   answers(manifest)
   expect(await manager.inspect('cortex-x')).toEqual({ status: 'accepted', kind: 'registry', name: 'cortex-x', version: '1.0.0', bundle: true, registry: MIRROR })
   expect(asked(0)).toEqual([null, MIRROR])
   expect(read).toHaveBeenCalledWith(dir, { command: 'pnpm', timeoutMs: 1000 })
   expect(view).toHaveBeenLastCalledWith(expect.any(String), 'cortex-x', { command: 'pnpm', timeoutMs: 1000, registry: MIRROR })
   // pnpm prints a refusal as JSON on stdout with nothing on stderr: it is read the same way, and the reason is its message.
-  view.mockResolvedValueOnce({ exitCode: 1, stdout: '{\n  "error": {\n    "code": "ERR_PNPM_META_FETCH_FAIL",\n    "message": "GET https://registry.npmjs.org/cortex-x: fetch failed"\n  }\n}\n', stderr: '', timedOut: false })
+  view.mockResolvedValueOnce({ exitCode: 1, stdout: '{\n  "error": {\n    "code": "ERR_PNPM_META_FETCH_FAIL",\n    "message": "GET https://npm.internal.test/cortex-x: fetch failed"\n  }\n}\n', stderr: '', timedOut: false })
   answers(manifest)
   expect(await manager.inspect('cortex-x')).toMatchObject({ status: 'accepted', registry: MIRROR })
   expect(asked(2)).toEqual([null, MIRROR])
   // A requested registry goes first. A mirror's 404 may be a copy not yet synced, so the lookup goes on; every registry's 404 is not-found.
   view.mockResolvedValueOnce({ exitCode: 1, stdout: '{"error":{"code":"ERR_PNPM_FETCH_404","message":"GET https://packages.example.test/cortex-x: Not Found - 404"}}', stderr: '', timedOut: false })
-  failure('ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/cortex-x: Not Found - 404\n')
+  failure('ERR_PNPM_FETCH_404  GET https://npm.internal.test/cortex-x: Not Found - 404\n')
   expect(await manager.inspect('cortex-x', { registry: MIRROR })).toMatchObject({
-    status: 'refused', problem: 'not-found', reason: 'ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/cortex-x: Not Found - 404', registries: [MIRROR, null],
+    status: 'refused', problem: 'not-found', reason: 'ERR_PNPM_FETCH_404  GET https://npm.internal.test/cortex-x: Not Found - 404', registries: [MIRROR, null],
   })
   expect(asked(4)).toEqual([MIRROR, null])
   // A registry outside the configured set is asked alone.
@@ -1313,8 +1122,8 @@ it('asks the registries in turn while one is unreachable or stale, and names the
   expect(await manager.inspect('cortex-x', {}, controller.signal)).toMatchObject({ status: 'refused', problem: 'network', registries: [null] })
   expect(asked(10)).toEqual([null])
   // The other forms ask no registry and carry the one the install starts with.
-  expect(await manager.inspect('github:acme/cortex-remote', { registry: MIRROR })).toEqual({ status: 'accepted', kind: 'git', bundle: null, registry: MIRROR, host: 'github.com' })
-  expect(await manager.inspect('github:acme/cortex-remote')).toEqual({ status: 'accepted', kind: 'git', bundle: null, registry: null, host: 'github.com' })
+  expect(await manager.inspect('github:acme/cortex-remote', { registry: MIRROR })).toEqual({ status: 'refused', problem: 'public-source', reason: 'github.com' })
+  expect(await manager.inspect('github:acme/cortex-remote')).toEqual({ status: 'refused', problem: 'public-source', reason: 'github.com' })
   expect(view).toHaveBeenCalledTimes(11)
 })
 
@@ -1333,7 +1142,7 @@ it('keeps pnpm\'s own registry alone when it names a private one, or cannot be r
 })
 
 it('installs from the next registry after one is unreachable, restoring the files between attempts', async () => {
-  const { ctx, manager, dir, bundle } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR] })
+  const { ctx, manager, dir, bundle } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR, OFFICIAL] })
   const phases: PluginInstallProgress[] = []
   const chunks: PluginInstallLogChunk[] = []
   ctx.on('plugin-manager/install-state', (progress) => { phases.push(progress) })
@@ -1342,7 +1151,7 @@ it('installs from the next registry after one is unreachable, restoring the file
   const install = vi.spyOn(operations, 'runProfilePnpm')
     .mockImplementationOnce(async () => {
       writeFileSync(lockPath, 'partial lockfile\n')
-      return { exitCode: 1, output: 'ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/fallen: ETIMEDOUT', truncated: false, logPath: join(dir, 'pnpm.log') }
+      return { exitCode: 1, output: 'ERR_PNPM_META_FETCH_FAIL  GET https://npm.internal.test/fallen: ETIMEDOUT', truncated: false, logPath: join(dir, 'pnpm.log') }
     })
     .mockImplementationOnce(async (_context, args) => {
       // The failed attempt's lockfile is gone before the next registry is asked.
@@ -1371,7 +1180,7 @@ it('installs from the next registry after one is unreachable, restoring the file
 })
 
 it('does not ask the next registry after the manager terminated a silent run', async () => {
-  const { manager } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR] })
+  const { manager } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR, OFFICIAL] })
   const install = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue({
     exitCode: 1, output: 'installing\ncortex: pnpm printed nothing for 600000ms and was terminated\n',
     truncated: false, logPath: '/dev/null', timedOut: true,
@@ -1384,10 +1193,10 @@ it('does not ask the next registry after the manager terminated a silent run', a
 })
 
 it('drops the earlier registry failure once a later attempt is terminated for silence', async () => {
-  const { manager } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR] })
+  const { manager } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR, OFFICIAL] })
   const install = vi.spyOn(operations, 'runProfilePnpm')
     .mockResolvedValueOnce({
-      exitCode: 1, output: 'ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/flaky: ETIMEDOUT',
+      exitCode: 1, output: 'ERR_PNPM_META_FETCH_FAIL  GET https://npm.internal.test/flaky: ETIMEDOUT',
       truncated: false, logPath: '/dev/null',
     })
     .mockResolvedValueOnce({
@@ -1410,8 +1219,8 @@ it('bounds each package run with the configured silence timeout', async () => {
   expect(install.mock.calls[0]?.[2]).toMatchObject({ idleTimeoutMs: 1234 })
 })
 
-it('stops at a failure no registry changes, at a host the spec itself is fetched from, and after a registry outside the configured set', async () => {
-  const { manager } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR] })
+it('stops at a failure no registry changes, and after a registry outside the configured set', async () => {
+  const { manager } = await fixture(undefined, false, undefined, { fallbackRegistries: [MIRROR, OFFICIAL] })
   const failing = (output: string) => ({ exitCode: 1, output, truncated: false, logPath: '/dev/null' })
   const install = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue(failing('ERR_PNPM_IGNORED_BUILDS  Ignored build scripts: native'))
   onTestFinished(() => { install.mockRestore() })
@@ -1419,19 +1228,16 @@ it('stops at a failure no registry changes, at a host the spec itself is fetched
   expect(blocked).toMatchObject({ application: 'failed', registries: [null], packageResult: { kind: 'build-blocked' } })
   expect(blocked.failedAt).toBeUndefined()
   expect(install).toHaveBeenCalledTimes(1)
-  install.mockResolvedValue(failing('fatal: unable to access \'https://github.com/acme/cortex-x/\': Could not resolve host: github.com'))
-  expect(await manager.installBundle('github:acme/cortex-x')).toMatchObject({ application: 'failed', registries: [null], failedAt: 'spec-host', packageResult: { kind: 'network' } })
-  expect(install).toHaveBeenCalledTimes(2)
   install.mockResolvedValue(failing('ERR_PNPM_META_FETCH_FAIL  GET https://npm.corp.example/cortex-x: ECONNREFUSED'))
   expect(await manager.installBundle('cortex-x', { registry: 'https://npm.corp.example' })).toMatchObject({
     application: 'failed', registries: ['https://npm.corp.example/'], failedAt: 'registry', packageResult: { kind: 'network' },
   })
-  expect(install).toHaveBeenCalledTimes(3)
+  expect(install).toHaveBeenCalledTimes(2)
   expect(install).toHaveBeenLastCalledWith(expect.anything(), ['add', 'cortex-x', '--registry=https://npm.corp.example/'], expect.anything())
   // Every configured registry unreachable: the failure is the last attempt's, and all of them are named.
   install.mockResolvedValue(failing('ERR_PNPM_META_FETCH_FAIL  GET https://registry/cortex-x: ETIMEDOUT'))
   expect(await manager.installBundle('cortex-x')).toMatchObject({ application: 'failed', registries: [null, MIRROR], failedAt: 'registry', packageResult: { kind: 'network' } })
-  expect(install).toHaveBeenCalledTimes(5)
+  expect(install).toHaveBeenCalledTimes(4)
 })
 
 it('reports a stop that lands before a run starts, while the registries are read, as cancelled', async () => {

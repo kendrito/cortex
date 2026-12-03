@@ -500,13 +500,13 @@ describe('probe key format', () => {
  */
 const RECORDED_LISTINGS = [
   {
-    name: 'OpenRouter GET /api/v1/models',
-    file: 'openrouter-2026-09-02.json',
+    name: 'Gateway GET /api/v1/models',
+    file: 'gateway-2026-09-02.json',
     api: 'openai-completions',
     models: [
       { id: 'anthropic/claude-fable-5.1', name: 'Anthropic: Claude Fable 5.1', contextWindow: 1_000_000, maxTokens: 128_000 },
       // The router's own aggregate route reports no completion cap.
-      { id: 'openrouter/auto-beta', name: 'Auto Router (Beta)', contextWindow: 2_000_000 },
+      { id: 'gateway/auto-beta', name: 'Auto Router (Beta)', contextWindow: 2_000_000 },
       { id: 'deepseek/deepseek-v4-flash', name: 'DeepSeek: DeepSeek V4 Flash 0423', contextWindow: 1_048_576, maxTokens: 384_000 },
     ],
   },

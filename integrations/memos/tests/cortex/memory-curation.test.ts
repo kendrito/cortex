@@ -174,20 +174,20 @@ describe("selective memory curation", () => {
     const gh = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
     const curator = curatorWith(salienceLlm(() => ({
       memories: [
-        { text: `The OpenRouter key is ${key}`, kind: "environment", importance: 5, stable: true },
-        { text: "OpenRouter is the user's model provider.", kind: "environment", importance: 3, stable: true },
+        { text: `The LocalModels key is ${key}`, kind: "environment", importance: 5, stable: true },
+        { text: "LocalModels is the user's model provider.", kind: "environment", importance: 3, stable: true },
       ],
     })));
     const result = await curator.curate({
       namespace: ns,
       agent: "cortex",
-      exchange: [{ userText: `my key is ${key} and token=${gh}; remember OpenRouter is my provider`, agentText: `Set OPENROUTER_API_KEY=${key}` }],
+      exchange: [{ userText: `my key is ${key} and token=${gh}; remember LocalModels is my provider`, agentText: `Set MODEL_API_KEY=${key}` }],
       minImportance: 3,
     });
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).not.toContain(key);
     expect(prompts[0]).not.toContain(gh);
-    expect(result.written.map((w) => w.text)).toEqual(["OpenRouter is the user's model provider."]);
+    expect(result.written.map((w) => w.text)).toEqual(["LocalModels is the user's model provider."]);
     expect(JSON.stringify(memoryRows())).not.toContain("sk-or-v1");
     expect(await curator.remember({ namespace: ns, agent: "cortex", text: `password: hunter22hunter` })).toBeNull();
   });

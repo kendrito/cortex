@@ -35,14 +35,13 @@ Mount both entries before creating or resuming a Session, in a profile compositi
     headless: true
 ```
 
-Use `mode: attach` and set `endpoint` to an HTTP(S) debugging URL or WS(S) browser endpoint to operate an existing browser. The new live Session claims the attachment during initialization and retains it until unloading. If the attachment is busy, that activation continues without this browser and does not retry on later turns. After release, a newly created or resumed activation can acquire it. Direct calls from another Session fail. Cleanup disconnects and leaves the external browser and its pages running.
+Every connection the browser makes, including redirects, subresources, WebSockets, and page scripts, goes through the [internal-network filter](../../util/http-proxy/README.md#internal-network). Only loopback, RFC 1918, and IPv6 unique-local addresses are reachable. Public websites and search engines are refused, no setting allows one, and there is no attachment mode: a browser CORTEX did not start cannot be held to this rule. The server's update check, usage statistics, field-data lookups, and source-map fetches are off.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `mode` | required | `launch` or `attach`, fixed for this provider activation |
+| `mode` | required | `launch`, the only mode |
 | `headless` | `true` | Launch without a visible window |
 | `executablePath` | upstream discovery | Chromium executable for launch |
-| `endpoint` | required for attach | Existing browser debugging endpoint |
 | `toolCallTimeoutMs` | MCP client default | Per-call timeout in milliseconds |
 
 The [configuration catalog](../../../docs/config-catalog.md#cortexexperimental-browser-use-chrome-devtools-mcp) lists accepted fields. The profile or preset selects the browser mode.
@@ -99,7 +98,7 @@ The integration retains the pinned server's browser and tool restrictions.
 
 - Chromium only; Firefox and WebKit are not selectable.
 - Startup failure or cancellation rejects Session creation or resume and triggers client cleanup. A disconnected client is not retried; after fixing the cause, create a new Session or unload and resume the existing one.
-- Attachment exclusivity is local to this provider instance. Other processes and browser users can still modify the same pages.
+- A host name that a company resolver answers with a private address counts as internal, whatever the name is.
 - The shared resource-server inventory can show inherited server names; it does not grant access to another Session's browser.
 - Cancellation does not undo navigation, clicks, or other actions already delivered to the browser.
 - Tool schemas follow the pinned experimental dependency and carry no CORTEX stability promise.

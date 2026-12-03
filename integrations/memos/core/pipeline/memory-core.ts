@@ -141,9 +141,6 @@ type DedicatedLlmConfig = {
   apiKey?: string;
   temperature?: number;
   timeoutMs?: number;
-  providerIgnore?: string[];
-  providerOrder?: string[];
-  openRouter?: boolean;
   reasoning?: ReasoningConfig;
   /** Max output tokens per completion. */
   maxTokens?: number;
@@ -435,9 +432,6 @@ export async function bootstrapMemoryCoreFull(
         apiKey: evolver?.apiKey ?? "",
         temperature: evolver?.temperature ?? 0,
         timeoutMs: evolver?.timeoutMs ?? 60_000,
-        providerIgnore: evolver?.providerIgnore,
-        providerOrder: evolver?.providerOrder,
-        openRouter: evolver?.openRouter ?? false,
         reasoning: evolver?.reasoning,
         maxTokens: evolver?.maxTokens,
         headers: evolver?.headers,
@@ -499,9 +493,6 @@ export async function bootstrapMemoryCoreFull(
         apiKey: l3c?.apiKey ?? "",
         temperature: l3c?.temperature ?? 0,
         timeoutMs: l3c?.timeoutMs ?? 60_000,
-        providerIgnore: l3c?.providerIgnore,
-        providerOrder: l3c?.providerOrder,
-        openRouter: l3c?.openRouter ?? false,
         reasoning: l3c?.reasoning,
         maxTokens: l3c?.maxTokens,
         headers: l3c?.headers,

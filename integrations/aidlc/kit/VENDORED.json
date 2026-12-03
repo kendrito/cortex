@@ -38,7 +38,7 @@
     "aidlc/agents/defaults/triage.yml": "233638ee81df014542d93cfe9000d31b24f7f7a23cfa911988211b4f3249b370",
     "aidlc/aidlc.config.toml": "fb11ff348a5ec22b4c7e9fbf436b99fd8a8f5a33f07e403ef552062b92900e9b",
     "aidlc/cli/__init__.py": "c9013f162fc7d74ea9bdcbe51d983f292fe1a9f5d8a6ce8fc03c40df9371aa65",
-    "aidlc/cli/__main__.py": "6a615ddea3418735da3ee5a7f96c43acb5c60a1b742fed33b90c2df1921c75e4",
+    "aidlc/cli/__main__.py": "81ac25465b974bf7cbdd93449f33755b850f95d16dfa48a49f99e4fd14c3c26d",
     "aidlc/cli/adoption.py": "147018674cdc4c92d4efcfc690d42ed858ba621c6e74c537c3c5cf2557defa0b",
     "aidlc/cli/agents/__init__.py": "07e8a2f4a013eea31348d755b5ef3225f73b2a6dd8ec18417b5353c4dbe5e623",
     "aidlc/cli/agents/context.py": "79ee7821fd6fad1391a85f9a2c3113ae96a1a9ee24b3d9f984fd811cc799595d",
@@ -64,7 +64,7 @@
     "aidlc/cli/commands/hook_codex.py": "8da3126e9f4f51f3e5ccc0ddfd605343016e8a3c31ae6a4df6351cdeb1bd9c30",
     "aidlc/cli/commands/hooks.py": "6ac0687e675fda438790e2462bb6d078e00edad3fe360123276781d55cc3dbe5",
     "aidlc/cli/commands/init_cmd.py": "e8399a588abb27a14f41317048bba8d95e75558094dfddc4ec81cca71a7d2274",
-    "aidlc/cli/commands/install.py": "393772658e38b951be5228e365a157dc1b06ed144becb465b4beec3596918eef",
+    "aidlc/cli/commands/install.py": "03de632a8189a655f4c9374c34a090e3272198de338cd42a6037c14a424f13fa",
     "aidlc/cli/commands/manifest.py": "4c2ae13b28a6f8ce4d460150cc6e085af60b9623626a9bfe6dea5c7f104e6fad",
     "aidlc/cli/commands/migrate.py": "509e967415729f94180ed473b8a0af8eee3d5c63e7736770a159a4d0533ea2ad",
     "aidlc/cli/commands/resolve.py": "ee98ddd8648e8e45f7af9c178c80b713287e60e754fbddf09f1a1a8a158c3933",
@@ -932,5 +932,9 @@
       "aidlc/workflows/defaults/implement-and-repair.yml",
       "aidlc/workflows/defaults/independent-qa.yml"
     ]
-  }
+  },
+  "changedByCortex": [
+    "aidlc/cli/__main__.py",
+    "aidlc/cli/commands/install.py"
+  ]
 }

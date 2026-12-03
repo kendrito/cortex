@@ -126,13 +126,14 @@ Manage profile files and apply their declared reload lifecycle.
  */
 @Remote listBundles(): Promise<BundleInfo[]>
 
-/** Read the registries this manager asks: the configured first one, its fallbacks in order, and what pnpm's own configuration names.
+/** Read the internal registries this manager asks: the configured first one, its fallbacks in order, and what pnpm's own
+ * configuration names. Public ones are left out.
  * @returns The registries in pnpm's comparison form; null is the one pnpm's own configuration names, `resolved` as pnpm reads it now.
  */
 @Remote async registries(): Promise<PluginRegistries>
 
 /** Read what a spec names before installing it.
- * @param spec One package spec: a registry name, an absolute path, a git address, or a tarball.
+ * @param spec One package spec: an internal registry's package name, an absolute path, or a local tarball.
  * @param options The registry asked first.
  * @param signal Ends a registry lookup early.
  * @returns The package the spec names, or why it is refused.
@@ -154,13 +155,10 @@ Manage profile files and apply their declared reload lifecycle.
 @Remote setBundleEnabled(name: string, enabled: boolean): Promise<ChangeResult>
 
 /**
- * Install a package using the same pnpm implementation as cortex plugin. GitHub
- * repositories get a connection check bounded by githubConnectionTimeoutMs before pnpm starts;
- * only network failures or timeouts stop installation, while pnpm owns authentication and transport fallback. An
- * HTTP(S) Git URL on another host is installed over SSH instead when access probes bounded by gitTransportTimeoutMs
- * find that only SSH can read it. A run
+ * Install a package using the same pnpm implementation as cortex plugin, from this machine or a registry on the
+ * internal network. Git repositories, download links, and public registries are refused before pnpm starts. A run
  * that fails, is cancelled, or adds a package without a bundle patch restores
- * `package.json` and `pnpm-lock.yaml` as they were; downloaded files can stay.
+ * `package.json` and `pnpm-lock.yaml` as they were; copied files can stay.
  * @param spec One package spec, including local paths relative to the invocation directory.
  * @param options Whether to activate the installed bundle (defaults to true), the request id a cancellation names,
  * the pending build scripts to allow for this profile before pnpm runs, and the registry asked first.
@@ -177,7 +175,7 @@ Manage profile files and apply their declared reload lifecycle.
 
 /** Stop an installation this manager owns and wait until its files are back.
  * @param requestId The id the installation was started with.
- * @returns `cancelled` once the Git check or pnpm exited and the files are restored, `too-late` once the bundle is being
+ * @returns `cancelled` once pnpm exited and the files are restored, `too-late` once the bundle is being
  * applied, `not-running` for any other id.
  */
 @Remote async cancelInstall(requestId: PluginInstallRequestId): Promise<PluginInstallCancellation>

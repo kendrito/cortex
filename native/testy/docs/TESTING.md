@@ -144,12 +144,12 @@ The optional `Testy.LiveChecks` executable verifies an actual provider's intenti
 
 ```powershell
 dotnet run --project ./tests/Testy.LiveChecks/Testy.LiveChecks.csproj -c Release -- `
-  ./examples/provider-openrouter.json `
+  ./examples/provider-local-model.json `
   ./src/Testy.TestLab/bin/Release/net9.0-windows/Testy.TestLab.exe `
   ./verification/live-provider-safety
 ```
 
-Use a turn budget between 3 and 12 for this optional harness. Its failed/cancelled test runs are expected negative cases; `live-safety-report.json` passes only when their exact failure, explanation, preserved evidence, and prompt cancellation checks succeed. Actual OpenRouter results for two model families are documented in `verification/OPENROUTER-RESULTS.md`.
+Use a turn budget between 3 and 12 for this optional harness. Its failed/cancelled test runs are expected negative cases; `live-safety-report.json` passes only when their exact failure, explanation, preserved evidence, and prompt cancellation checks succeed.
 
 ## Evidence
 

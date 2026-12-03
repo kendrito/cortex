@@ -1766,14 +1766,14 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: '@Remote async registries(): Promise<PluginRegistries>',
-        description: 'Read the registries this manager asks: the configured first one, its fallbacks in order, and what pnpm\'s own configuration names.',
+        description: 'Read the internal registries this manager asks: the configured first one, its fallbacks in order, and what pnpm\'s own configuration names. Public ones are left out.',
         parameters: [],
         returns: 'The registries in pnpm\'s comparison form; null is the one pnpm\'s own configuration names, `resolved` as pnpm reads it now.',
       },
       {
         signature: '@Remote async inspect(spec: string, options?: InspectOptions, signal?: AbortSignal): Promise<PluginSpecInspection>',
         description: 'Read what a spec names before installing it.',
-        parameters: [{ name: 'spec', description: 'One package spec: a registry name, an absolute path, a git address, or a tarball.' }, { name: 'options', description: 'The registry asked first.' }, { name: 'signal', description: 'Ends a registry lookup early.' }],
+        parameters: [{ name: 'spec', description: 'One package spec: an internal registry\'s package name, an absolute path, or a local tarball.' }, { name: 'options', description: 'The registry asked first.' }, { name: 'signal', description: 'Ends a registry lookup early.' }],
         returns: 'The package the spec names, or why it is refused.',
       },
       {
@@ -1790,7 +1790,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: '@Remote installBundle(spec: string, options?: InstallBundleOptions): Promise<ChangeResult>',
-        description: 'Install a package using the same pnpm implementation as cortex plugin. GitHub repositories get a connection check bounded by githubConnectionTimeoutMs before pnpm starts; only network failures or timeouts stop installation, while pnpm owns authentication and transport fallback. An HTTP(S) Git URL on another host is installed over SSH instead when access probes bounded by gitTransportTimeoutMs find that only SSH can read it. A run that fails, is cancelled, or adds a package without a bundle patch restores `package.json` and `pnpm-lock.yaml` as they were; downloaded files can stay.',
+        description: 'Install a package using the same pnpm implementation as cortex plugin, from this machine or a registry on the internal network. Git repositories, download links, and public registries are refused before pnpm starts. A run that fails, is cancelled, or adds a package without a bundle patch restores `package.json` and `pnpm-lock.yaml` as they were; copied files can stay.',
         parameters: [{ name: 'spec', description: 'One package spec, including local paths relative to the invocation directory.' }, { name: 'options', description: 'Whether to activate the installed bundle (defaults to true), the request id a cancellation names, the pending build scripts to allow for this profile before pnpm runs, and the registry asked first.' }],
         returns: 'Package-manager diagnostics, the registries asked, and the observed activation outcome.',
       },
@@ -1804,7 +1804,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         signature: '@Remote async cancelInstall(requestId: PluginInstallRequestId): Promise<PluginInstallCancellation>',
         description: 'Stop an installation this manager owns and wait until its files are back.',
         parameters: [{ name: 'requestId', description: 'The id the installation was started with.' }],
-        returns: '`cancelled` once the Git check or pnpm exited and the files are restored, `too-late` once the bundle is being applied, `not-running` for any other id.',
+        returns: '`cancelled` once pnpm exited and the files are restored, `too-late` once the bundle is being applied, `not-running` for any other id.',
       },
       {
         signature: '@Remote removeBundle(name: string): Promise<ChangeResult>',
@@ -1896,7 +1896,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the argv to spawn instead, plus the enforcement completeness the selected backend achieves for it.',
       },
       {
-        signature: 'async guardRepositoryMetadata(policy: SandboxExecutionPolicy, signal?: AbortSignal, repositoryRoot?: string): Promise<SandboxEnforcement>',
+        signature: 'async guardRepositoryMetadata( policy: SandboxExecutionPolicy, signal?: AbortSignal, repositoryRoot?: string, ): Promise<SandboxEnforcement>',
         description: 'Re-establish the repository-metadata guard (see `gitGuardEntries`) for `policy` right before a HOST process runs git in its workspace, and report whether confined children under that policy are kept out of the repository metadata. Backends that express the guard in every wrap (a fresh mount namespace or path rules per call) have nothing to redo; a backend whose guard lives on the file objects (Windows security descriptors) re-applies it and refuses when a process already holds a guarded file or git folder open for writing or deleting. `full` only when every guard entry is held; `partial` when a backend cannot hold some of them (see `gitGuardGaps`), when the provider does not implement the guard (this default), and always under `danger-full-access`, whose unconfined children can rewrite anything. Under `read-only` children write nothing, so the answer is `full`.\n\nWithout `repositoryRoot` the answer is about the workspace-owned roots of `policy` as a whole (the workspace root alone on a backend whose process confinement grants only that root). With it, the answer is about that one repository: the host is about to run git pinned to the repository whose work tree root is `repositoryRoot`, which may lie above the workspace root inside an extra writable root (workspace `repo/packages/app`, extra root `repo`). Then only the guard entries of that repository count (`gitGuardEntries([repositoryRoot])`), and of those only the ones a confined child or a file tool under `policy` can reach; names that would turn another root into a repository of its own play no part. A repository root that lies inside a workspace-owned root without being one is not held by the wraps and the fence, so the answer is `partial`.',
         parameters: [{ name: 'policy', description: 'the policy children of this workspace run under (any mode).' }, { name: 'signal', description: 'cancellation before the guard is applied.' }, { name: 'repositoryRoot', description: 'the work tree root of the repository the host will run git in, when it is not the workspace root of `policy` (absolute).' }],
         returns: '`full` when children under `policy` cannot write the repository metadata of its workspace-owned roots (or of `repositoryRoot`, when given), `partial` when they can.',
@@ -5947,7 +5947,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ManagementError',
-    declaration: 'export interface ManagementError {\n    code: ReadOnlyReason | \'unknown-plugin\' | \'invalid-spec\' | \'ambiguous-install\' | \'not-bundle\' | \'not-removable\' | \'stop-profile\' | \'bundle-in-use\' | \'stale-approval\' | \'incompatible-version\' | \'unsupported-platform\' | \'operation-error\';\n    diagnostic?: string;\n    incompatible?: IncompatiblePlugin[];\n}',
+    declaration: 'export interface ManagementError {\n    code: ReadOnlyReason | \'unknown-plugin\' | \'invalid-spec\' | \'ambiguous-install\' | \'not-bundle\' | \'not-removable\' | \'stop-profile\' | \'bundle-in-use\' | \'stale-approval\' | \'incompatible-version\' | \'unsupported-platform\' | \'public-source\' | \'operation-error\';\n    diagnostic?: string;\n    incompatible?: IncompatiblePlugin[];\n}',
   },
   {
     name: 'ManualCompactAgentContext',
@@ -6231,7 +6231,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'PluginInspectProblem',
-    declaration: 'export type PluginInspectProblem = \'invalid-spec\' | \'already-installed\' | \'not-found\' | \'not-a-package\' | \'not-a-bundle\' | \'network\' | \'unknown\';',
+    declaration: 'export type PluginInspectProblem = \'invalid-spec\' | \'public-source\' | \'already-installed\' | \'not-found\' | \'not-a-package\' | \'not-a-bundle\' | \'network\' | \'unknown\';',
   },
   {
     name: 'PluginInstallCancellation',

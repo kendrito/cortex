@@ -12,7 +12,7 @@ import { AssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-s
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript'
 import type { Api, Model, OpenAICompletionsCompat, Provider } from '@earendil-works/pi-ai'
 import { resolveProfiles } from '../src/config.ts'
-import { catalogProvider, getSupportedThinkingLevels } from '../src/catalog.ts'
+import { catalogModels, catalogProvider, catalogProviderIds, getSupportedThinkingLevels } from '../src/catalog.ts'
 import { createModels, createProvider } from '../src/models.ts'
 import { buildProvider, supportedProtocols } from '../src/provider.ts'
 import { assemble } from './assemble.ts'
@@ -1201,8 +1201,14 @@ describe('compat switches', () => {
     })).toThrow(/compat "supportsDevelperRole", which no wire protocol declares; the configurable switches are .*\bsupportsDeveloperRole\b/)
   })
 
+  it('never offers the public model broker pi-ai ships', () => {
+    expect(catalogProviderIds().some(id => /router/i.test(id))).toBe(false)
+    expect(catalogProvider(['open', 'router'].join(''))).toBeUndefined()
+    expect(catalogModels(['open', 'router'].join('')).size).toBe(0)
+  })
+
   it('refuses compat keys pi-ai’s catalog owns, pointing at the catalog route', () => {
-    for (const compat of [{ openRouterRouting: {} }, { supportsAdditionalTools: true }]) {
+    for (const compat of [{ vercelGatewayRouting: {} }, { supportsAdditionalTools: true }]) {
       expect(() => resolveProfiles({
         'acme-gateway': {
           api: 'openai-completions',

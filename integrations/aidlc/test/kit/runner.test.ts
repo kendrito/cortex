@@ -17,7 +17,7 @@ function setup(overrides: Partial<KitRunnerOptions> = {}, ownsBaseEnv = false, s
   let clock = 1_000_000
   const runner = createKitRunner({
     spawner, locate: () => KIT, python: async () => PY, now: () => clock,
-    baseEnv: { Path: BIN, OPENROUTER_API_KEY: 'secret', PYTHONPATH: '/evil', GIT_DIR: '/x' },
+    baseEnv: { Path: BIN, MODEL_API_KEY: 'secret', PYTHONPATH: '/evil', GIT_DIR: '/x' },
     // No repository anywhere, whatever the machine running the suite has above the fake workspace.
     gitFs: memGit({}, []),
     ...overrides,
@@ -66,7 +66,7 @@ test('a status call: argv, kit folder as cwd, scrubbed environment, parsed JSON,
   assert.deepEqual(call.request.argv, ['py', '-3', ...PYTHON_FLAGS, KIT.cli, '--root', WS, 'status', '--format', 'json'])
   assert.equal(call.request.cwd, KIT.root, 'the kit runs in its own folder, never in the workspace')
   assert.equal(call.request.env.Path, BIN)
-  assert.equal(call.request.env.OPENROUTER_API_KEY, undefined)
+  assert.equal(call.request.env.MODEL_API_KEY, undefined)
   assert.equal(call.request.env.PYTHONPATH, undefined)
   assert.equal(call.request.env.GIT_DIR, join(KIT.root, NO_GIT_DIR), 'the host GIT_DIR is gone; no repository was seen, so git is pointed at a folder that never exists')
   assert.equal(call.request.env.GIT_WORK_TREE, undefined)

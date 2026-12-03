@@ -116,7 +116,7 @@ function Get-RigLane {
   $lockDir = & $abs $(if ($env:RIG_LOCK_DIR) { $env:RIG_LOCK_DIR } elseif (& $has 'buildDir') { $table.buildDir } else { 'locks' })
   $workspaces = & $abs $(if ($env:RIG_WORKSPACES) { $env:RIG_WORKSPACES } elseif (& $has 'workspaces') { $table.workspaces } else { Join-Path $tmp 'cortex-rig' })
   # the model route: lanes.json "model" over the defaults of lib\lane.mjs MODEL_DEFAULTS
-  $model = [ordered]@{ providerId = 'openrouter'; displayName = 'OpenRouter'; baseURL = 'https://openrouter.ai/api/v1'; apiKeyEnv = 'OPENROUTER_API_KEY'; id = 'deepseek/deepseek-v4.1-flash-1017'; secondId = 'deepseek/deepseek-v4.1-flash' }
+  $model = [ordered]@{ providerId = 'model-gateway'; displayName = 'Model gateway'; baseURL = 'https://models.internal/api/v1'; apiKeyEnv = 'RIG_MODEL_API_KEY'; id = 'deepseek/deepseek-v4.1-flash-1017'; secondId = 'deepseek/deepseek-v4.1-flash' }
   if (($table.PSObject.Properties.Name -contains 'model') -and $table.model) { foreach ($mp in $table.model.PSObject.Properties) { if ($model.Contains($mp.Name) -and $mp.Value) { $model[$mp.Name] = [string]$mp.Value } } }
   [pscustomobject]@{
     Lane         = $Lane

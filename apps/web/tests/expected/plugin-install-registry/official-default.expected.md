@@ -1,10 +1,10 @@
-- group "从哪个 npm 源下载插件":
-  - radio "npm 官方源 registry.npmjs.org" [checked]
-  - text: npm 官方源 registry.npmjs.org
-  - radio "packages.example.test"
-  - text: packages.example.test
+- group "从哪个内网插件源下载插件":
+  - radio "127.0.0.1:9" [checked]
+  - text: 127.0.0.1:9
+  - radio "10.0.0.9"
+  - text: 10.0.0.9
   - radio "自定义地址"
   - text: 自定义地址
   - textbox "自定义地址":
     - /placeholder: https://npm.example.com/
-  - text: 填写内网或私有 npm 源地址，以 http:// 或 https:// 开头。若为需要登录的源，请把凭据放在本机的 ~/.npmrc 里。
+  - text: 填写内网插件源地址，以 http:// 或 https:// 开头；公网地址会被拒绝。若为需要登录的源，请把凭据放在本机的 ~/.npmrc 里。

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rig fault proxy (RIG.md "Forced provider errors"). Started by `start.ps1 -Lane <n> -FaultProxy` on the lane's proxy
 // port; the lane's profile then points the model route at http://127.0.0.1:<proxy><path of the base URL>. It forwards
-// every request to the model route of lanes.json "model" (https://openrouter.ai/api/v1 as shipped) unchanged
+// every request to the model route of lanes.json "model" (https://models.internal/api/v1 as shipped) unchanged
 // (streaming included) except:
 //   - POST <base path>/chat/completions bodies get the same DeepSeek replay fix as the profile plugin (that plugin
 //     only rewrites requests addressed to the route itself, so behind the proxy the proxy applies it, from the same
@@ -21,7 +21,7 @@ import { request as httpsRequest } from 'node:https'
 import { appendFileSync } from 'node:fs'
 import { laneFromArgs } from './lib/lane.mjs'
 import { arm, decide, OFF, TOOLLESS_KEEP, toollessShape } from './lib/fault.mjs'
-import { normalizePayload } from './config/plugins/openrouter-deepseek-replay-compat.mjs'
+import { normalizePayload } from './config/plugins/deepseek-replay-compat.mjs'
 
 const cfg = laneFromArgs(process.argv.slice(2))
 // the upstream is the lane's model route (lanes.json "model".baseURL), never a host named anywhere else

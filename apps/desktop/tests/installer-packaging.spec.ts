@@ -106,7 +106,7 @@ describe('installer preparation preserves application dependencies', () => {
     const config = createElectronBuilderConfig({
       CORTEX_DESKTOP_APP_ID: 'com.example.installer',
       CORTEX_DESKTOP_AUTO_UPDATE_ENV: 'production',
-      CORTEX_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN: 'https://harness-test.deepseek.com',
+      CORTEX_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN: 'https://policy-test.invalid',
       CORTEX_DESKTOP_MANDATORY_UPDATE_PROD_ORIGIN: 'https://policy.example.com',
       CORTEX_DESKTOP_MACOS_SIGNING_IDENTITY: 'Example Company (TEAMID1234)',
       CORTEX_DESKTOP_MACOS_TEAM_ID: 'TEAMID1234',

@@ -40,7 +40,12 @@ export const AIDLC_KIT_UNPACK_PATTERN = '**/node_modules/@cortex/aidlc/kit/**/*'
 export const AIDLC_TREE_SITTER_DIRECTORY = join(AIDLC_PACKAGE_DIRECTORY, 'vendor', 'tree-sitter')
 /** electron-builder `asarUnpack` pattern that keeps the tree-sitter files as real files (imported by file URL). */
 export const AIDLC_TREE_SITTER_UNPACK_PATTERN = '**/node_modules/@cortex/aidlc/vendor/tree-sitter/**/*'
+/** Graphify and its parsers inside the prepared runtime tree. */
+export const AIDLC_GRAPHIFY_DIRECTORY = join(AIDLC_PACKAGE_DIRECTORY, 'vendor', 'graphify')
+/** electron-builder `asarUnpack` pattern that keeps Graphify as real files: Python cannot read inside `app.asar`. */
+export const AIDLC_GRAPHIFY_UNPACK_PATTERN = '**/node_modules/@cortex/aidlc/vendor/graphify/**/*'
 const KIT_LABEL = 'AIDLC kit'
+const GRAPHIFY_LABEL = 'AIDLC Graphify'
 /** SHA-256 of no bytes. */
 const EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 const TREE_SITTER_LABEL = 'AIDLC tree-sitter'
@@ -128,10 +133,10 @@ async function verifyUnpackedFolder(label, archive, sourceRoot, resourcesDir, di
 }
 
 /**
- * Reject an inline, absent, linked, changed or extra kit or tree-sitter file in the assembled application.
+ * Reject an inline, absent, linked, changed or extra kit, tree-sitter or Graphify file in the assembled application.
  * With `required` (the packaging path), a prepared tree without the AIDLC integration, or an integration
- * without its vendored tree-sitter folder, is an error: the app would ship without the kit or without the
- * campaign indexer's parsers. Without it, a tree without the integration has nothing to check (the result
+ * without its vendored tree-sitter or Graphify folder, is an error: the app would ship without the kit, the
+ * campaign indexer's parsers or Graphify. Without it, a tree without the integration has nothing to check (the result
  * is empty) and an integration without the tree-sitter folder has only its kit checked.
  * @param {string} sourceRoot Prepared and sealed cortex directory.
  * @param {string} resourcesDir Assembled application resources directory.
@@ -152,9 +157,17 @@ export async function verifyAidlcKitUnpack(sourceRoot, resourcesDir, options = {
   } else if (options.required === true) {
     throw new Error(`${TREE_SITTER_LABEL}: the prepared integration has no vendor/tree-sitter folder`)
   }
+  let graphify = []
+  if (await exists(join(sourceRoot, AIDLC_GRAPHIFY_DIRECTORY))) {
+    graphify = await listKitFiles(join(sourceRoot, AIDLC_GRAPHIFY_DIRECTORY), GRAPHIFY_LABEL)
+    if (!graphify.includes('VENDORED.json')) throw new Error(`${GRAPHIFY_LABEL}: the prepared integration has no vendor/graphify/VENDORED.json`)
+  } else if (options.required === true) {
+    throw new Error(`${GRAPHIFY_LABEL}: the prepared integration has no vendor/graphify folder`)
+  }
   const archive = await readAsar(join(resourcesDir, 'app.asar'))
   const checked = await verifyUnpackedFolder(KIT_LABEL, archive, sourceRoot, resourcesDir, AIDLC_KIT_DIRECTORY, files)
   if (treeSitter.length > 0) await verifyUnpackedFolder(TREE_SITTER_LABEL, archive, sourceRoot, resourcesDir, AIDLC_TREE_SITTER_DIRECTORY, treeSitter)
+  if (graphify.length > 0) await verifyUnpackedFolder(GRAPHIFY_LABEL, archive, sourceRoot, resourcesDir, AIDLC_GRAPHIFY_DIRECTORY, graphify)
   return checked
 }
 

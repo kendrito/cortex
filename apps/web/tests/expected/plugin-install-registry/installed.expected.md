@@ -5,11 +5,11 @@
   - paragraph: 版本 2.0.0
   - button "收起安装详情" [expanded]
   - paragraph: 安装位置：{{cwd}}
-  - paragraph: 第 1 次 · packages.example.test
-  - text: 失败 $ pnpm add mirrored-package --registry=https://packages.example.test/ 退出码 1
+  - paragraph: 第 1 次 · 10.0.0.9
+  - text: 失败 $ pnpm add mirrored-package --registry=http://10.0.0.9/ 退出码 1
   - button "复制"
-  - text: "ERR_PNPM_META_FETCH_FAIL GET https://packages.example.test/mirrored-package: socket hang up"
-  - paragraph: 第 2 次 · npm 官方源
+  - text: "ERR_PNPM_META_FETCH_FAIL GET http://10.0.0.9/mirrored-package: socket hang up"
+  - paragraph: 第 2 次 · 127.0.0.1:9
   - text: 已完成 $ pnpm add mirrored-package
   - button "复制"
   - text: Installed from the registry pnpm names

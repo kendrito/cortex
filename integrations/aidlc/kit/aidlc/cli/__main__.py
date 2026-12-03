@@ -556,23 +556,26 @@ def _build_parser() -> argparse.ArgumentParser:
     # --- install ----------------------------------------------------------
     sp = sub.add_parser(
         "install",
-        help="Install an optional integration (e.g. graphify) via pip",
+        help="Check a tool that ships with Cortex (graphify). Downloads nothing",
     )
     sp.add_argument("integration",
                     choices=["graphify"],
-                    help="Name of the integration to install")
-    sp.add_argument("--agent", action="append",
-                    choices=["claude-code", "codex", "generic"],
-                    help="AI-agent adapter(s) to wire the integration into. "
-                         "Pass multiple times for multi-agent setups. "
-                         "Default: auto-detect from the project's marker files.")
-    sp.add_argument("--no-agent-setup", action="store_true",
-                    help="Only pip-install the package; skip per-tool setup")
+                    help="Name of the tool to check")
     sp.add_argument("--python",
-                    help="Python interpreter to install into "
+                    help="Python interpreter to check with "
                          "(default: the one running this CLI)")
     sp.add_argument("--dry-run", action="store_true",
-                    help="Print the commands without executing them")
+                    help="Print the command without executing it")
+
+    # --- graphify ---------------------------------------------------------
+    sp = sub.add_parser(
+        "graphify",
+        help="Run the bundled Graphify on local files",
+        add_help=False,
+        prefix_chars="\0",
+    )
+    sp.add_argument("graphify_args", nargs=argparse.REMAINDER,
+                    help="Graphify command and its arguments")
 
     # --- log --------------------------------------------------------------
     sp = sub.add_parser(
@@ -628,6 +631,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         from aidlc.cli.commands.run import run as handler
     elif args.cmd == "install":
         from aidlc.cli.commands.install import run as handler
+    elif args.cmd == "graphify":
+        from aidlc.cli.commands.install import run_graphify as handler
     elif args.cmd == "log":
         from aidlc.cli.log import run as handler
     elif args.cmd == "hook":

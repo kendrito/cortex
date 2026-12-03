@@ -108,7 +108,7 @@ export type RegistryChoice =
   | { readonly kind: 'custom'; readonly url: string }
 
 /** The choice shown until the Host has said which registry it asks first: the one pnpm's own configuration names. */
-const OFFICIAL_REGISTRY: RegistryChoice = { kind: 'offered', registry: null }
+const DEFAULT_REGISTRY: RegistryChoice = { kind: 'offered', registry: null }
 
 /** Hold the manual-refresh spinner at least this long so a fast read does not flash it. */
 const REFRESH_SPINNER_MIN_MS = 400
@@ -419,7 +419,7 @@ export function sortPackages(packages: readonly PackageView[]): PackageView[] {
 }
 
 const IDLE_INSTALL: InstallState = {
-  open: false, spec: '', registries: null, registry: OFFICIAL_REGISTRY, registryOpen: false, registryError: false, attempts: null,
+  open: false, spec: '', registries: null, registry: DEFAULT_REGISTRY, registryOpen: false, registryError: false, attempts: null,
   phase: 'idle', inputError: null, subject: null, runs: [], detailsOpen: false,
   installed: null, restartRequired: false, failure: null, approvedBuilds: [], enabling: false,
 }
@@ -526,7 +526,7 @@ export class PluginManagerController {
         const install = this.getSnapshot().install
         if (install.requestId === undefined) {
           // A new dialog starts from the registry last used here and reads what the Host offers; a hidden install reopens as it is.
-          this.patch({ install: { ...IDLE_INSTALL, open: true, registry: this.registryMemory.getSnapshot() ?? OFFICIAL_REGISTRY } })
+          this.patch({ install: { ...IDLE_INSTALL, open: true, registry: this.registryMemory.getSnapshot() ?? DEFAULT_REGISTRY } })
           const read: RegistryRead = { choice: this.getSnapshot().install.registry }
           this.registryRead = read
           read.done = this.readRegistries(read).finally(() => { delete read.done })

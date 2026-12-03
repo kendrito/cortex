@@ -27,7 +27,7 @@ The Cordis framework and its foundation libraries are source-vendored into this 
 
 ## Vendored integration assets
 
-The AIDLC integration ships the AIDLC kit and the tree-sitter runtime and grammars as files inside `integrations/aidlc`; nothing is fetched at run time. Each directory preserves its upstream licence text.
+The AIDLC integration ships the AIDLC kit, the tree-sitter runtime and grammars, and Graphify with its parsers as files inside `integrations/aidlc`; nothing is fetched at run time. Each directory preserves its upstream licence text.
 
 | Asset | Version | Location | License | License text |
 | --- | --- | --- | --- | --- |
@@ -36,6 +36,37 @@ The AIDLC integration ships the AIDLC kit and the tree-sitter runtime and gramma
 | `tree-sitter-c` | 0.24.1 | [integrations/aidlc/vendor/tree-sitter](integrations/aidlc/vendor/tree-sitter/) | MIT | [integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-c](integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-c) |
 | `tree-sitter-cpp` | 0.23.4 | [integrations/aidlc/vendor/tree-sitter](integrations/aidlc/vendor/tree-sitter/) | MIT | [integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-cpp](integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-cpp) |
 | `tree-sitter-rust` | 0.24.0 | [integrations/aidlc/vendor/tree-sitter](integrations/aidlc/vendor/tree-sitter/) | MIT | [integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-rust](integrations/aidlc/vendor/tree-sitter/LICENSE.tree-sitter-rust) |
+| `d3` | 7.9.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | ISC | [integrations/aidlc/vendor/graphify/licenses/d3.txt](integrations/aidlc/vendor/graphify/licenses/d3.txt) |
+| `graphifyy` | 0.8.13 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/graphifyy.txt](integrations/aidlc/vendor/graphify/licenses/graphifyy.txt) |
+| `mermaid` | 11.16.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/mermaid.txt](integrations/aidlc/vendor/graphify/licenses/mermaid.txt) |
+| `networkx` | 3.7 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | BSD-3-Clause | [integrations/aidlc/vendor/graphify/licenses/networkx.txt](integrations/aidlc/vendor/graphify/licenses/networkx.txt) |
+| `tree-sitter` | 0.27.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter.txt) |
+| `tree-sitter-bash` | 0.25.1 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-bash.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-bash.txt) |
+| `tree-sitter-c` | 0.24.2 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-c.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-c.txt) |
+| `tree-sitter-c-sharp` | 0.24.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-c-sharp.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-c-sharp.txt) |
+| `tree-sitter-cpp` | 0.23.4 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-cpp.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-cpp.txt) |
+| `tree-sitter-elixir` | 0.3.5 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | Apache-2.0 | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-elixir.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-elixir.txt) |
+| `tree-sitter-fortran` | 0.6.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-fortran.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-fortran.txt) |
+| `tree-sitter-go` | 0.25.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-go.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-go.txt) |
+| `tree-sitter-groovy` | 0.1.2 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-groovy.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-groovy.txt) |
+| `tree-sitter-java` | 0.23.5 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-java.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-java.txt) |
+| `tree-sitter-javascript` | 0.25.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-javascript.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-javascript.txt) |
+| `tree-sitter-json` | 0.24.8 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-json.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-json.txt) |
+| `tree-sitter-julia` | 0.23.1 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-julia.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-julia.txt) |
+| `tree-sitter-kotlin` | 1.1.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-kotlin.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-kotlin.txt) |
+| `tree-sitter-lua` | 0.5.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-lua.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-lua.txt) |
+| `tree-sitter-objc` | 3.0.2 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-objc.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-objc.txt) |
+| `tree-sitter-php` | 0.25.2 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-php.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-php.txt) |
+| `tree-sitter-powershell` | 0.26.4 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-powershell.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-powershell.txt) |
+| `tree-sitter-python` | 0.25.0 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-python.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-python.txt) |
+| `tree-sitter-ruby` | 0.23.1 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-ruby.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-ruby.txt) |
+| `tree-sitter-rust` | 0.24.2 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-rust.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-rust.txt) |
+| `tree-sitter-scala` | 0.26.14 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-scala.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-scala.txt) |
+| `tree-sitter-swift` | 0.7.4 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-swift.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-swift.txt) |
+| `tree-sitter-typescript` | 0.23.2 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-typescript.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-typescript.txt) |
+| `tree-sitter-verilog` | 1.0.3 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-verilog.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-verilog.txt) |
+| `tree-sitter-zig` | 1.1.2 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/tree-sitter-zig.txt](integrations/aidlc/vendor/graphify/licenses/tree-sitter-zig.txt) |
+| `vis-network` | 10.1.5 | [integrations/aidlc/vendor/graphify](integrations/aidlc/vendor/graphify/) | MIT | [integrations/aidlc/vendor/graphify/licenses/vis-network.txt](integrations/aidlc/vendor/graphify/licenses/vis-network.txt) |
 
 ## Adapted source
 
@@ -100,7 +131,6 @@ External packages installed for runtime use or distributed inside the prebuilt b
 | [`execa`](https://github.com/sindresorhus/execa) | MIT |
 | [`fast-xml-parser`](https://github.com/NaturalIntelligence/fast-xml-parser) | MIT |
 | [`fflate`](https://github.com/101arrowz/fflate) | MIT |
-| [`hosted-git-info`](https://github.com/npm/hosted-git-info) | ISC |
 | [`immer`](https://github.com/immerjs/immer) | MIT |
 | [`js-yaml`](https://github.com/nodeca/js-yaml) | MIT |
 | [`katex`](https://github.com/KaTeX/KaTeX) | MIT |
@@ -201,7 +231,6 @@ External packages **directly declared** for development, tests, types, or toolin
 | [`@testing-library/react`](https://github.com/testing-library/react-testing-library) | MIT |
 | [`@types/babel__code-frame`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
 | [`@types/compression`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
-| [`@types/hosted-git-info`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
 | [`@types/js-yaml`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
 | [`@types/jsdom`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |
 | [`@types/mdast`](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT |

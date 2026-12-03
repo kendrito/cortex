@@ -6,10 +6,10 @@
   "workspacesComment": "Lane workspaces live OUTSIDE the rig and the Cortex checkout (<workspaces root>/lane<n>/workspaces), so the model of a live run cannot reach RIG.md, a scenario script or a fixture by walking up from its workspace (L4-av1). The root is the RIG_WORKSPACES environment variable, else <temp folder>/cortex-rig; a \"workspaces\" key here (an absolute folder outside both trees) is still read when the variable is not set.",
   "modelComment": "The model route every lane uses (RIG.md Requirements, 'Another route to the same model'): read by start.ps1 (profile template), faultproxy.mjs (upstream), the replay-compat plugin (through RIG_MODEL_ID and RIG_MODEL_ENDPOINT) and L12 (secondId). The key is read from the environment variable named by apiKeyEnv, never from a file. Never a stronger model: the scenarios are judged on DeepSeek V4.1 Flash 1017.",
   "model": {
-    "providerId": "openrouter",
-    "displayName": "OpenRouter",
-    "baseURL": "https://openrouter.ai/api/v1",
-    "apiKeyEnv": "OPENROUTER_API_KEY",
+    "providerId": "model-gateway",
+    "displayName": "Model gateway",
+    "baseURL": "https://models.internal/api/v1",
+    "apiKeyEnv": "RIG_MODEL_API_KEY",
     "id": "deepseek/deepseek-v4.1-flash-1017",
     "secondId": "deepseek/deepseek-v4.1-flash"
   },

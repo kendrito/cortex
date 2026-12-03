@@ -182,6 +182,7 @@ describe('integration tarballs', () => {
   const kit = [
     'kit/aidlc/cli/__main__.py', 'kit/aidlc/cli/__init__.py', 'kit/VENDORED.json', 'kit/LICENSE',
     'vendor/tree-sitter/VENDORED.json', 'vendor/tree-sitter/web-tree-sitter.js',
+    'vendor/graphify/VENDORED.json', 'vendor/graphify/run.py',
   ]
 
   it('drops Python caches and keeps the kit', () => {
@@ -209,7 +210,7 @@ describe('integration tarballs', () => {
       manifestMember(aidlcManifest), { path: 'package/lib/host.js' }, { path: 'package/lib/client.js' },
       ...kit.filter(file => file.startsWith('kit/')).map(file => ({ path: `package/${file}` })),
     ])
-    expect(() => sealIntegrationTarball('aidlc', noParsers)).toThrow('packed without vendor/tree-sitter/VENDORED.json, vendor/tree-sitter/web-tree-sitter.js')
+    expect(() => sealIntegrationTarball('aidlc', noParsers)).toThrow('packed without vendor/tree-sitter/VENDORED.json, vendor/tree-sitter/web-tree-sitter.js, vendor/graphify/VENDORED.json, vendor/graphify/run.py')
     const linked = writeTarball(root, 'c.tgz', [
       manifestMember({ name: '@cortex/progress-board', version: '0.1.0', main: 'lib/index.js' }),
       { path: 'package/lib/index.js' }, { path: 'package/lib/shared', type: '2' },
@@ -303,6 +304,7 @@ describe('installed integrations in the runtime tree', () => {
     for (const file of [
       'kit/aidlc/cli/__main__.py', 'kit/aidlc/cli/__init__.py', 'kit/VENDORED.json', 'kit/LICENSE',
       'vendor/tree-sitter/VENDORED.json', 'vendor/tree-sitter/web-tree-sitter.js',
+      'vendor/graphify/VENDORED.json', 'vendor/graphify/run.py',
     ]) {
       mkdirSync(dirname(join(kitRoot, file)), { recursive: true })
       writeFileSync(join(kitRoot, file), file)

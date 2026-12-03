@@ -287,7 +287,7 @@ test('the git listing forces the monitor, untracked cache and hooks off and drop
     GIT_DIR: 'elsewhere', git_work_tree: 'elsewhere', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.fsmonitor', GIT_CONFIG_VALUE_0: 'evil',
     GIT_EXTERNAL_DIFF: 'evil', GIT_SSH_COMMAND: 'evil', GIT_OPTIONAL_LOCKS: '1', GIT_CONFIG_GLOBAL: 'evil', DROPPED: undefined,
     GIT_ALLOW_PROTOCOL: 'file:ext:ssh', GIT_NO_LAZY_FETCH: '0',
-    OPENROUTER_API_KEY: 'k', DEEPSEEK_KEY: 'k', GITHUB_TOKEN: 't', npm_config_token: 't', AWS_SECRET_ACCESS_KEY: 's', MY_PASSWORD: 'p',
+    MODEL_API_KEY: 'k', DEEPSEEK_KEY: 'k', GITHUB_TOKEN: 't', npm_config_token: 't', AWS_SECRET_ACCESS_KEY: 's', MY_PASSWORD: 'p',
     NODE_OPTIONS: '--require x', SYSTEMROOT: 'sysroot',
   }
   const hooks = neverHooksDir()

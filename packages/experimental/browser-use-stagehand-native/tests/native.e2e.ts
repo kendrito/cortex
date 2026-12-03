@@ -1,7 +1,7 @@
 /** Opt-in installed Stagehand smoke against an owned local page and optional real model. */
 
 import { createServer } from 'node:http'
-import { execFile, spawn } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { once } from 'node:events'
 import { chmod, mkdtemp, readFile, rm, writeFile, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -27,7 +27,7 @@ class ImageCapabilities extends LlmAdapter {
   async * stream(_options: GenerateOptions): AsyncIterable<StreamChunk> { throw new Error('Unexpected model call in browser smoke') }
 }
 
-it.skipIf(process.env.CORTEX_STAGEHAND_E2E !== '1')('launches and attaches to installed Chromium while preserving the external browser', { timeout: 120_000, retry: 0 }, async ({ signal }) => {
+it.skipIf(process.env.CORTEX_STAGEHAND_E2E !== '1')('launches installed Chromium, visits a loopback page, and refuses the public internet', { timeout: 120_000, retry: 0 }, async ({ signal }) => {
   const executable = process.env.CORTEX_BROWSER_EXECUTABLE
   if (executable === undefined) throw new Error('CORTEX_STAGEHAND_E2E requires CORTEX_BROWSER_EXECUTABLE')
   const server = createServer((_request, response) => {
@@ -36,8 +36,6 @@ it.skipIf(process.env.CORTEX_STAGEHAND_E2E !== '1')('launches and attaches to in
   })
   const root = await mkdtemp(join(tmpdir(), 'cortex-stagehand-live-'))
   const ctx = new Context()
-  let external: ReturnType<typeof spawn> | undefined
-  let exited: Promise<unknown> | undefined
   try {
     await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
     const address = server.address()
@@ -60,49 +58,19 @@ it.skipIf(process.env.CORTEX_STAGEHAND_E2E !== '1')('launches and attaches to in
     const screenshot = await execute('screenshot', {})
     expect(screenshot.isError, JSON.stringify(screenshot.content)).toBe(false)
     expect(screenshot.content.some(block => block.type === 'image')).toBe(true)
+    for (const address of ['https://www.google.com/search?q=cortex', 'https://1.1.1.1/']) {
+      const refused = await execute('navigate', { url: address })
+      expect(refused.isError).toBe(true)
+      expect(JSON.stringify(refused.content)).toContain('Blocked by Cortex')
+    }
     await launched.dispose()
 
-    external = spawn(executable, [
-      '--headless=new', '--remote-debugging-port=0', '--enable-unsafe-extension-debugging', '--remote-allow-origins=*',
-      `--user-data-dir=${join(root, 'external-profile')}`, '--no-first-run', '--no-default-browser-check', 'about:blank',
-    ], { stdio: ['ignore', 'ignore', 'pipe'] })
-    exited = once(external, 'exit')
-    const endpoint = await new Promise<string>((resolve, reject) => {
-      let stderr = ''
-      external!.stderr!.on('data', (chunk: Buffer) => {
-        stderr += chunk.toString()
-        const match = /DevTools listening on (ws:\/\/[^\s]+)/u.exec(stderr)
-        if (match?.[1] !== undefined) resolve(match[1])
-      })
-      external!.once('error', reject)
-      external!.once('exit', (code) => { reject(new Error(`External Chrome exited before readiness (${code}): ${stderr}`)) })
-    })
-    const attached = ctx.plugin(Provider, { model: nativeModel, mode: 'attach', cdpEndpoint: endpoint })
-    await attached
-    const attachedNavigation = await execute('navigate', { url })
-    expect(attachedNavigation.isError, JSON.stringify(attachedNavigation.content)).toBe(false)
-    const createdUrl = `${url}created-by-tool`
-    const created = await execute('tabs', { action: 'new', url: createdUrl })
-    expect(created.isError, JSON.stringify(created.content)).toBe(false)
-    await attached.dispose()
-    expect(external.exitCode).toBeNull()
-    const versionUrl = new URL(endpoint)
-    versionUrl.protocol = 'http:'
-    versionUrl.pathname = '/json/list'
-    const targets = await (await fetch(versionUrl, { signal })).json() as Array<{ url: string }>
-    expect(targets.some(target => target.url === url)).toBe(true)
-    expect(targets.some(target => target.url === createdUrl)).toBe(true)
     const { stdout } = await promisify(execFile)(process.execPath, [
-      fileURLToPath(new URL('./fixtures/built-attachment.mjs', import.meta.url)), endpoint, `${url}built-worker`,
+      fileURLToPath(new URL('./fixtures/built-provider.mjs', import.meta.url)), executable, `${url}built-worker`,
     ], { signal, env: {} })
     expect(stdout).toContain('Stagehand fixture')
-    expect(external.exitCode).toBeNull()
-    const afterBuilt = await (await fetch(versionUrl, { signal })).json() as Array<{ url: string }>
-    expect(afterBuilt.some(target => target.url === `${url}built-worker`)).toBe(true)
   } finally {
     await ctx.fiber.dispose()
-    if (external !== undefined && external.exitCode === null) external.kill('SIGTERM')
-    await exited
     await new Promise<void>((resolve, reject) => { server.close((error) => { if (error) reject(error); else resolve() }) })
     await rm(root, { recursive: true, force: true })
   }

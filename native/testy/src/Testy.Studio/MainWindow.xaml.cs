@@ -850,7 +850,7 @@ public partial class MainWindow : Window
         {
             ProviderKind.Codex => "Codex uses the Codex program installed on this PC and your existing sign-in; no API key is needed. In AI-guided runs the AI chooses one action at a time, sees the result, and decides again. Created tests stay editable before you run them.",
             ProviderKind.OpenAI => "OpenAI uses the Responses API with a supported model. OpenAI computer-use mode sends real Windows input; turn it off to use Testy's control tools. Enter the server URL, the model and an API key (saved below, or from an environment variable).",
-            ProviderKind.Compatible => "Compatible works with any Chat Completions server, such as OpenRouter, LM Studio or Ollama, and uses Testy's control tools. Turn off screenshots for text-only models. Enter the server URL, the model and, if needed, a key.",
+            ProviderKind.Compatible => "Compatible works with any Chat Completions server, such as a company gateway, LM Studio or Ollama, and uses Testy's control tools. Turn off screenshots for text-only models. Enter the server URL, the model and, if needed, a key.",
             _ => "Offline is not an AI. It turns simple commands into steps, one per line:\nclick id:AddCustomer\ntype \"Ada\" into id:CustomerName\nassert text id:StatusMessage = \"Customer added: Ada\"\nChoose Codex to describe tests in everyday language."
         };
     }

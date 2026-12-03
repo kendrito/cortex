@@ -7,6 +7,9 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import { initProfile } from '@cortex/app-boot'
 import { runProfilePnpm } from '../src/operations.ts'
 
+// These cases cover package-run mechanics with fake package managers and registries; source-policy.spec.ts covers what may be asked.
+vi.mock('../src/source-policy.ts', async () => (await import('./open-source-policy.ts')).openSourcePolicy())
+
 const observed = vi.hoisted(() => {
   const logs: Array<{ handle: FileHandle; fd: number }> = []
   return { logs }

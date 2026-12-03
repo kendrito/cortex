@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Browser, ChromeReleaseChannel, CDP_WEBSOCKET_ENDPOINT_REGEX, computeSystemExecutablePath, launch } from '@puppeteer/browsers'
+import { chromiumNetworkSwitches } from '@cortex/experimental-browser-use-runtime/network'
 import { scrubbedParentEnv } from '@cortex/subprocess'
 import type { NativeBrowserConfig } from './native.ts'
 
@@ -18,10 +19,11 @@ export interface OwnedChromium {
 /**
  * Launch Chromium with scrubbed environment and OS-allocated debugging port.
  * @param config - executable, window visibility, and startup deadline.
+ * @param proxyUrl - internal-network filter every connection goes through.
  * @param signal - cancellation before the caller receives browser ownership.
  * @returns the owned browser after its debugging endpoint is ready.
  */
-export async function launchChromium(config: NativeBrowserConfig, signal: AbortSignal): Promise<OwnedChromium> {
+export async function launchChromium(config: NativeBrowserConfig, proxyUrl: string, signal: AbortSignal): Promise<OwnedChromium> {
   signal.throwIfAborted()
   const executablePath = config.executablePath
     ?? computeSystemExecutablePath({ browser: Browser.CHROME, channel: ChromeReleaseChannel.STABLE })
@@ -42,6 +44,7 @@ export async function launchChromium(config: NativeBrowserConfig, signal: AbortS
       args: [
         '--remote-debugging-port=0', '--enable-unsafe-extension-debugging', '--remote-allow-origins=*',
         '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`,
+        ...chromiumNetworkSwitches(proxyUrl),
         ...config.headless ? ['--headless=new'] : [],
         'about:blank',
       ],

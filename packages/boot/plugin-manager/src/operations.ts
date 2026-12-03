@@ -13,7 +13,8 @@ import {
   evaluatePluginCompatibility, pluginCompatibilityWarning, type ProfileManifest,
 } from '@cortex/app-boot'
 import { scrubbedParentEnv } from '@cortex/subprocess'
-import { parseInstallSpec } from './install-spec.ts'
+import { InvalidInstallSpecError, parseInstallSpec } from './install-spec.ts'
+import { PublicSourceError, assertInternalArguments, openInternalRun, type InternalRun } from './source-policy.ts'
 import { awaitTreeGone, leadsOwnGroup, treeAlive, type RunTree } from './run-tree.ts'
 import { incompatiblePlugin } from './failure.ts'
 import type { IncompatiblePlugin, PackageResult, Registry } from './types.ts'
@@ -174,11 +175,12 @@ function namedSpecs(args: readonly string[]): string[] {
  * @param options Pnpm executable, prefix arguments, the caller's bound and signal.
  * @param environment Environment of the caller's pnpm invocations.
  * @param flags Flags of the run itself, so the lookup asks the registry that run will use.
+ * @param network The run's internal-network filter.
  * @returns The package manifest, or undefined when reading it would need the installation itself.
  */
 async function namedSpecManifest(
   dir: string, spec: string, options: PackageOperationOptions, environment: Readonly<Record<string, string | undefined>>,
-  flags: readonly string[],
+  flags: readonly string[], network: InternalRun,
 ): Promise<object | undefined> {
   const parsed = parseInstallSpec(spec)
   if (parsed.kind === 'path') {
@@ -188,7 +190,7 @@ async function namedSpecManifest(
   if (parsed.kind !== 'registry') return undefined
   const viewed = await execa(options.command ?? 'pnpm', [
     ...options.args ?? [], 'view', parsed.spec, 'name', 'version', 'peerDependencies', '--json',
-    ...flags, '--config.fetch-retries=0',
+    ...flags, '--config.fetch-retries=0', ...network.flags,
   ], {
     cwd: dir, env: environment, extendEnv: false, reject: false, stdin: 'ignore',
     ...options.signal === undefined ? {} : { cancelSignal: options.signal },
@@ -287,6 +289,8 @@ function bundleComponentManifests(manifest: ProfileManifest, dir: string, anchor
  * Newly installed or updated direct dependencies are checked even when activation is disabled;
  * an untouched dependency never blocks an unrelated operation and stays denied at startup.
  * Compatibility denial restores the profile manifest and lockfile, but leaves downloaded modules on disk.
+ * Packages come from this machine or a registry on the internal network: an invocation that names another source
+ * is refused before pnpm starts, and pnpm, git, and install scripts reach the network through the internal filter.
  * @param context Launcher-owned profile and resolution locations.
  * @param args Pnpm arguments, before relative path anchoring.
  * @param options Output, activation and cancellation policy.
@@ -327,7 +331,8 @@ export async function runProfilePnpm(
       output = output.subarray(output.length - options.outputBytes)
     }
   }
-  const environment = { ...(options.execution === 'cli' ? process.env : scrubbedParentEnv()), ...options.env }
+  await using network = await openInternalRun()
+  const environment = { ...(options.execution === 'cli' ? process.env : scrubbedParentEnv()), ...options.env, ...network.env }
   const restore = async (): Promise<void> => {
     for (const file of savedFiles) {
       if (file.text === undefined) await rm(file.path, { force: true })
@@ -344,6 +349,15 @@ export async function runProfilePnpm(
     await log.close()
     return { exitCode: 1, output: output.toString('utf8'), truncated, logPath, incompatible }
   }
+  try {
+    await assertInternalArguments(args.map(argument => anchorPathSpec(argument, context.cwd)), () => readProfileRegistry(dir, {
+      ...options.command === undefined ? {} : { command: options.command }, ...options.args === undefined ? {} : { args: options.args },
+      env: environment, timeoutMs: options.lookupTimeoutMs ?? LOOKUP_TIMEOUT_MS,
+    }))
+  } catch (error) {
+    if (!(error instanceof PublicSourceError) && !(error instanceof InvalidInstallSpecError)) throw error
+    return await rejected([error.message], 'nothing was installed')
+  }
   // An install command names the packages it adds, so their manifests are read and checked before
   // pnpm runs: an incompatible version is never installed, and the one already in use keeps working.
   const preflight: string[] = []
@@ -354,7 +368,7 @@ export async function runProfilePnpm(
     // A spec whose manifest cannot be read or validated is left to the run itself and to the check
     // after installation, which reports what it could not validate.
     try {
-      const manifest = await namedSpecManifest(dir, anchorPathSpec(raw, context.cwd), options, environment, registryFlags)
+      const manifest = await namedSpecManifest(dir, anchorPathSpec(raw, context.cwd), options, environment, registryFlags, network)
       if (manifest === undefined) continue
       const issue = evaluatePluginCompatibility(manifest, exemptions)
       if (issue !== undefined && !issue.exempted) {
@@ -369,7 +383,9 @@ export async function runProfilePnpm(
   // run is killed: a lifecycle script outlives the pnpm process that started it.
   // The CLI keeps the caller's process group, so an interrupt still reaches it.
   const grouped = leadsOwnGroup(options.execution)
-  const child = execa(options.command ?? 'pnpm', [...options.args ?? [], ...args.map(arg => anchorPathSpec(arg, context.cwd))], {
+  const child = execa(options.command ?? 'pnpm', [
+    ...options.args ?? [], ...args.map(arg => anchorPathSpec(arg, context.cwd)), ...network.flags,
+  ], {
     cwd: dir, env: environment, extendEnv: false, reject: false,
     stdout: options.execution === 'cli' ? 'inherit' : 'pipe',
     stderr: options.execution === 'cli' ? 'inherit' : 'pipe',
@@ -519,7 +535,7 @@ export async function runProfilePnpm(
         await restore()
         const hadLockfile = savedFiles.some(file => file.path.endsWith('pnpm-lock.yaml') && file.text !== undefined)
         const repair = ['install', hadLockfile ? '--frozen-lockfile' : '--config.lockfile=false']
-        const repairing = execa(options.command ?? 'pnpm', [...options.args ?? [], ...repair], {
+        const repairing = execa(options.command ?? 'pnpm', [...options.args ?? [], ...repair, ...network.flags], {
           cwd: dir, env: environment, extendEnv: false, reject: false, stdin: 'ignore',
           ...options.idleTimeoutMs === undefined ? {} : { timeout: options.idleTimeoutMs },
         })
@@ -614,10 +630,12 @@ export interface PackageViewOptions {
  * @returns The registry URL as pnpm printed it, or null when pnpm did not answer with one.
  */
 export async function readProfileRegistry(
-  dir: string, options: { command?: string; args?: readonly string[]; env?: Readonly<Record<string, string>>; timeoutMs: number },
+  dir: string,
+  options: { command?: string; args?: readonly string[]; env?: Readonly<Record<string, string | undefined>>; timeoutMs: number },
 ): Promise<string | null> {
-  const result = await execa(options.command ?? 'pnpm', [...options.args ?? [], 'config', 'get', 'registry'], {
-    cwd: dir, env: { ...scrubbedParentEnv(), ...options.env }, extendEnv: false, reject: false, stdin: 'ignore', timeout: options.timeoutMs,
+  await using network = await openInternalRun()
+  const result = await execa(options.command ?? 'pnpm', [...options.args ?? [], 'config', 'get', 'registry', ...network.flags], {
+    cwd: dir, env: { ...scrubbedParentEnv(), ...options.env, ...network.env }, extendEnv: false, reject: false, stdin: 'ignore', timeout: options.timeoutMs,
   })
   // The registry is the last line: pnpm may print a notice before it.
   const answer = result.exitCode === 0 ? result.stdout.trim().replace(/^[\s\S]*\n/, '').trim() : ''
@@ -645,11 +663,12 @@ export function registryArguments(registry: Registry): string[] {
  * @returns pnpm's exit, output, and how the lookup ended.
  */
 export async function viewProfilePackage(dir: string, spec: string, options: PackageViewOptions): Promise<PackageViewResult> {
+  await using network = await openInternalRun()
   const result = await execa(options.command ?? 'pnpm', [
     ...options.args ?? [], 'view', spec, 'name', 'version', 'description', 'cortex', '--json',
-    ...registryArguments(options.registry ?? null), '--config.fetch-retries=0',
+    ...registryArguments(options.registry ?? null), '--config.fetch-retries=0', ...network.flags,
   ], {
-    cwd: dir, env: { ...scrubbedParentEnv(), ...options.env }, extendEnv: false, reject: false, stdin: 'ignore',
+    cwd: dir, env: { ...scrubbedParentEnv(), ...options.env, ...network.env }, extendEnv: false, reject: false, stdin: 'ignore',
     timeout: options.timeoutMs, ...options.signal === undefined ? {} : { cancelSignal: options.signal },
   })
   const cause = result.exitCode === undefined && !result.timedOut && !result.isCanceled

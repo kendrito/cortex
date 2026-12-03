@@ -164,7 +164,6 @@ function createLocalProbeEmbedder(model: string): LocalProbeEmbedder {
     provider: "local",
     model,
     dimensions: 384,
-    openRouter: false,
     cache: { enabled: false, maxItems: 0 },
   });
 }

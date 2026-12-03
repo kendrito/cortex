@@ -9,6 +9,7 @@
 //   1. runs the kit's own `adoption.plan` for every mode against the new copy and against the
 //      whole kit at that commit, and stops when the file lists differ (a missing source would make
 //      `init` install a silently incomplete lifecycle),
+//      Cortex's own versions of a few kit files (scripts/kit-overlay) replace theirs first,
 //   2. writes kit/VENDORED.json (name, version, source commit, time, sha256 of every file, the
 //      per-mode adoption lists), kit/LICENSE and kit/.gitattributes,
 //   3. prints what changed against the previous copy and swaps the new copy in,
@@ -237,6 +238,20 @@ function nameOf(files) {
   return match === null ? 'aidlc-kit' : match[1];
 }
 
+// Cortex's own versions of kit files (scripts/kit-overlay). Each replaces one exact kit file, so a kit that changed
+// the file stops here instead of losing either change.
+function applyOverlay(files) {
+  const root = resolve(packageRoot, 'scripts', 'kit-overlay');
+  const { replaces } = JSON.parse(readFileSync(join(root, 'OVERLAY.json'), 'utf8'));
+  for (const [path, replaced] of Object.entries(replaces)) {
+    const upstream = files.get(path);
+    if (upstream === undefined) fail(`kit-overlay: the kit has no ${path}`);
+    if (sha256(upstream) !== replaced) fail(`kit-overlay: the kit changed ${path}; bring scripts/kit-overlay/${path} and OVERLAY.json up to date`);
+    files.set(path, readFileSync(join(root, ...path.split('/'))));
+  }
+  return Object.keys(replaces).sort();
+}
+
 function previousManifest() {
   try { return JSON.parse(readFileSync(join(kitDir, 'VENDORED.json'), 'utf8')); } catch { return null; }
 }
@@ -274,6 +289,7 @@ function main() {
   const whole = entries.filter(entry => entry.type === 'blob' && entry.path.startsWith('aidlc/') && entry.mode !== '120000');
   const blobs = readBlobs(from, [...chosen, ...whole].map(entry => entry.oid));
   const files = new Map(chosen.map(entry => [entry.path, blobs.get(entry.oid)]));
+  const changedByCortex = applyOverlay(files);
   const hashes = Object.fromEntries([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([path, bytes]) => [path, sha256(bytes)]));
 
   const previous = previousManifest();
@@ -310,6 +326,7 @@ function main() {
       vendoredAt: new Date().toISOString(),
       files: hashes,
       adoption: fullPlans,
+      changedByCortex,
     };
     writeFileSync(join(staging, 'VENDORED.json'), JSON.stringify(manifest, null, 2) + '\n');
     writeFileSync(join(staging, 'LICENSE'), LICENSE);

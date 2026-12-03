@@ -94,7 +94,7 @@ it.each([
   expect(session.snapshotEvents()).toEqual([])
 })
 
-it.each([{ model: 'openrouter/other-model' }, { provider: 'other' }, { endpoint: 'https://example.test' }, { stream: true }])(
+it.each([{ model: 'local/other-model' }, { provider: 'other' }, { endpoint: 'https://example.test' }, { stream: true }])(
   'refuses child routing and unsupported protocol fields: %j', async (extra) => {
     const { adapter, body, post } = await setup()
     expect((await post({ ...body, ...extra })).status).toBe(400)

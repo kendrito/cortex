@@ -100,8 +100,5 @@ export async function runPlugin(profile: string, args: readonly string[], packag
     process.stderr.write(`cortex: to accept the risk, run: cortex plugin --profile ${profile} allow-version ${name}@${version} --cortex-version ${runtimeVersion} --accept-risk\n`)
   }
   if (result.exitCode !== 0) process.stderr.write(`cortex: plugin command failed; diagnostics: ${result.logPath}\n`)
-  if (result.exitCode !== 0 && args.some(argument => /^git\+|^github:|\.git(?:#|$)/.test(argument))) {
-    process.stderr.write(`cortex: git-hosted plugins build on install via their prepare script, which pnpm blocks until allowed — add the exact key pnpm printed above under allowBuilds in ${join(resolveProfileDir(profile), 'pnpm-workspace.yaml')}, then re-run\n`)
-  }
   return result.exitCode
 }

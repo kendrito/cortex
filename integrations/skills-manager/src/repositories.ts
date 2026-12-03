@@ -112,7 +112,11 @@ async function readResponse(response: Response, limit: number) {
   return Buffer.concat(chunks, length);
 }
 
-export function createRepositoryManager({ fetchImpl = globalThis.fetch, log }: {fetchImpl?: typeof fetch; log?: Log} = {}) {
+const BLOCKED = "公共仓库下载已禁用，请改用本地技能目录";
+/** Cortex never downloads from public repositories; only tests supply another transport. */
+const blockedFetch: typeof fetch = async () => { throw failure(BLOCKED, "error.repo.blocked"); };
+
+export function createRepositoryManager({ fetchImpl = blockedFetch, log }: {fetchImpl?: typeof fetch; log?: Log} = {}) {
   const file = join(managerHomePath(), "repositories.json");
   let queue: Promise<unknown> = Promise.resolve();
   const serialize: Serialize = (task, recover = true) => { const run = async () => { if (recover) await recoverPending(); return task(); }; const next = queue.then(run, run); queue = next.catch(() => {}); return next; };
@@ -267,6 +271,7 @@ export function createRepositoryManager({ fetchImpl = globalThis.fetch, log }: {
     list: () => serialize(list),
     ...createRepositoryUpdater({ read, write, repository, download, serialize, parseRepositoryInput }),
     add: (input: RepositoryInput) => serialize(async () => {
+      if (fetchImpl === blockedFetch) throw failure(BLOCKED, "error.repo.blocked");
       const source = parseRepositoryInput(input), data = await read();
       const id = createHash("sha256").update(JSON.stringify(source)).digest("hex").slice(0, 24);
       if (data.repositories.some((r) => r.id === id)) throw failure("该仓库已添加");

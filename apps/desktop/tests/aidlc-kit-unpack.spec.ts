@@ -12,6 +12,7 @@ import { readAsar } from 'app-builder-lib/out/asar/asar.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AIDLC_KIT_UNPACK_PATTERN,
+  AIDLC_GRAPHIFY_UNPACK_PATTERN,
   AIDLC_TREE_SITTER_UNPACK_PATTERN,
   bundledKitFound,
   debuggerPage,
@@ -79,7 +80,7 @@ function treeSitterManifest(): string {
   })
 }
 
-async function fixture(options: { withAidlc?: boolean; withTreeSitter?: boolean } = {}) {
+async function fixture(options: { withAidlc?: boolean; withTreeSitter?: boolean; withGraphify?: boolean } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'aidlc-kit-unpack-'))
   roots.push(root)
   const appDir = join(root, 'app')
@@ -105,6 +106,10 @@ async function fixture(options: { withAidlc?: boolean; withTreeSitter?: boolean 
     if (options.withTreeSitter !== false) {
       for (const [file, body] of Object.entries(TREE_SITTER_FILES)) await write(join(aidlc, 'vendor', 'tree-sitter', file), body)
       await write(join(aidlc, 'vendor', 'tree-sitter', 'VENDORED.json'), treeSitterManifest())
+    }
+    if (options.withGraphify !== false) {
+      await write(join(aidlc, 'vendor', 'graphify', 'run.py'), 'print()')
+      await write(join(aidlc, 'vendor', 'graphify', 'VENDORED.json'), '{}')
     }
   }
   return { root, appDir, source, resources, kit: join(aidlc, 'kit'), treeSitter: join(aidlc, 'vendor', 'tree-sitter') }
@@ -146,6 +151,7 @@ describe('AIDLC kit unpack', () => {
     const config = windowsConfig()
     expect(config.asarUnpack).toContain(AIDLC_KIT_UNPACK_PATTERN)
     expect(config.asarUnpack).toContain(AIDLC_TREE_SITTER_UNPACK_PATTERN)
+    expect(config.asarUnpack).toContain(AIDLC_GRAPHIFY_UNPACK_PATTERN)
     const input = await fixture()
     await packageFixture(input, [...config.asarUnpack])
     const files = await verifyAidlcKitUnpack(input.source, input.resources, { required: true })
@@ -163,15 +169,25 @@ describe('AIDLC kit unpack', () => {
     await packageFixture(inline, [AIDLC_KIT_UNPACK_PATTERN])
     await expect(verifyAidlcKitUnpack(inline.source, inline.resources)).rejects.toThrow('AIDLC tree-sitter: file must be unpacked from app.asar')
     const changed = await fixture()
-    await packageFixture(changed, [AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN])
+    await packageFixture(changed, [AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN, AIDLC_GRAPHIFY_UNPACK_PATTERN])
     const unpacked = join(changed.resources, 'app.asar.unpacked', 'cortex', 'node_modules', '@cortex', 'aidlc', 'vendor', 'tree-sitter')
     await writeFile(join(unpacked, 'web-tree-sitter.js'), 'export {}\n')
     await expect(verifyAidlcKitUnpack(changed.source, changed.resources)).rejects.toThrow('AIDLC tree-sitter: bytes changed: web-tree-sitter.js')
     await expect(verifyVendoredTreeSitter(unpacked)).rejects.toThrow('AIDLC tree-sitter: vendored file changed: web-tree-sitter.js')
     // An older prepared tree without the folder: only the packaging path requires it.
     const bare = await fixture({ withTreeSitter: false })
-    await packageFixture(bare, [AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN])
+    await packageFixture(bare, [AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN, AIDLC_GRAPHIFY_UNPACK_PATTERN])
     await expect(verifyAidlcKitUnpack(bare.source, bare.resources, { required: true })).rejects.toThrow('AIDLC tree-sitter: the prepared integration has no vendor/tree-sitter folder')
+    await expect(verifyAidlcKitUnpack(bare.source, bare.resources)).resolves.toHaveLength(Object.keys(KIT_FILES).length + 1)
+  }, 90_000)
+
+  it('rejects Graphify left inside the archive, and a missing Graphify folder when required', async () => {
+    const inline = await fixture()
+    await packageFixture(inline, [AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN])
+    await expect(verifyAidlcKitUnpack(inline.source, inline.resources)).rejects.toThrow('AIDLC Graphify: file must be unpacked from app.asar')
+    const bare = await fixture({ withGraphify: false })
+    await packageFixture(bare, [AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN, AIDLC_GRAPHIFY_UNPACK_PATTERN])
+    await expect(verifyAidlcKitUnpack(bare.source, bare.resources, { required: true })).rejects.toThrow('AIDLC Graphify: the prepared integration has no vendor/graphify folder')
     await expect(verifyAidlcKitUnpack(bare.source, bare.resources)).resolves.toHaveLength(Object.keys(KIT_FILES).length + 1)
   }, 90_000)
 
@@ -196,7 +212,7 @@ describe('AIDLC kit unpack', () => {
 
   it.each(['changed', 'missing', 'extra'] as const)('rejects %s unpacked kit bytes', async (state) => {
     const input = await fixture()
-    await packageFixture(input, [AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN])
+    await packageFixture(input, [AIDLC_KIT_UNPACK_PATTERN, AIDLC_TREE_SITTER_UNPACK_PATTERN, AIDLC_GRAPHIFY_UNPACK_PATTERN])
     const unpacked = join(input.resources, 'app.asar.unpacked', 'cortex', 'node_modules', '@cortex', 'aidlc', 'kit')
     if (state === 'changed') await writeFile(join(unpacked, 'aidlc', 'cli', '__init__.py'), '__version__ = "0"\n')
     if (state === 'missing') await rm(join(unpacked, 'LICENSE'))

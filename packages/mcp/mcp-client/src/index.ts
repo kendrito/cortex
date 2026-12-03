@@ -100,6 +100,8 @@ export interface StdioConfig {
   failOnStartupError: boolean
   /** Maximum UTF-8 bytes of attributed server instructions (default 32768). */
   maxInstructionBytes?: number
+  /** Raw tool names this server lists that are never registered; omission registers every listed tool. */
+  excludedTools?: string[]
   /** Automatic reconnect policy after a lost connection; omission uses the defaults. */
   reconnect?: ReconnectConfig
 }
@@ -130,6 +132,8 @@ export interface StreamableHttpConfig {
   failOnStartupError: boolean
   /** Maximum UTF-8 bytes of attributed server instructions (default 32768). */
   maxInstructionBytes?: number
+  /** Raw tool names this server lists that are never registered; omission registers every listed tool. */
+  excludedTools?: string[]
   /** Automatic reconnect policy after a lost connection; omission uses the defaults. */
   reconnect?: ReconnectConfig
 }
@@ -172,6 +176,7 @@ export const Config = z.union([
     expandTemplates: z.boolean().default(false),
     failOnStartupError: z.boolean().default(false),
     maxInstructionBytes: z.number().step(1).min(1).default(DEFAULT_MAX_INSTRUCTION_BYTES),
+    excludedTools: z.array(String),
     reconnect: ReconnectSchema,
   }),
   z.object({
@@ -185,6 +190,7 @@ export const Config = z.union([
     expandTemplates: z.boolean().default(false),
     failOnStartupError: z.boolean().default(false),
     maxInstructionBytes: z.number().step(1).min(1).default(DEFAULT_MAX_INSTRUCTION_BYTES),
+    excludedTools: z.array(String),
     reconnect: ReconnectSchema,
   }),
 ]) as z<ConfigInput, Config>

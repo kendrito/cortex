@@ -13,7 +13,7 @@
   "written": {
     "governance": {
       "files": 186,
-      "named": 84,
+      "named": 83,
       "hits": [
         {
           "path": "AI_AGENT.md",
@@ -151,8 +151,8 @@
         {
           "path": "aidlc/cli/__main__.py",
           "names": {
-            "claude": 36,
-            "codex": 21
+            "claude": 35,
+            "codex": 20
           }
         },
         {
@@ -248,13 +248,6 @@
           "names": {
             "claude": 25,
             "codex": 9
-          }
-        },
-        {
-          "path": "aidlc/cli/commands/install.py",
-          "names": {
-            "claude": 8,
-            "codex": 7
           }
         },
         {
@@ -572,7 +565,7 @@
     },
     "assisted": {
       "files": 240,
-      "named": 84,
+      "named": 83,
       "hits": [
         {
           "path": "AI_AGENT.md",
@@ -710,8 +703,8 @@
         {
           "path": "aidlc/cli/__main__.py",
           "names": {
-            "claude": 36,
-            "codex": 21
+            "claude": 35,
+            "codex": 20
           }
         },
         {
@@ -807,13 +800,6 @@
           "names": {
             "claude": 25,
             "codex": 9
-          }
-        },
-        {
-          "path": "aidlc/cli/commands/install.py",
-          "names": {
-            "claude": 8,
-            "codex": 7
           }
         },
         {
@@ -1131,7 +1117,7 @@
     },
     "orchestrated": {
       "files": 278,
-      "named": 88,
+      "named": 87,
       "hits": [
         {
           "path": "AI_AGENT.md",
@@ -1269,8 +1255,8 @@
         {
           "path": "aidlc/cli/__main__.py",
           "names": {
-            "claude": 36,
-            "codex": 21
+            "claude": 35,
+            "codex": 20
           }
         },
         {
@@ -1366,13 +1352,6 @@
           "names": {
             "claude": 25,
             "codex": 9
-          }
-        },
-        {
-          "path": "aidlc/cli/commands/install.py",
-          "names": {
-            "claude": 8,
-            "codex": 7
           }
         },
         {

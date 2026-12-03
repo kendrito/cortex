@@ -2,9 +2,10 @@
 
 import { describe, expect, it } from 'vitest'
 import { parseInstallSpec } from '../src/install-spec.ts'
-import { attributeFailure, normalizeRegistry, OFFICIAL_NPM_REGISTRY, registryPlan, REGISTRY_URL } from '../src/registry.ts'
+import { attributeFailure, normalizeRegistry, registryPlan, REGISTRY_URL } from '../src/registry.ts'
 
 const MIRROR = 'https://packages.example.test/'
+const OWN = 'https://npm.own.example/'
 const CORP = 'https://npm.corp.example/'
 
 describe('normalizeRegistry', () => {
@@ -24,8 +25,8 @@ describe('normalizeRegistry', () => {
 })
 
 describe('registryPlan', () => {
-  /** An explicitly configured fallback on a machine whose pnpm names npm's own registry. */
-  const configured = { registry: null, fallbackRegistries: [MIRROR], resolved: OFFICIAL_NPM_REGISTRY }
+  /** A configured set that lists the registry pnpm's own configuration names. */
+  const configured = { registry: null, fallbackRegistries: [MIRROR, OWN], resolved: OWN }
 
   it('asks pnpm\'s own registry first, then the fallbacks, when pnpm\'s own is the public one', () => {
     expect(registryPlan(undefined, configured)).toEqual([null, MIRROR])
@@ -35,18 +36,18 @@ describe('registryPlan', () => {
   it('moves a requested registry to the front when it is one of the configured set', () => {
     expect(registryPlan(MIRROR, configured)).toEqual([MIRROR, null])
     expect(registryPlan('https://PACKAGES.example.test', configured)).toEqual([MIRROR, null])
-    expect(registryPlan(null, { registry: MIRROR, fallbackRegistries: [], resolved: OFFICIAL_NPM_REGISTRY })).toEqual([null])
+    expect(registryPlan(null, { registry: MIRROR, fallbackRegistries: [], resolved: OWN })).toEqual([null])
   })
 
-  it('asks a registry outside the configured set alone, never followed by a public one', () => {
+  it('asks a registry outside the configured set alone, never followed by another one', () => {
     expect(registryPlan(CORP, configured)).toEqual([CORP])
-    expect(registryPlan(undefined, { registry: CORP, fallbackRegistries: [], resolved: OFFICIAL_NPM_REGISTRY })).toEqual([CORP])
-    expect(registryPlan(undefined, { registry: CORP, fallbackRegistries: [MIRROR], resolved: OFFICIAL_NPM_REGISTRY }))
+    expect(registryPlan(undefined, { registry: CORP, fallbackRegistries: [], resolved: OWN })).toEqual([CORP])
+    expect(registryPlan(undefined, { registry: CORP, fallbackRegistries: [MIRROR], resolved: OWN }))
       .toEqual([CORP, MIRROR])
   })
 
-  it('keeps pnpm\'s own registry alone when it names a private one, and never falls back into it', () => {
-    const corporate = { ...configured, resolved: CORP }
+  it('keeps pnpm\'s own registry alone when it is not listed, and never falls back into it', () => {
+    const corporate = { ...configured, fallbackRegistries: [MIRROR], resolved: CORP }
     expect(registryPlan(undefined, corporate)).toEqual([null])
     expect(registryPlan(null, corporate)).toEqual([null])
     // The same registry typed by URL is the private one too.
@@ -56,20 +57,20 @@ describe('registryPlan', () => {
   })
 
   it('keeps pnpm\'s own registry alone while what it names is unknown', () => {
-    const unknown = { ...configured, resolved: null }
+    const unknown = { ...configured, fallbackRegistries: [MIRROR], resolved: null }
     expect(registryPlan(undefined, unknown)).toEqual([null])
     expect(registryPlan(MIRROR, unknown)).toEqual([MIRROR])
   })
 
   it('asks a registry once when pnpm\'s own configuration already names a fallback', () => {
-    const mirrored = { ...configured, resolved: MIRROR }
+    const mirrored = { ...configured, fallbackRegistries: [MIRROR], resolved: MIRROR }
     expect(registryPlan(undefined, mirrored)).toEqual([null])
     expect(registryPlan(MIRROR, mirrored)).toEqual([MIRROR])
     expect(registryPlan(undefined, { registry: null, fallbackRegistries: [MIRROR, CORP], resolved: MIRROR })).toEqual([null, CORP])
   })
 
   it('lists each registry once', () => {
-    expect(registryPlan(undefined, { registry: MIRROR, fallbackRegistries: [MIRROR, CORP], resolved: OFFICIAL_NPM_REGISTRY }))
+    expect(registryPlan(undefined, { registry: MIRROR, fallbackRegistries: [MIRROR, CORP], resolved: OWN }))
       .toEqual([MIRROR, CORP])
   })
 })

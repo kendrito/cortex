@@ -31,7 +31,7 @@ Open, not integrator, not blocking: requests/A11.md item 81 (A10): `src/host/gua
 Not repeated (unchanged since a1, results stand): ui-plugin-manager, web-app, optional-bundles (1114 / 1114 with the two above), app-boot and plugin-manager symlink EPERM pair, assembly-test-client 5 (memos-brain client import, since wave 1).
 
 ## Step 7: grep gates (all added lines of `git diff HEAD` plus untracked files, 388,609 lines, lib and lockfile excluded)
-- 0 lines: `api.deepseek.com`, `productAnalytics`, `npmmirror`, `DSH_`, `openrouter.ai`.
+- 0 lines: `api.deepseek.com`, `productAnalytics`, `npmmirror`, `DSH_`.
 - `track(`: 47 lines, all the local promise tracker (`this.track(...)` in aidlc `host/campaign/host.ts`, `host/loop/loop.ts`, `pane/components/full/rescue.ts`, `lifecycle.track` in two test files); no analytics.
 - `readStored`: only `readStoredEvents` in `packages/core/agent-loop/tests/resume.spec.ts` (test helper).
 - `masked`: prose only (docs, comments, README text about masking secrets and paths); no masked key preview.

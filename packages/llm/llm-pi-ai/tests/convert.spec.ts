@@ -963,7 +963,7 @@ describe('mapStopReason / mapUsage', () => {
     // pi-ai's per-provider throws when the wire closes before the terminal event.
     'Anthropic stream ended before message_stop',
     'OpenAI Responses stream ended before a terminal response event',
-    'openrouter stream ended without a terminal event',
+    'gateway stream ended without a terminal event',
     'Stream ended without finish_reason',
   ])('maps pi-ai transport wording %j', (errorMessage) => {
     expect(mapStopReason(assistant({ stopReason: 'error', errorMessage })))

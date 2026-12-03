@@ -9,8 +9,7 @@ export function applyCortexPrivacyPolicy(config: ResolvedConfig): ResolvedConfig
   locked.llm = {
     ...locked.llm,
     provider: "host", model: "", endpoint: "", apiKey: "",
-    fallbackToHost: false, openRouter: false,
-    providerIgnore: [], providerOrder: [], headers: {},
+    fallbackToHost: false, headers: {},
   };
   for (const slot of [locked.skillEvolver, locked.l3Llm]) {
     // Empty dedicated slots use the main host client, preserving all reasoning.
@@ -18,14 +17,10 @@ export function applyCortexPrivacyPolicy(config: ResolvedConfig): ResolvedConfig
     slot.model = "";
     slot.endpoint = "";
     slot.apiKey = "";
-    slot.openRouter = false;
-    slot.providerIgnore = [];
-    slot.providerOrder = [];
     slot.headers = {};
   }
   locked.embedding = {
     ...locked.embedding, provider: "local", endpoint: "", apiKey: "",
-    openRouter: false, providerIgnore: [], providerOrder: [],
   };
   locked.hub = {
     ...locked.hub, enabled: false, address: "", teamToken: "", userToken: "",
@@ -47,10 +42,10 @@ function freezeConfig<T>(value: T): T {
 /** Reject external provider and sharing settings before any config is written. */
 export function assertCortexConfigPatch(patch: Record<string, unknown>): void {
   const allowed: Record<string, Record<string, unknown>> = {
-    llm: { provider: "host", model: "", endpoint: "", apiKey: "", fallbackToHost: false, openRouter: false },
-    skillEvolver: { provider: "", model: "", endpoint: "", apiKey: "", openRouter: false },
-    l3Llm: { provider: "", model: "", endpoint: "", apiKey: "", openRouter: false },
-    embedding: { provider: "local", endpoint: "", apiKey: "", openRouter: false },
+    llm: { provider: "host", model: "", endpoint: "", apiKey: "", fallbackToHost: false },
+    skillEvolver: { provider: "", model: "", endpoint: "", apiKey: "" },
+    l3Llm: { provider: "", model: "", endpoint: "", apiKey: "" },
+    embedding: { provider: "local", endpoint: "", apiKey: "" },
     hub: { enabled: false, address: "", teamToken: "", userToken: "" },
     telemetry: { enabled: false },
     viewer: { bindHost: "127.0.0.1" },
@@ -64,7 +59,7 @@ export function assertCortexConfigPatch(patch: Record<string, unknown>): void {
         throw privacyError(`${blockName}.${key} is locked by the Cortex memory privacy policy`);
       }
     }
-    for (const key of ["providerIgnore", "providerOrder", "headers"]) {
+    for (const key of ["headers"]) {
       const value = block[key];
       if (value !== undefined && (!value || typeof value !== "object" || Object.keys(value).length > 0)) {
         throw privacyError(`${blockName}.${key} cannot configure a separate provider`);

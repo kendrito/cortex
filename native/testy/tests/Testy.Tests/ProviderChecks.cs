@@ -124,7 +124,7 @@ internal static class ProviderChecks
                 return Task.FromResult(Json(new { choices = new[] { new { finish_reason = "stop", message = new { content = Plan } } } }));
             });
             using var client = new HttpClient(handler);
-            var planner = new CompatiblePlanner(new ProviderSettings { Kind = ProviderKind.Compatible, Model = "fixture-model", Endpoint = "https://openrouter.ai/api/v1/chat/completions", ApiKeyEnvironmentVariable = variable }, client);
+            var planner = new CompatiblePlanner(new ProviderSettings { Kind = ProviderKind.Compatible, Model = "fixture-model", Endpoint = "https://models.example.test/api/v1/chat/completions", ApiKeyEnvironmentVariable = variable }, client);
             await planner.CreatePlanAsync(Request());
             Environment.SetEnvironmentVariable(variable, "dummy-process-value"); expected = "dummy-process-value";
             await planner.CreatePlanAsync(Request());

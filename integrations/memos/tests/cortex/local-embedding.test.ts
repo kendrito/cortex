@@ -29,7 +29,7 @@ describe("local embeddings without runtime downloads", () => {
     const noop = () => {};
     const result = await provider.embed(["remember the architecture"], "document", {
       config: {
-        provider: "local", model: directory, dimensions: 2, openRouter: false,
+        provider: "local", model: directory, dimensions: 2,
         cache: { enabled: false, maxItems: 0 },
       },
       log: { trace: noop, debug: noop, info: noop, warn: noop, error: noop },
@@ -47,7 +47,7 @@ describe("local embeddings without runtime downloads", () => {
     await expect(new LocalEmbeddingProvider().embed(["test"], "query", {
       config: {
         provider: "local", model: "Xenova/all-MiniLM-L6-v2", dimensions: 384,
-        openRouter: false, cache: { enabled: false, maxItems: 0 },
+        cache: { enabled: false, maxItems: 0 },
       },
       log: { trace: noop, debug: noop, info: noop, warn: noop, error: noop },
     })).rejects.toThrow(/downloads are disabled/);

@@ -1,6 +1,6 @@
 # Sequential functional suites
 
-The CLI can run a collection of saved tests repeatedly against one attached application. AI decides each next action when a provider settings file is supplied. The same suite works with a corporate compatible endpoint, direct OpenAI, or the Codex development adapter; no OpenRouter-specific behavior is required.
+The CLI can run a collection of saved tests repeatedly against one attached application. AI decides each next action when a provider settings file is supplied. The same suite works with a corporate compatible endpoint, direct OpenAI, or the Codex development adapter.
 
 Create a manifest that references existing test JSON files. Relative paths are resolved against the manifest directory, not the shell working directory:
 
